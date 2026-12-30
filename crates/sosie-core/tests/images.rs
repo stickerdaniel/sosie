@@ -8,7 +8,7 @@ use sosie_core::github::markdown::Options;
 use sosie_core::github::media::{Fetched, Media};
 use sosie_core::github::{render_markdown, Dispatch, Rendered, WarningCode};
 use sosie_core::paint::mip;
-use sosie_core::{decode_media, rasterize, Fonts, ImageError, Item, Limits, Rect, Theme};
+use sosie_core::{decode_media, rasterize, Fonts, ImageError, Item, Limits, Pack, Rect, Theme};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -1184,6 +1184,122 @@ fn a_turned_photo_is_decoded_once_for_all_its_places() {
         let shared = shown.iter().all(|b| Arc::ptr_eq(b, &shown[0]));
         assert!(shared, "orientation {origin}");
     }
+}
+
+const LOGO: &str = "https://raw.githubusercontent.com/a/b/c/logo.svg";
+
+fn svg_page(svgs: &[(&str, &str)]) -> (String, Media) {
+    let image = |url: &str| format!(r#"<p><img src="{url}" alt="" style="max-width: 100%;"></p>"#);
+    let html = svgs.iter().map(|(url, _)| image(url)).collect();
+    let bytes = |svg: &str| Fetched::Loaded(svg.as_bytes().into());
+    let media = svgs
+        .iter()
+        .map(|(url, svg)| (url.to_string(), bytes(svg)))
+        .collect::<Vec<_>>();
+    (html, Media::new(media))
+}
+
+#[test]
+fn both_themes_share_the_drawing_of_an_svg() {
+    let fonts = all_fonts();
+    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 87 15"><path d="M3 2h70v9z"/></svg>"#;
+    let (html, media) = svg_page(&[(LOGO, svg)]);
+    let [light, dark] = [Theme::Light, Theme::Dark].map(|theme| {
+        let opts = Options {
+            media: media.clone(),
+            ..Options::new(838.0, theme)
+        };
+        drawn(&render_markdown(&fonts, &html, &opts).unwrap()).remove(0)
+    });
+    assert!(Arc::ptr_eq(&light, &dark));
+}
+
+#[test]
+fn an_svg_with_a_part_of_a_pixel_at_its_end_needs_the_work_of_one_drawing() {
+    let fonts = all_fonts();
+    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 87 15"><path d="M3 2h70v9z"/></svg>"#;
+    let draw = |work: u64| {
+        let (html, media) = svg_page(&[(LOGO, svg)]);
+        let mut opts = Options {
+            media,
+            ..Options::new(838.0, Theme::Light)
+        };
+        opts.limits.max_media_work = work;
+        let out = render_markdown(&fonts, &html, &opts).unwrap();
+        let boxes: Vec<_> = placed(&out).collect();
+        (drawn(&out).pop(), boxes)
+    };
+    let (whole, boxes) = draw(1 << 28);
+    let whole = whole.expect("the logo");
+    assert_eq!(boxes, [(whole.width, whole.height)]);
+    let least = (10..28).find_map(|k| draw(1 << k).0).expect("a budget");
+    assert_eq!((least.width, least.height), (whole.width, whole.height));
+}
+
+#[test]
+fn a_shared_drawing_counts_against_the_work_of_each_render() {
+    let fonts = all_fonts();
+    let shapes = r#"<path d="M0 0h40v30z"/>"#.repeat(12);
+    let svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="150" viewBox="0 0 40 30">{shapes}</svg>"#
+    );
+    let urls: Vec<String> = (0..48)
+        .map(|i| LOGO.replace("logo", &format!("logo-{i}")))
+        .collect();
+    let pages: Vec<(&str, &str)> = urls
+        .iter()
+        .map(|url| (url.as_str(), svg.as_str()))
+        .collect();
+    let html = |shown: &[(&str, &str)]| svg_page(shown).0;
+    let fresh = || svg_page(&pages).1;
+    let draw = |media: &Media, html: &str, work: u64| {
+        let mut opts = Options {
+            media: media.clone(),
+            ..Options::new(454.0, Theme::Light)
+        };
+        opts.limits.max_media_work = work;
+        drawn(&render_markdown(&fonts, html, &opts).unwrap())
+    };
+    let all = html(&pages);
+    let mut works = (10..28).flat_map(|k| [4, 5, 6, 7].map(|part| part << k));
+    let work = works.find(|&work| draw(&fresh(), &all, work).len() > 24);
+    let work = work.expect("a budget");
+
+    let media = fresh();
+    let first = draw(&media, &all, work);
+    assert!(first.len() < 48, "{} drawings", first.len());
+    let again = draw(&media, &all, work);
+    assert_eq!(again.len(), first.len());
+    assert!(Arc::ptr_eq(&again[0], &first[0]));
+
+    let media = fresh();
+    let next = draw(&media, &html(&pages[first.len()..][..1]), work);
+    assert_eq!(next.len(), 1);
+    assert_eq!(draw(&media, &all, work).len(), first.len());
+}
+
+#[test]
+fn a_font_loaded_later_changes_the_text_of_an_svg() {
+    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="90" height="40"><text x="9" y="30" font-size="24" font-style="italic">Star</text></svg>"#;
+    let draw = |fonts: &Fonts, media: &Media, html: &str| {
+        let opts = Options {
+            media: media.clone(),
+            ..Options::new(454.0, Theme::Light)
+        };
+        let out = render_markdown(fonts, html, &opts).unwrap();
+        drawn(&out).remove(0)
+    };
+    let (html, media) = svg_page(&[(LOGO, svg)]);
+    let mut fonts = Fonts::new();
+    let upright = draw(&fonts, &media, &html);
+    for pack in Pack::SANS_ITALIC {
+        let asset = pack.asset().expect("a lazy pack");
+        fonts.register(read(asset)).unwrap();
+    }
+    let italic = draw(&fonts, &media, &html);
+    assert!(upright.premultiplied != italic.premultiplied);
+    let alone = draw(&fonts, &svg_page(&[(LOGO, svg)]).1, &html);
+    assert!(alone.premultiplied == italic.premultiplied);
 }
 
 #[test]

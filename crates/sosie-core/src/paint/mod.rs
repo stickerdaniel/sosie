@@ -29,7 +29,10 @@ use sampler::{Tap, Upright};
 pub(crate) use shapes::icon;
 use std::fmt;
 use std::ops::Range;
-pub(crate) use svg::{is_svg, render as render_svg, Intrinsic, Svg, BYTE_WORK as SVG_BYTE_WORK};
+pub(crate) use svg::{
+    is_svg, render as render_svg, Intrinsic, Svg, BYTE_WORK as SVG_BYTE_WORK,
+    LOOK_SHARE as SVG_LOOK_SHARE,
+};
 use tiny_skia::{FillRule, Path};
 
 #[derive(Clone, Debug, PartialEq, Eq)]

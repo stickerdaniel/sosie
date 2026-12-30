@@ -828,6 +828,7 @@ pub struct Fonts {
     dictionaries: [Option<Dictionary>; 4],
     wanted: AtomicU32,
     preflight: bool,
+    state: Arc<()>,
 }
 
 impl Default for Fonts {
@@ -854,6 +855,7 @@ impl Fonts {
             dictionaries: [None, None, None, None],
             wanted: AtomicU32::new(0),
             preflight: false,
+            state: Arc::default(),
         }
     }
 
@@ -862,6 +864,10 @@ impl Fonts {
             preflight: true,
             ..Fonts::new()
         }
+    }
+
+    pub(crate) fn state(&self) -> &Arc<()> {
+        &self.state
     }
 
     pub(crate) fn is_preflight(&self) -> bool {
@@ -900,7 +906,7 @@ impl Fonts {
     pub fn register(&mut self, data: Vec<u8>) -> Result<Pack, FontError> {
         let digest = hex(&Sha256::digest(&data));
         if let Some(id) = SPECS.iter().position(|s| s.sha256 == digest) {
-            self.faces[id] = Some(Face::load(id as FaceId, Bytes::Owned(Arc::new(data)))?);
+            self.put(id, Bytes::Owned(Arc::new(data)))?;
             return Ok(SPECS[id].pack);
         }
         self.register_words(&digest, Cow::Owned(data))
@@ -909,7 +915,7 @@ impl Fonts {
     pub fn register_static(&mut self, data: &'static [u8]) -> Result<Pack, FontError> {
         let digest = hex(&Sha256::digest(data));
         if let Some(id) = SPECS.iter().position(|s| s.sha256 == digest) {
-            self.faces[id] = Some(Face::load(id as FaceId, Bytes::Static(data))?);
+            self.put(id, Bytes::Static(data))?;
             return Ok(SPECS[id].pack);
         }
         self.register_words(&digest, Cow::Borrowed(data))
@@ -921,8 +927,14 @@ impl Fonts {
         }
         let lazy = |s: &Spec| s.pack == pack && s.embedded.is_none();
         if let Some(id) = SPECS.iter().position(lazy) {
-            self.faces[id] = Some(Face::load(id as FaceId, Bytes::Static(data))?);
+            self.put(id, Bytes::Static(data))?;
         }
+        Ok(())
+    }
+
+    fn put(&mut self, id: usize, data: Bytes) -> Result<(), FontError> {
+        self.faces[id] = Some(Face::load(id as FaceId, data)?);
+        self.state = Arc::default();
         Ok(())
     }
 
@@ -943,6 +955,7 @@ impl Fonts {
     fn load_words(&mut self, id: usize, data: Cow<'static, [u8]>) -> Result<(), FontError> {
         let invalid = FontError::Invalid(WORD_LISTS[id].file);
         self.dictionaries[id] = Some(Dictionary::parse(data).ok_or(invalid)?);
+        self.state = Arc::default();
         Ok(())
     }
 

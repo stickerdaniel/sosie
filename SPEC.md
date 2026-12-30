@@ -1245,7 +1245,7 @@ On a pull request page it draws review threads with their path, diff rows and li
 - `strong`, `em`, `del` and `ins`: bold, italic, struck-through and underlined text
 - `code`: inline code
 - `samp` and `var`: sample output and variables
-- `a`, `a.user-mention`, `a.team-mention` and `a.issue-link`: links, mentions of users and teams, and issue references
+- `a`, `a.user-mention` and `a.issue-link`: links, mentions and issue references
 - `span.issue-keyword`: the closing keyword before an issue link in a pull request description, with GitHub's dotted line
 - `kbd`: keys, also with links, images and code inside
 - `dl`: definition lists, also as an indent in panels

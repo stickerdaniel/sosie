@@ -1,3 +1,5 @@
+use super::length::Scale;
+use super::moment;
 use super::outline::Outline;
 use super::path;
 use super::transform::{self, Origin, Unusable};
@@ -48,11 +50,11 @@ fn quoted(inner: &str) -> Option<&str> {
     (!data.is_empty() && !data.contains(mark)).then_some(data)
 }
 
-pub(super) fn anchor(value: &str) -> Result<Option<Origin>, Unusable> {
-    match value.split_ascii_whitespace().count() {
-        3 if !value.contains('(') => Err(Unusable::Invalid),
+pub(super) fn anchor(value: &str, scale: &Scale) -> Result<Option<Origin>, Unusable> {
+    match moment::words(value).count() {
+        3 => Err(Unusable::Invalid),
         4 => Err(Unusable::Unsupported),
-        _ => transform::origin(value, false),
+        _ => transform::place(value, false, scale),
     }
 }
 

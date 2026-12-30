@@ -1,5 +1,8 @@
+use super::length::{self, Scale};
+use super::motion;
 use super::scheme::Scheme;
 use super::style::{self, Decl};
+use super::transform::{self, Unusable};
 use crate::github::html::{Node, NodeId, Tree};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -100,11 +103,13 @@ const IDLE: [&str; 10] = [
     "transparent",
     "unset",
 ];
-const LENGTHS: [&str; 22] = [
+pub(super) const LENGTHS: [&str; 24] = [
     "cx",
     "cy",
     "dx",
     "dy",
+    "fx",
+    "fy",
     "height",
     "r",
     "rx",
@@ -124,10 +129,7 @@ const LENGTHS: [&str; 22] = [
     "stroke-dashoffset",
     "stroke-width",
 ];
-const UNITS: [&str; 13] = [
-    "ch", "ex", "ic", "lh", "q", "rem", "rlh", "vb", "vh", "vi", "vmax", "vmin", "vw",
-];
-const FUNCTIONS: [&str; 5] = ["calc(", "clamp(", "max(", "min(", "var("];
+const FUNCTIONS: [&str; 6] = ["abs(", "calc(", "clamp(", "max(", "min(", "var("];
 
 impl Unread {
     fn changes(&self, value: &str) -> bool {
@@ -153,19 +155,36 @@ pub(super) fn property(name: &str) -> &str {
     }
 }
 
-pub(super) fn unit(value: &str) -> bool {
-    let value = value.trim().to_ascii_lowercase();
-    let end = super::path::number_end(value.as_bytes());
-    end > 0 && UNITS.contains(&&value[end..])
-}
-
-pub(super) fn function(value: &str) -> bool {
+fn function(value: &str) -> bool {
     FUNCTIONS.iter().any(|f| value.contains(f))
 }
 
-fn length(name: &str, value: &str) -> Option<&'static str> {
+fn lost<T>(read: Result<T, Unusable>) -> bool {
+    matches!(read, Err(Unusable::Unsupported))
+}
+
+pub(super) fn length(name: &str, value: &str) -> Option<&'static str> {
     let name = LENGTHS.into_iter().find(|g| *g == name)?;
-    style::items(value).any(unit).then_some(name)
+    let scale = match name.starts_with("stroke") {
+        true => Scale::ANY,
+        false => Scale::SIDE,
+    };
+    let unread = |value: &str| lost(length::read(value, &scale));
+    let lost = match name {
+        "stroke-dasharray" => lost(style::dashes(value, &scale)),
+        _ => unread(value) || style::items(value).any(unread),
+    };
+    lost.then_some(name)
+}
+
+pub(super) fn settled(name: &'static str, value: &str) -> Option<&'static str> {
+    match name {
+        "transform" => lost(transform::list(value, &Scale::FIXED)).then_some(name),
+        "transform-origin" => lost(transform::place(value, true, &Scale::FIXED)).then_some(name),
+        "offset-anchor" => lost(motion::anchor(value, &Scale::FIXED)).then_some(name),
+        "offset-distance" => lost(transform::distance(value, &Scale::FIXED)).then_some(name),
+        _ => length(name, value),
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -257,11 +276,15 @@ impl Sheet<'_> {
             };
         }
         let name = style::name(slot);
-        let animated = name.starts_with("animation");
-        let function = || !animated && function(value);
-        let lost = length(name, value)
-            .or_else(|| (!style::COLORS.contains(&name) && function()).then_some(name))
-            .filter(|name| !style::SIDES.contains(name) && !name.starts_with("offset-"));
+        let read = match name {
+            "line-height" | "transform" => true,
+            "transform-origin" => !lost(transform::place(value, true, &Scale::ANY)),
+            _ if name.starts_with("offset-") => true,
+            _ if style::SIDES.contains(&name) || style::COLORS.contains(&name) => true,
+            _ if LENGTHS.contains(&name) => length(name, value).is_none(),
+            _ => name.starts_with("animation") || !function(value),
+        };
+        let lost = (!read).then_some(name);
         let families = name == "font-family" && !self.faces.is_empty();
         let own = families && value.split(',').any(|f| self.faces.contains(&family(f)));
         Found {

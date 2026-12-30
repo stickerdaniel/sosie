@@ -1,43 +1,12 @@
 use super::bounds::Bounds;
 use super::canvas::Region;
+use super::length::{self, Scale};
+use super::moment;
 use std::f64::consts::PI;
 use std::fmt::Write;
 use tiny_skia::{Rect, Transform};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub(super) struct Length {
-    value: f64,
-    percent: bool,
-}
-
-impl Length {
-    pub const fn new(value: f64, percent: bool) -> Length {
-        Length { value, percent }
-    }
-
-    pub fn mix(self, to: Length, t: f64) -> Option<Length> {
-        let percent = match (self.value == 0.0, to.value == 0.0) {
-            (true, _) => to.percent,
-            (_, true) => self.percent,
-            _ if self.percent == to.percent => self.percent,
-            _ => return None,
-        };
-        let value = self.value + (to.value - self.value) * t;
-        Some(Length { value, percent })
-    }
-
-    pub fn write(self) -> String {
-        let unit = if self.percent { "%" } else { "px" };
-        format!("{}{unit}", self.value)
-    }
-
-    pub fn of(self, side: f32) -> f32 {
-        match self.percent {
-            true => side * self.value as f32 / 100.0,
-            false => self.value as f32,
-        }
-    }
-}
+pub(super) use super::length::Length;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Operation {
@@ -56,18 +25,9 @@ pub(super) enum Unusable {
     Unsupported,
 }
 
-const ZERO: Length = Length {
-    value: 0.0,
-    percent: false,
-};
-const HALF: Length = Length {
-    value: 50.0,
-    percent: true,
-};
-const WHOLE: Length = Length {
-    value: 100.0,
-    percent: true,
-};
+const ZERO: Length = Length::new(0.0, false);
+const HALF: Length = Length::new(50.0, true);
+const WHOLE: Length = Length::new(100.0, true);
 const SPATIAL: [&str; 11] = [
     "matrix3d",
     "perspective",
@@ -81,10 +41,6 @@ const SPATIAL: [&str; 11] = [
     "translate3d",
     "translatez",
 ];
-const RELATIVE: [&str; 15] = [
-    "ch", "em", "ex", "ic", "lh", "rem", "rlh", "vb", "vh", "vi", "vmax", "vmin", "vw", "cap",
-    "rex",
-];
 
 fn split(s: &str) -> Option<(f64, String)> {
     let end = super::path::number_end(s.as_bytes());
@@ -92,40 +48,31 @@ fn split(s: &str) -> Option<(f64, String)> {
     Some((value, s[end..].to_ascii_lowercase()))
 }
 
-fn length(s: &str) -> Result<Length, Unusable> {
-    let (value, unit) = split(s).ok_or(Unusable::Invalid)?;
-    let px = |scale: f64| Length {
-        value: value * scale,
-        percent: false,
-    };
-    match unit.as_str() {
-        "%" => Ok(Length {
-            value,
-            percent: true,
-        }),
-        "" if value == 0.0 => Ok(ZERO),
-        "px" => Ok(px(1.0)),
-        "pt" => Ok(px(4.0 / 3.0)),
-        "pc" => Ok(px(16.0)),
-        "in" => Ok(px(96.0)),
-        "cm" => Ok(px(96.0 / 2.54)),
-        "mm" => Ok(px(96.0 / 25.4)),
-        "q" => Ok(px(96.0 / 101.6)),
-        unit if RELATIVE.contains(&unit) => Err(Unusable::Unsupported),
-        _ => Err(Unusable::Invalid),
+fn length(s: &str, scale: &Scale) -> Result<Length, Unusable> {
+    let own = length::read(s, scale)?;
+    match own.is_number && (own.is_function || own.length != ZERO) {
+        true => Err(Unusable::Invalid),
+        false => Ok(own.length),
     }
 }
 
-pub(super) fn distance(value: &str) -> Result<Length, Unusable> {
+pub(super) fn distance(value: &str, scale: &Scale) -> Result<Length, Unusable> {
     match value.to_ascii_lowercase().as_str() {
         "initial" | "revert" | "revert-layer" | "unset" => Ok(ZERO),
-        v if v == "inherit" || v.contains('(') => Err(Unusable::Unsupported),
-        v => length(v),
+        "inherit" => Err(Unusable::Unsupported),
+        v => length(v, scale),
     }
+}
+
+fn value(s: &str) -> Result<(f64, String), Unusable> {
+    split(s).ok_or(match length::is_function(s) {
+        true => Unusable::Unsupported,
+        false => Unusable::Invalid,
+    })
 }
 
 pub(super) fn angle(s: &str) -> Result<f64, Unusable> {
-    let (value, unit) = split(s).ok_or(Unusable::Invalid)?;
+    let (value, unit) = value(s)?;
     match unit.as_str() {
         "deg" => Ok(value),
         "" if value == 0.0 => Ok(0.0),
@@ -137,14 +84,19 @@ pub(super) fn angle(s: &str) -> Result<f64, Unusable> {
 }
 
 fn number(s: &str) -> Result<f64, Unusable> {
-    match split(s) {
-        Some((value, unit)) if unit.is_empty() => Ok(value),
-        Some((_, unit)) if unit == "%" => Err(Unusable::Unsupported),
+    let (value, unit) = value(s)?;
+    match unit.as_str() {
+        "" => Ok(value),
+        "%" => Err(Unusable::Unsupported),
         _ => Err(Unusable::Invalid),
     }
 }
 
 pub(super) fn css(value: &str) -> Result<Vec<Operation>, Unusable> {
+    list(value, &Scale::FIXED)
+}
+
+pub(super) fn list(value: &str, scale: &Scale) -> Result<Vec<Operation>, Unusable> {
     let value = value.trim().to_ascii_lowercase();
     match value.as_str() {
         "none" | "initial" | "unset" => return Ok(Vec::new()),
@@ -156,15 +108,18 @@ pub(super) fn css(value: &str) -> Result<Vec<Operation>, Unusable> {
     let mut rest = value.as_str();
     while !rest.is_empty() {
         let (name, tail) = rest.split_once('(').ok_or(Unusable::Invalid)?;
-        let (args, tail) = tail.split_once(')').ok_or(Unusable::Invalid)?;
-        if args.contains('(') || matches!(name, "var" | "env") || SPATIAL.contains(&name) {
+        let end = length::closing(tail).unwrap_or(tail.len());
+        let (args, tail) = (&tail[..end], tail.get(end + 1..).unwrap_or_default());
+        if matches!(name, "var" | "env") || SPATIAL.contains(&name) {
             return Err(Unusable::Unsupported);
         }
-        let args: Vec<&str> = args.split(',').map(str::trim).collect();
+        let args: Vec<&str> = moment::items(args).collect();
         out.push(match (name, args.as_slice()) {
-            ("translate", [x]) | ("translatex", [x]) => Operation::Translate([length(x)?, ZERO]),
-            ("translate", [x, y]) => Operation::Translate([length(x)?, length(y)?]),
-            ("translatey", [y]) => Operation::Translate([ZERO, length(y)?]),
+            ("translate", [x]) | ("translatex", [x]) => {
+                Operation::Translate([length(x, scale)?, ZERO])
+            }
+            ("translate", [x, y]) => Operation::Translate([length(x, scale)?, length(y, scale)?]),
+            ("translatey", [y]) => Operation::Translate([ZERO, length(y, scale)?]),
             ("scale", [s]) => Operation::Scale([number(s)?; 2]),
             ("scale", [x, y]) => Operation::Scale([number(x)?, number(y)?]),
             ("scalex", [x]) => Operation::Scale([number(x)?, 1.0]),
@@ -188,10 +143,7 @@ pub(super) fn css(value: &str) -> Result<Vec<Operation>, Unusable> {
 }
 
 pub(super) fn attribute(value: &str) -> Vec<Operation> {
-    let px = |value: f32| Length {
-        value: value.into(),
-        percent: false,
-    };
+    let px = |value: f32| Length::new(value.into(), false);
     let mut out = Vec::new();
     let valid = super::path::functions(value, |name, args| {
         out.push(match (name, args) {
@@ -225,14 +177,7 @@ pub(super) fn mix(from: &[Operation], to: &[Operation], t: f64) -> Option<Vec<Op
                 Operation::Scale([blend(a[0], b[0]), blend(a[1], b[1])])
             }
             (Operation::Translate(a), Operation::Translate(b)) => {
-                let axis = |a: Length, b: Length| {
-                    let same = a.percent == b.percent || a.value == 0.0 || b.value == 0.0;
-                    same.then(|| Length {
-                        value: blend(a.value, b.value),
-                        percent: if b.value == 0.0 { a.percent } else { b.percent },
-                    })
-                };
-                Operation::Translate([axis(a[0], b[0])?, axis(a[1], b[1])?])
+                Operation::Translate([a[0].mix(b[0], t)?, a[1].mix(b[1], t)?])
             }
             _ => return None,
         })
@@ -257,7 +202,6 @@ pub(super) fn mix(from: &[Operation], to: &[Operation], t: f64) -> Option<Vec<Op
 
 pub(super) fn write(operations: &[Operation]) -> String {
     let mut out = String::new();
-    let unit = |l: Length| if l.percent { "%" } else { "px" };
     for operation in operations {
         let _ = match *operation {
             Operation::Matrix([a, b, c, d, e, f]) => {
@@ -272,14 +216,7 @@ pub(super) fn write(operations: &[Operation]) -> String {
             Operation::Scale([x, y]) => write!(out, "scale({x},{y})"),
             Operation::SkewX(a) => write!(out, "skewX({a}deg)"),
             Operation::SkewY(a) => write!(out, "skewY({a}deg)"),
-            Operation::Translate([x, y]) => write!(
-                out,
-                "translate({}{},{}{})",
-                x.value,
-                unit(x),
-                y.value,
-                unit(y)
-            ),
+            Operation::Translate([x, y]) => write!(out, "translate({x},{y})"),
         };
     }
     if out.is_empty() {
@@ -548,14 +485,21 @@ pub(super) type Origin = [Length; 2];
 pub(super) const CENTER: Origin = [HALF; 2];
 
 pub(super) fn origin(value: &str, attribute: bool) -> Result<Option<Origin>, Unusable> {
+    place(value, attribute, &Scale::FIXED)
+}
+
+pub(super) fn place(
+    value: &str,
+    attribute: bool,
+    scale: &Scale,
+) -> Result<Option<Origin>, Unusable> {
     let value = value.trim().to_ascii_lowercase();
     match value.as_str() {
         "initial" | "unset" => return Ok(None),
         "inherit" | "revert" | "revert-layer" => return Err(Unusable::Unsupported),
-        v if v.contains('(') => return Err(Unusable::Unsupported),
         _ => {}
     }
-    let words: Vec<&str> = value.split_ascii_whitespace().collect();
+    let words: Vec<&str> = moment::words(&value).collect();
     if words.is_empty() || words.len() > 3 {
         return Err(Unusable::Invalid);
     }
@@ -570,11 +514,8 @@ pub(super) fn origin(value: &str, attribute: bool) -> Result<Option<Origin>, Unu
             ("center", _) => HALF,
             _ if turned => return Err(Unusable::Invalid),
             _ => match split(word) {
-                Some((value, unit)) if attribute && unit.is_empty() => Length {
-                    value,
-                    percent: false,
-                },
-                _ => length(word)?,
+                Some((value, unit)) if attribute && unit.is_empty() => Length::new(value, false),
+                _ => length(word, scale)?,
             },
         };
     }

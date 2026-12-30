@@ -232,6 +232,11 @@ fn bars_under_a_soft_clip_are_those_of_chromium() {
 }
 
 #[test]
+fn lengths_in_every_unit_and_function_are_those_of_chromium() {
+    few_pixels_are_over_8_levels("measures");
+}
+
+#[test]
 fn rules_for_a_color_scheme_are_those_of_chromium() {
     every_channel_is_within(1, "scheme");
 }
@@ -1038,10 +1043,10 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (r#"<rect width="9" height="9" style="clip-path: circle(4px)"/>"#.to_string(), vec!["svg[clip-path]"]),
         (r#"<image width="20" height="20" href="data:image/png;base64,AAAA"/>"#.to_string(), vec!["svg[image]"]),
         (r#"<text y="15" word-spacing="2">word</text>"#.to_string(), vec!["svg[word-spacing]"]),
-        (format!(r#"<g style="letter-spacing: .1rem">{word}</g>"#), vec!["svg[letter-spacing]"]),
+        (format!(r#"<g style="letter-spacing: round(1.4px, 1px)">{word}</g>"#), vec!["svg[letter-spacing]"]),
         (format!(r#"<style>text{{font: italic 9px serif}}</style>{word}"#), vec![]),
         (format!(r#"<style>text{{font: caption}}</style>{word}"#), vec!["svg[font]"]),
-        (format!(r#"<style>text{{font: small-caps 1rem serif}}</style>{word}"#), vec!["svg[font-size]", "svg[font-variant]"]),
+        (format!(r#"<style>text{{font: small-caps 1rem serif}}</style>{word}"#), vec!["svg[font-variant]"]),
         ("<text y=\"15\">\u{1f600}</text>".to_string(), vec![]),
         ("<text y=\"15\" font-size=\"5000\">\u{1f600}</text>".to_string(), vec!["svg[emoji]"]),
         ("<text y=\"15\" font-size=\"5000\" fill=\"none\">\u{1f600}</text>".to_string(), vec![]),
@@ -1067,25 +1072,27 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (r#"<rect width="9" height="9" style="transform:rotate3d(0,0,1,9deg)"/>"#.to_string(), vec!["svg[transform]"]),
         (r#"<rect width="9" height="9" style="transform:rotate(9deg);transform-box:stroke-box"/>"#.to_string(), vec!["svg[transform-box]"]),
         (r#"<rect width="9" height="9" style="offset-path:circle(5px)"/>"#.to_string(), vec!["svg[offset-path]"]),
-        (r#"<rect width="9" height="9" style="offset-path:path('M0 0H9');offset-distance:1em"/>"#.to_string(), vec!["svg[offset-distance]"]),
-        (r#"<rect width="9" height="9" style="offset-path:path('M0 0H9');offset-distance:calc(1px);offset-rotate:calc(9deg)"/>"#.to_string(), vec!["svg[offset-distance]", "svg[offset-rotate]"]),
-        (r#"<rect width="9" height="9" style="offset-distance:1em;offset-rotate:calc(9deg)"/>"#.to_string(), vec![]),
+        (r#"<rect width="9" height="9" style="offset-path:path('M0 0H9');offset-distance:round(9px,2px)"/>"#.to_string(), vec!["svg[offset-distance]"]),
+        (r#"<rect width="9" height="9" style="offset-path:path('M0 0H9');offset-distance:calc(1px);offset-rotate:calc(9deg)"/>"#.to_string(), vec!["svg[offset-rotate]"]),
+        (r#"<rect width="9" height="9" style="offset-distance:round(9px,2px);offset-rotate:calc(9deg)"/>"#.to_string(), vec![]),
         (r#"<rect width="9" height="9" style="offset-path:path('M0 0H9');offset-anchor:left 1px top 2px"/>"#.to_string(), vec!["svg[offset-anchor]"]),
         (r##"<linearGradient id="g" style="transform:rotate(9deg)"><stop/></linearGradient><rect width="9" height="9" fill="url(#g)"/>"##.to_string(), vec!["svg[transform]"]),
         (r#"<path d="M0 9H20" stroke="red" pathLength="1" stroke-dasharray=".5"/>"#.to_string(), vec![]),
-        (r#"<g transform="scale(2)" style="transform-origin: calc(50%) 50%"><rect width="9" height="9"/></g>"#.to_string(), vec!["svg[transform-origin]"]),
+        (r#"<g transform="scale(2)" style="transform-origin: round(9px, 2px) 50%"><rect width="9" height="9"/></g>"#.to_string(), vec!["svg[transform-origin]"]),
         (r##"<path id="p" d="M0 15H20"/><text><textPath href="#p">word</textPath></text>"##.to_string(), vec![]),
-        (r##"<path id="p" d="M0 15H20"/><text><textPath href="#p" startOffset="1rem">word</textPath></text>"##.to_string(), vec!["svg[startOffset]"]),
+        (r##"<path id="p" d="M0 15H20"/><text><textPath href="#p" startOffset="round(9px,2px)">word</textPath></text>"##.to_string(), vec!["svg[startOffset]"]),
         (r##"<path id="p" d="M0 15H20"/><text><textPath href="#p" textLength="9">word</textPath></text>"##.to_string(), vec!["svg[textLength]"]),
         (r##"<path id="p" d="M0 15H20"/><text textLength="9" lengthAdjust="spacingAndGlyphs"><textPath href="#p">word</textPath></text>"##.to_string(), vec!["svg[lengthAdjust]"]),
         (r##"<path id="p" d="M0 15H20"/><text><textPath href="#p" xml:space="preserve">a  b</textPath></text>"##.to_string(), vec!["svg[xml:space]"]),
         (r#"<rect width="9" height="9" style="fill-opacity: calc(1 - .5)"/>"#.to_string(), vec!["svg[fill-opacity]"]),
-        (r#"<rect width="1rem" height="9"/>"#.to_string(), vec!["svg[width]"]),
-        (r#"<path d="M0 9h9" stroke="red" stroke-dasharray="1px 1rem"/>"#.to_string(), vec!["svg[stroke-dasharray]"]),
-        (r#"<path d="M0 9h9" stroke="red" style="stroke-dashoffset:1ch"/>"#.to_string(), vec!["svg[stroke-dashoffset]"]),
-        (r#"<rect style="width:calc(9px)" height="9"/>"#.to_string(), vec!["svg[width]"]),
-        (r#"<circle r="4" style="cx:1rem"/>"#.to_string(), vec!["svg[cx]"]),
-        (r#"<g style="width:calc(9px);x:1rem"><circle r="4" style="height:1rem"/></g>"#.to_string(), vec![]),
+        (r#"<rect width="mod(9px,5px)" height="9"/>"#.to_string(), vec!["svg[width]"]),
+        (r#"<path d="M0 9h9" stroke="red" stroke-dasharray="1px hypot(3px,4px)"/>"#.to_string(), vec!["svg[stroke-dasharray]"]),
+        (r#"<path d="M0 9h9" stroke="red" style="stroke-dashoffset:rem(9px,5px)"/>"#.to_string(), vec!["svg[stroke-dashoffset]"]),
+        (r#"<rect style="width:calc(9px * sign(1px))" height="9"/>"#.to_string(), vec!["svg[width]"]),
+        (r##"<g font-size="9"><g id="u"><rect width="1ch" height="9"/></g></g><use href="#u"/>"##.to_string(), vec!["svg[width]"]),
+        (r##"<g id="u"><rect width="1ch" height="9"/></g><use href="#u" x="1lh"/><g font-size="9"><use href="#p"/></g><path id="p" d="M0 0h9"/>"##.to_string(), vec![]),
+        (r#"<circle r="4" style="cx:env(none, 9px)"/>"#.to_string(), vec!["svg[cx]"]),
+        (r#"<g style="width:round(9px,2px);x:round(9px,2px)"><circle r="4" style="height:round(9px,2px)"/></g>"#.to_string(), vec![]),
         (r#"<image width="20" href="data:image/png;base64,AAAA"/>"#.to_string(), vec!["svg[image]"]),
         (r#"<image width="calc(9px)" href="data:image/png;base64,AAAA"/>"#.to_string(), vec!["svg[image]"]),
         (format!("<style>@media (prefers-color-scheme: dark){{rect{{--a:red}}}}</style>{rect}"), vec![]),
@@ -2496,7 +2503,8 @@ fn a_shape_with_its_sides_in_css_is_where_chromium_has_it() {
         );
         image(&fonts, svg.as_bytes()).unwrap()
     };
-    assert!(sized("width:calc(9px)") == sized(""));
+    assert!(sized("width:round(9px,2px)") == sized(""));
+    assert!(sized("width:calc(9px)") == sized("width:9px"));
     assert!(sized("width:9px") != sized(""));
 }
 
@@ -3617,6 +3625,23 @@ fn the_sides_of_an_image_are_as_long_as_in_chromium() {
         (r#"width="153""#, r#"height="70.98""#, (153.0, 70.96875)),
         (r#"height="53""#, r#"width="117.752""#, (117.75, 53.0)),
         (r#"height="375.151""#, r#"width="33%""#, (264.0, 375.15625)),
+        (r#"width="10ch" height="60""#, "", (91.484375, 59.984375)),
+        (
+            r#"width="10rem" height="60" font-size="12""#,
+            "",
+            (120.0, 60.0),
+        ),
+        (
+            r#"width="10lh" height="60" style="font-size:12px""#,
+            "",
+            (170.0, 60.0),
+        ),
+        (r#"width="calc(50% + 20px)" height="60""#, "", (30.0, 60.0)),
+        (
+            r#"width="calc(50%)" height="60" viewBox="0 0 40 20""#,
+            "",
+            (120.0, 60.0),
+        ),
     ] {
         let svg = format!(r#"<svg xmlns="http://www.w3.org/2000/svg" {svg}/>"#);
         let html = format!(r#"<p><img src="{url}" {img} style="max-width: 100%;"></p>"#);

@@ -4430,7 +4430,7 @@ fn a_permalink_snippet_wraps_in_a_description_like_on_github() {
                 .map(|lines| lines.collect::<Vec<_>>())
                 .filter(|lines| !lines.is_empty())
                 .collect();
-            let cut = case.key.starts_with("cut") && viewport == "390";
+            let cut = page.rows.iter().map(Vec::len).sum::<usize>() > 12;
             assert_eq!(out.report.clipped_lines > 0, cut, "{at}");
             assert!(cut || rows.len() == page.rows.len(), "{at}: rows");
             for (row, github) in rows.iter().zip(&page.rows) {

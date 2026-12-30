@@ -53,7 +53,7 @@ impl LocalImages {
         named: &[&Path],
     ) -> Result<LocalImages, (String, Refusal)> {
         let named = named.iter().map(|path| {
-            let given = path.display().to_string();
+            let given = quoted(path);
             Named::find(path).map_err(|refusal| (given, refusal))
         });
         Ok(LocalImages {
@@ -106,7 +106,7 @@ impl Named {
         let own = folder.join(path.file_name().ok_or(missing)?);
         let name = root_of(&folder).and_then(|root| slashed(own.strip_prefix(root).ok()?));
         Ok(Named {
-            given: path.display().to_string(),
+            given: quoted(path),
             path: own,
             name,
             used: Cell::new(false),
@@ -225,6 +225,10 @@ fn output(command: &mut Command, allowance: Allowance) -> Option<Vec<u8>> {
     let _ = child.kill();
     let _ = child.wait();
     None
+}
+
+fn quoted(path: &Path) -> String {
+    format!("{:?}", path.display().to_string())
 }
 
 fn folder_of(file: &Path) -> Option<PathBuf> {
@@ -553,6 +557,21 @@ mod tests {
     }
 
     #[test]
+    fn a_given_name_that_turns_the_text_of_a_terminal_is_escaped() {
+        let disk = Disk::new();
+        let given = disk.write("\u{202e}gnp.a.png", "a");
+        let escaped = "\\u{202e}gnp.a.png\"";
+        let unused = disk.images(&[&given]).notes();
+        let end = format!("{escaped}: no image of the draft has this path");
+        assert!(unused[0].ends_with(&end), "{unused:?}");
+        fs::remove_file(&given).unwrap();
+        let repo = Repo::parse("octocat/docs").unwrap();
+        let (name, reason) = LocalImages::new(None, &repo, &[&given]).err().unwrap();
+        assert!(name.ends_with(escaped), "{name}");
+        assert_eq!(reason, "is no file");
+    }
+
+    #[test]
     fn a_file_of_a_submodule_is_not_in_the_index() {
         let disk = Disk::new();
         disk.write("repo/sub/b.png", "b");
@@ -623,8 +642,8 @@ mod tests {
         let loose = disk.write("loose/img/loose.png", "loose");
         let named = || disk.images(&[&tree, &loose]);
         let unused = |path: &Path| {
-            let path = path.display();
-            format!("sosie: warning: local-image: {path}: no image of the draft has this path")
+            let path = path.display().to_string();
+            format!("sosie: warning: local-image: {path:?}: no image of the draft has this path")
         };
         let (bytes, notes) = read(named(), "docs/img/new.png");
         assert_eq!(bytes.as_deref(), Some("new"));
@@ -655,7 +674,7 @@ mod tests {
         let none = disk.0.join("none.png");
         for (path, reason) in [(&none, "is no file"), (&disk.0, "is no regular file")] {
             let refused = LocalImages::new(None, &repo, &[path]).err();
-            assert_eq!(refused, Some((path.display().to_string(), reason)));
+            assert_eq!(refused, Some((quoted(path), reason)));
         }
     }
 }

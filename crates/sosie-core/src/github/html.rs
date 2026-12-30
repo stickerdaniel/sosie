@@ -411,7 +411,7 @@ const MAX_COMPARISONS: u64 = 1 << 25;
 const MAX_ADDED: usize = 1 << 14;
 const MAX_NODES: usize = 1 << 18;
 const LONGEST_NAME: usize = 128;
-const LONGEST_CLASS_LIST: usize = 1 << 10;
+const LONGEST_CLASS_LIST: usize = 512;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum InTag {

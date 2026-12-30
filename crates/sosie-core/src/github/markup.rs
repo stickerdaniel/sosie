@@ -1659,7 +1659,7 @@ fn fingerprint(marks: &Marks, id: NodeId) -> String {
     parts.join(" ")
 }
 
-pub(crate) fn signature(marks: &Marks, id: NodeId, root: Root) -> Signature {
+fn signature(marks: &Marks, id: NodeId, root: Root) -> Signature {
     let tree = marks.tree;
     let own = marks.names(id);
     let found = entry(&own.key);
@@ -1989,6 +1989,16 @@ fn parent_key(label: &str) -> String {
 }
 
 pub fn decide(sig: &Signature) -> Decision {
+    decide_in(&parent_key(&sig.parent), sig)
+}
+
+pub(crate) fn decision(marks: &Marks, id: NodeId, root: Root) -> Decision {
+    let sig = signature(marks, id, root);
+    let around = parent(marks.tree, id).map_or(sig.parent.as_str(), |p| marks.key(p));
+    decide_in(around, &sig)
+}
+
+fn decide_in(parent: &str, sig: &Signature) -> Decision {
     let key = key(&sig.tag, &sig.classes);
     let found = entry(&key).filter(|e| e.selector != "div" || sig.classes.is_empty());
     let mut problem: Option<String> = None;
@@ -2002,8 +2012,7 @@ pub fn decide(sig: &Signature) -> Decision {
                 .map_or_else(|| sig.tag.clone(), |c| format!("{}.{c}", sig.tag)),
         ),
         Some(e) => {
-            let parent = parent_key(&sig.parent);
-            if !e.parents.contains(&parent.as_str()) {
+            if !e.parents.contains(&parent) {
                 flag(format!("{key} in {parent}"));
             }
             if key == TASK_CHECKBOX && parent == "p" && sig.role != TASK_ITEM {
@@ -2068,7 +2077,7 @@ pub fn check(html: &str, root: Root, max_depth: usize) -> Result<Vec<Warning>, L
     let marks = Marks::new(&tree);
     let mut found = std::collections::BTreeSet::new();
     for id in tree.elements() {
-        found.extend(decide(&signature(&marks, id, root)).losses);
+        found.extend(decision(&marks, id, root).losses);
     }
     Ok(found.into_iter().collect())
 }

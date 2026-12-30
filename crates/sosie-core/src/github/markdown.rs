@@ -1283,7 +1283,7 @@ impl<'a> Engine<'a> {
                     Dispatch::Fallback(WarningCode::UnknownElement)
                 }
             };
-            let decision = markup::decide(&markup::signature(&self.marks, id, Root::Markdown));
+            let decision = markup::decision(&self.marks, id, Root::Markdown);
             if let (Some(Expect::Fallback(code)), Dispatch::Drawn) = (decision.expect, &dispatch) {
                 self.warn(id, code);
                 dispatch = Dispatch::Fallback(code);

@@ -2938,18 +2938,24 @@ fn elements_in_one_with_many_classes_cost_like_others() {
         render_markdown(&fonts, &html, &opts).unwrap();
         start.elapsed()
     };
-    let names = |prefix: &str, count: usize| {
-        let names = (0..count).map(|n| format!("{prefix}{n} "));
-        names.collect::<String>()
+    let names = |prefix: &str, longest: usize| {
+        let mut names = String::new();
+        for name in (0..).map(|n| format!("{prefix}{n} ")) {
+            if names.len() + name.len() > longest {
+                break;
+            }
+            names += &name;
+        }
+        names
     };
     for (around, kid, prefix) in [
         ("div", "<b></b>", "c"),
         ("span", r#"<span class="pl-k"></span>"#, "pl-"),
     ] {
-        for count in [180, 3_000] {
+        for longest in [512, 15_000] {
             assert_linear(
-                &format!("{count} classes of a {around}"),
-                || cost(around, kid, &names(prefix, count)),
+                &format!("{longest} bytes of classes of a {around}"),
+                || cost(around, kid, &names(prefix, longest)),
                 || cost(around, kid, ""),
             );
         }
@@ -2965,8 +2971,8 @@ fn a_very_long_name_of_an_element_is_left_out_of_its_warning() {
     };
     let class = |length: usize| format!("<div class=\"{}\">A</div>", "x".repeat(length));
     let tag = |length: usize| format!("<{0}>A</{0}>", "x".repeat(length));
-    assert_eq!(warning(&class(1_024)), format!("div.{}", "x".repeat(1_024)));
-    assert_eq!(warning(&class(1_025)), "div.?");
+    assert_eq!(warning(&class(512)), format!("div.{}", "x".repeat(512)));
+    assert_eq!(warning(&class(513)), "div.?");
     assert_eq!(warning(&tag(128)), "x".repeat(128));
     assert_eq!(warning(&tag(129)), "?");
 }

@@ -3262,6 +3262,15 @@ fn noise_moves_pixels_in_from_beyond_the_edge_of_the_svg() {
 }
 
 #[test]
+fn faint_blurs_round_like_those_of_chromium() {
+    off_from_chromium("faint-blurs", |name, _, _, off| {
+        let most = off.iter().max().unwrap();
+        let far = off.iter().filter(|off| **off > 0).count();
+        assert!(*most <= 1 && far <= 100, "{name}: {far} px, {most} levels");
+    });
+}
+
+#[test]
 fn the_edges_of_a_blurred_shape_have_the_colors_of_chromium() {
     off_from_chromium("dark-edges", |name, _, _, off| {
         let far = off.iter().filter(|off| **off > 3).count();

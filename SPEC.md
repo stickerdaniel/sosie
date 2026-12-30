@@ -756,6 +756,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   The shapes of a layer are cut at its box, and their points are 32-bit floats from its corner.
   A layer with one shape and no `mask`, which Chromium draws without a layer, and one with a text, a `foreignObject` or a `filter` has the box of the clip around it.
   The region of a `mask` has hard sides at whole pixels, also a turned one, as in Skia without antialiasing.
+  Where a side of a layer with a `mask` is inside a pixel, that pixel has the square of the coverage of the layer once more, as in Chromium.
+  `shapes_fade_at_the_edges_of_their_mask` compares `mask-edges.svg` the same way: every pixel is within 4 levels.
   `groups_in_an_svg_are_those_of_chromium` compares `groups.svg` the same way: every pixel is within 4 levels.
   `layers_in_an_svg_are_those_of_chromium` compares `layers.svg` the same way: every pixel is within 6 levels.
   Chromium also cuts at its raster tiles of 256 device px, which depend on the place of the image on the page; sosie leaves that cut out, and the captures in `tests/fixtures/svg/chromium` have one tile.

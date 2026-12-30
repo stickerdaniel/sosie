@@ -1040,6 +1040,23 @@ impl Canvas {
         }
     }
 
+    pub fn fade(
+        &mut self,
+        frame: Rect,
+        space: Transform,
+        budget: &mut Budget,
+    ) -> Result<(), ImageError> {
+        let Some((path, None)) = placed(frame, space) else {
+            return Ok(());
+        };
+        let sides = self.clip(&path, None, budget)?;
+        for _ in 0..2 {
+            self.multiply(&sides, &self.whole());
+        }
+        budget.free(sides);
+        Ok(())
+    }
+
     pub fn luminance(&self) -> Vec<u8> {
         self.px
             .as_chunks::<4>()

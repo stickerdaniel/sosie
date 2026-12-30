@@ -765,6 +765,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   `texts_in_a_definition_have_the_scale_of_its_place` compares `own-scale.svg` the same way: every pixel is within 4 levels.
   A text in an SVG image has its layout in the scale of the transforms and the `viewBox` in that SVG, and the scale outside the `image` is for the finished letters, as in Blink.
   `texts_in_an_svg_image_are_those_of_chromium` compares `image-texts.svg` the same way: every pixel is within 4 levels.
+  That scale is a product in double precision, because the size of the letters is cut to 1/100 px: 13.375 px in a scale of 80/107 and one of 0.8 are 7.99 px.
+  `texts_under_two_scales_have_the_size_of_chromium` compares `double-scales.svg` the same way: every pixel is within 4 levels.
   A percentage in a `mask`, `clipPath`, `pattern`, `filter` or gradient is a share of the `viewBox` or the `svg` around that element, also with its default values and with `userSpaceOnUse`.
   `percentages_in_a_definition_are_those_of_its_own_place` compares `own-percent.svg` the same way: every pixel is within 4 levels.
   Only shapes, texts and a `use` of one are part of a clip, without any that `display` or `visibility` hides, and the target of the `use` inherits from the `use`.

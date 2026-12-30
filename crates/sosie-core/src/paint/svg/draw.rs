@@ -1940,6 +1940,11 @@ impl<'a> Renderer<'a> {
         let mut shapes: Vec<Cover> = Vec::new();
         let mut frames = Vec::new();
         let mut last = None;
+        let mut drawn = parts.iter().filter(|part| {
+            let tag = svg.tree.name(part.id).unwrap_or_default();
+            tag == "text" || self.geometry(part.id, tag, &part.style, true).is_some()
+        });
+        let lone = !nested && (parts.len() == 1 || drawn.nth(1).is_none());
         for part in parts {
             let Some(tag) = svg.tree.name(part.id) else {
                 continue;
@@ -1965,13 +1970,20 @@ impl<'a> Renderer<'a> {
                 self.space = home;
                 frames.push(None);
             } else if let Some(line) = self.geometry(part.id, tag, &part.style, true) {
-                let line = line.transform(part.at);
+                let stroked = part.style.stroke != Paint::None;
+                let frame = line.tight_box().filter(|_| !stroked);
+                let frame = frame.and_then(|frame| mapped(mapped(frame, part.own)?, space));
+                let line = line.transform(part.own).transform(space);
                 if let Some(dev) = line.filled(ctm) {
-                    let stroked = part.style.stroke != Paint::None;
-                    frames.push(line.tight_box().filter(|_| !stroked));
+                    let own = frame.filter(|_| lone);
+                    let area = canvas.limited(within);
+                    let area = match own.and_then(whole_units) {
+                        Some(frame) => area.framed(frame, ctm),
+                        None => area,
+                    };
+                    frames.push(frame);
                     last = Some(line);
                     let rule = part.style.clip_rule;
-                    let area = canvas.limited(within);
                     let shape = area.coverage(&dev, rule, false, None, self.budget)?;
                     if let Some(shape) = shape {
                         self.budget.hold(shape.1.len() as u64)?;
@@ -1981,7 +1993,7 @@ impl<'a> Renderer<'a> {
             }
             own.into_iter().for_each(|cut| self.budget.free(cut));
         }
-        let lone = last.filter(|_| frames.len() == 1 && !nested);
+        let lone = last.filter(|_| lone);
         if let Some(frame) = lone.as_ref().and_then(Outline::upright_rect) {
             for (_, alpha) in shapes {
                 self.budget.release(alpha.len() as u64);

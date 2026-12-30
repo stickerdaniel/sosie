@@ -200,9 +200,15 @@ struct Rise {
     descent: f32,
 }
 
+#[derive(Clone, Copy, Default)]
+struct Depth {
+    own: u8,
+    before: u8,
+}
+
 struct Part {
     at: usize,
-    level: u8,
+    depth: Depth,
     glyphs: Range<usize>,
     css: f32,
     width: f32,
@@ -422,10 +428,10 @@ impl<'a> Renderer<'a> {
         chars: &[Ch],
         spans: &[Span],
         styles: &[Style],
-    ) -> Result<Vec<u8>, ImageError> {
+    ) -> Result<Vec<Depth>, ImageError> {
         let plain = |s: &Style| !s.rtl && s.embedding == Embedding::Normal;
         if styles.iter().all(plain) && chars.iter().all(|ch| ch.c < FIRST_RTL) {
-            return Ok(vec![0; chars.len()]);
+            return Ok(vec![Depth::default(); chars.len()]);
         }
         let marks: Vec<_> = styles.iter().map(|s| s.embedding.marks(s.rtl)).collect();
         let mut outer = vec![0; styles.len()];
@@ -449,6 +455,7 @@ impl<'a> Renderer<'a> {
         let (mut open, mut path) = (Vec::<usize>::new(), Vec::new());
         let mut inside = usize::MAX;
         for ch in chars {
+            let from = text.len();
             if ch.style != inside || ch.chunk {
                 path.clear();
                 let mut span = ch.style;
@@ -483,7 +490,7 @@ impl<'a> Renderer<'a> {
                 std::mem::swap(&mut open, &mut path);
                 inside = ch.style;
             }
-            at.push(text.len());
+            at.push((from, text.len()));
             text.push(ch.c);
         }
         let base = match (styles[0].embedding, styles[0].rtl) {
@@ -493,7 +500,15 @@ impl<'a> Renderer<'a> {
         };
         self.budget.spend(text.len() as u64 * MARK_WORK)?;
         let levels = resolved_levels(&BidiInfo::new(&text, base));
-        Ok(at.into_iter().map(|at| levels[at].number()).collect())
+        let depths = at.into_iter().map(|(from, at)| Depth {
+            own: levels[at].number(),
+            before: levels[from..=at]
+                .iter()
+                .map(BidiLevel::number)
+                .min()
+                .unwrap_or(0),
+        });
+        Ok(depths.collect())
     }
 
     pub(super) fn layout(
@@ -591,7 +606,7 @@ impl<'a> Renderer<'a> {
             let ch = &chars[i];
             let st = &styles[ch.style];
             let (start, face, code) = selected[i];
-            let rtl = levels[i] % 2 == 1;
+            let rtl = levels[i].own % 2 == 1;
             let spacing = if script::is_cursive(code) {
                 0.0
             } else {
@@ -602,7 +617,7 @@ impl<'a> Renderer<'a> {
                 let n = &chars[j];
                 let next = &styles[n.style];
                 let same = next.size == st.size && next.spacing == st.spacing;
-                let same = same && levels[j] == levels[i];
+                let same = same && levels[j].own == levels[i].own;
                 let apart = n.chunk || (zoom != 1.0 && n.node != ch.node);
                 if !same || apart || (selected[j].1, selected[j].2) != (face, code) {
                     break;
@@ -679,12 +694,12 @@ impl<'a> Renderer<'a> {
         let mut split = false;
         for (at, ch) in chars.iter().enumerate() {
             split |= spread || ch.path.is_some() || ch.moves();
-            let other = |last: &Ch| last.node != ch.node || levels[at] != levels[at - 1];
+            let other = |last: &Ch| last.node != ch.node || levels[at].own != levels[at - 1].own;
             let apart = at == 0 || other(&chars[at - 1]);
             if apart || (starts[at] && split) {
                 parts.push(Part {
                     at,
-                    level: levels[at],
+                    depth: levels[at],
                     glyphs: 0..0,
                     css: 0.0,
                     width: 0.0,
@@ -704,7 +719,15 @@ impl<'a> Renderer<'a> {
                 chunk: ch.chunk,
             });
         }
-        let order = visual_order(&parts.iter().map(|part| part.level).collect::<Vec<_>>());
+        let depths = parts
+            .iter()
+            .flat_map(|part| [part.depth.before, part.depth.own]);
+        let order = visual_order(&depths.collect::<Vec<_>>());
+        let order: Vec<usize> = order
+            .iter()
+            .filter(|&n| n % 2 == 1)
+            .map(|n| n / 2)
+            .collect();
         let mut glyphs: Vec<Placed> = Vec::with_capacity(letters.len());
         let mut css = 0.0;
         for &n in &order {
@@ -713,7 +736,7 @@ impl<'a> Renderer<'a> {
             let own = |at: usize| owner.partition_point(|&k| k < at);
             let own = &letters[own(part.at)..own(next)];
             let from = glyphs.len();
-            if part.level % 2 == 1 {
+            if part.depth.own % 2 == 1 {
                 glyphs.extend(own.iter().rev());
             } else {
                 glyphs.extend(own);

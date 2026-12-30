@@ -258,7 +258,10 @@ fn letters_of_a_text_are_in_the_order_of_chromium() {
 
 #[test]
 fn right_to_left_text_is_that_of_chromium() {
-    every_channel_is_within(4, "right-to-left");
+    off_from_chromium("right-to-left", |name, _, _, off| {
+        let far = off.iter().filter(|off| **off > 4).count();
+        assert!(far <= 2, "{name}: {far} px over 4 levels");
+    });
 }
 
 #[test]

@@ -1239,9 +1239,17 @@ fn an_svg_with_a_part_of_a_pixel_at_its_end_needs_the_work_of_one_drawing() {
 #[test]
 fn a_shared_drawing_counts_against_the_work_of_each_render() {
     let fonts = all_fonts();
-    let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="30"><path d="M0 0h40v30z"/></svg>"#;
-    let urls: Vec<String> = (0..48).map(|i| format!("{LOGO}?{i}")).collect();
-    let pages: Vec<(&str, &str)> = urls.iter().map(|url| (url.as_str(), svg)).collect();
+    let shapes = r#"<path d="M0 0h40v30z"/>"#.repeat(12);
+    let svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="200" height="150" viewBox="0 0 40 30">{shapes}</svg>"#
+    );
+    let urls: Vec<String> = (0..48)
+        .map(|i| LOGO.replace("logo", &format!("logo-{i}")))
+        .collect();
+    let pages: Vec<(&str, &str)> = urls
+        .iter()
+        .map(|url| (url.as_str(), svg.as_str()))
+        .collect();
     let html = |shown: &[(&str, &str)]| svg_page(shown).0;
     let fresh = || svg_page(&pages).1;
     let draw = |media: &Media, html: &str, work: u64| {
@@ -1252,7 +1260,7 @@ fn a_shared_drawing_counts_against_the_work_of_each_render() {
         opts.limits.max_media_work = work;
         drawn(&render_markdown(&fonts, html, &opts).unwrap())
     };
-    let (all, last) = (html(&pages), html(&pages[47..]));
+    let all = html(&pages);
     let mut works = (10..28).flat_map(|k| [4, 5, 6, 7].map(|part| part << k));
     let work = works.find(|&work| draw(&fresh(), &all, work).len() > 24);
     let work = work.expect("a budget");
@@ -1265,8 +1273,8 @@ fn a_shared_drawing_counts_against_the_work_of_each_render() {
     assert!(Arc::ptr_eq(&again[0], &first[0]));
 
     let media = fresh();
-    let logo = draw(&media, &last, work);
-    assert_eq!(logo.len(), 1);
+    let next = draw(&media, &html(&pages[first.len()..][..1]), work);
+    assert_eq!(next.len(), 1);
     assert_eq!(draw(&media, &all, work).len(), first.len());
 }
 

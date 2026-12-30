@@ -97,6 +97,23 @@ fn a_panel_without_a_title_gets_one_before_its_table() {
 }
 
 #[test]
+fn a_linked_picture_keeps_the_space_of_its_own_text() {
+    let answer = "<a href=\"x\"><themed-picture><picture></picture></themed-picture></a><a href=\"y\"><img src=\"y\"></a>";
+    for (source, space) in [
+        ("<a><picture></picture>\n</a>", " "),
+        ("<a><picture></picture></a>", ""),
+        ("<a><picture></picture> text</a>", ""),
+        ("`</picture> </a>` <a><picture></picture></a>", ""),
+    ] {
+        assert_eq!(
+            from_markdown(answer, source),
+            format!("<a href=\"x\"><themed-picture><picture><img src=\"y\"></picture></themed-picture>{space}</a>"),
+            "{source}"
+        );
+    }
+}
+
+#[test]
 fn an_answer_without_the_six_cases_stays_as_it_is() {
     for html in [
         "",

@@ -78,7 +78,8 @@ fn own_size(name: &str, value: &str) -> Option<(f64, String)> {
     let mut parts = written(value);
     let part = parts.next().filter(|part| part.before.trim().is_empty())?;
     let unit = part.unit.to_ascii_lowercase();
-    let own = name == "font-size" && is_of_font(&unit);
+    let of_font = length::is_relative(&unit) && length::view(&unit).is_none();
+    let own = name == "font-size" && of_font && unit != "rem";
     let whole = part.before.len() + part.number.len() + part.unit.len() == value.trim_end().len();
     (own && whole).then_some((part.number.parse().ok()?, unit))
 }
@@ -145,6 +146,13 @@ struct Around<'s> {
     own: &'s Letters,
     line: &'s Letters,
     root: &'s Letters,
+}
+
+impl Around<'_> {
+    fn work(&self) -> u64 {
+        let names = [self.own, self.line, self.root].map(|own| own.style.names.len());
+        BYTE_WORK * names.iter().sum::<usize>() as u64
+    }
 }
 
 struct Open {
@@ -242,7 +250,7 @@ impl Units<'_> {
                     let unit = w.unit.to_ascii_lowercase();
                     let px = known.entry(unit);
                     let px = *px.or_insert_with_key(|unit| self.px(unit, around));
-                    let _ = write!(out, "{}px", number * f64::from(px));
+                    let _ = write!(out, "{:e}px", number * f64::from(px));
                 }
                 None => {
                     out.push_str(w.number);
@@ -311,7 +319,9 @@ impl Svg {
                     line: &above,
                     root: if id == self.root { &own } else { &root },
                 };
+                charge(work, around.work())?;
                 let value = units.text(value, false, &around);
+                charge(work, TEXT_WORK * value.len() as u64)?;
                 own.line = Line::read(&value, own.style.size).unwrap_or(above.line);
             }
             let own = Rc::new(own);
@@ -406,8 +416,7 @@ impl Svg {
         around: &Around,
         work: &mut u64,
     ) -> Result<(), LimitError> {
-        let names = [around.own, around.line, around.root].map(|own| own.style.names.len());
-        charge(work, BYTE_WORK * names.iter().sum::<usize>() as u64)?;
+        charge(work, around.work())?;
         for Open { name, slot, value } in open {
             let units = Units {
                 svg: self,

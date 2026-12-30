@@ -733,6 +733,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   With `visible`, `auto`, `initial` or `unset` it is whole, and `inherit` is the value of the element around it.
   At a width or a height of 0 such an `svg` has its shapes at their own size, without the scale of its `viewBox`.
   `an_inner_svg_is_cut_only_where_chromium_cuts_it` compares `overflow.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
+  Each shape of an inner `svg` with `opacity` has the cut on its own, inside the layer, and the layer has the clip around the `svg` once.
+  `each_shape_of_a_faded_inner_svg_is_cut_as_in_chromium` compares `faded-svg.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 3 levels.
   An inner `svg` with a `clip-path`, a `mask` or a `filter` has only the cut of that element and none at its own box, as with Blink's `ScopedSVGPaintState`.
   `an_inner_svg_with_a_clip_has_the_cuts_of_chromium` compares `viewports.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 3 levels.
   An upright rectangle that is a clip, such as a lone `rect` in a `clipPath` or the box of an inner `svg`, has its sides at whole pixels when all four are within 1/8 device px of one, as in Skia's `SkRasterClip::op`, unless a clip around it has soft sides.
@@ -751,7 +753,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   The shapes of a group with `opacity`, a `mask` or a `filter` are drawn also without such a part.
   `a_shape_with_no_box_in_its_clip_is_absent_as_in_chromium` compares `empty-clips.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 4 levels.
   A path with the shape of an upright rectangle and up to 32 px wide has the exact share of each edge pixel, and under a clip with soft edges it has rows at a multiple of 1/4 px, as in Skia's `AAAFillPath`; `bars_under_a_soft_clip_are_those_of_chromium` compares `bars.svg` within 2 levels.
-  The content of an element with a `mask` and of an inner `svg` with `opacity` is under such a clip when the region of the `mask`, at whole units, or the box of the `svg` has an edge inside a pixel.
+  The content of an element with a `mask` is under such a clip when the region of the `mask`, at whole units, has an edge inside a pixel.
   A rectangular clip in the content with the same coordinates is one rectangle with that region, and the content has the exact share when all sides of this rectangle are at whole pixels.
   Any other clip in the content has soft edges too, also with its sides at whole pixels.
   The content of a `<mask>` and of an element that also has a `clip-path` has the exact share.

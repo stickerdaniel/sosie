@@ -5484,8 +5484,6 @@ impl<'a> Engine<'a> {
                 .chain(glyphs.into_iter().map(snapped));
             let painted: Vec<Item> = painted.collect();
             self.items.extend(painted);
-        }
-        for line in &laid.lines {
             for placed in &line.boxes {
                 let relative = para
                     .deco

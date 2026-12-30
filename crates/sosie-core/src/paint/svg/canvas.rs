@@ -1026,6 +1026,17 @@ impl Canvas {
         }
     }
 
+    pub fn framed(&self, frame: Rect, space: Transform) -> Canvas {
+        let region = placed(frame, space).map(|(path, sides)| {
+            let [left, top, right, bottom] = match sides {
+                Some(sides) => sides.map(|v| (v + 0.5).floor() as i64),
+                None => walk::round_out(&path),
+            };
+            Region::within(left, top, right, bottom)
+        });
+        self.limited(region.unwrap_or_default())
+    }
+
     pub fn multiply(&mut self, clip: &Clip, at: &Region) {
         let shown = clip.region.shared(at);
         let own = shown.moved(-at.left, -at.top);

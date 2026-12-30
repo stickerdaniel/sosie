@@ -532,7 +532,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   `tests/fixtures/github/table-spans.json` holds 58 tables on github.com, which `cells_over_several_columns_and_rows_sit_where_github_draws_them` and `only_the_edges_of_a_cell_have_a_line` check.
   A table with overlapping cells or with more than 1,000 columns under spans adds `unsupported-element`, and each of its cells covers one column and one row.
   The same holds for each table with spans or gaps after the grids of such tables in the document have 262,144 places together.
-  A list marker beside a table that starts its item takes the first row's bottom content edge as its baseline, and a disc, circle or square sits as many px higher as the subpixel ascent of its font is below the whole-pixel ascent, 1 px for Noto Sans at 14 px and a dpr above 1; `tests/fixtures/github/table-markers.json` holds the Chromium rows that `a_list_marker_sits_on_the_first_table_row_baseline` checks.
+  A list marker beside a table that starts its item takes the first row's bottom content edge as its baseline; `tests/fixtures/github/table-markers.json` holds the Chromium rows that `a_list_marker_sits_on_the_first_table_row_baseline` checks.
 - Overflow: GitHub scrolls a code block, a table or a diff row wider than its box, and the page shows the left part.
   sosie draws that view: the content is clipped at the box edge, each clipped line counts in `clipped_lines`, and the render adds the warning `overflow-clipped` with the element `pre`, `table` or `diff`.
   The copy button hides code too: when ink of a code character lies under it, the render adds `overflow-clipped` with the element `clipboard-copy`, as `code_under_the_copy_button_is_reported_once_per_line` checks.

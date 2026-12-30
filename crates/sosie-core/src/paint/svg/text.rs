@@ -469,7 +469,7 @@ impl<'a> Renderer<'a> {
                     st.italic,
                     cluster,
                     Around {
-                        script: ScriptFace::of(code).map(ScriptFace::family),
+                        script: ScriptFace::family(code),
                         previous: previous.unwrap_or(*primary),
                     },
                 )

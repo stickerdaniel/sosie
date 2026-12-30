@@ -398,6 +398,30 @@ fn keycap_split(cluster: &str, spans: &[usize], styles: &[Style]) -> Option<usiz
     (separate && crate::fonts::emoji_prefix(cluster).is_none()).then_some(prefix.len())
 }
 
+fn cluster_cuts(cluster: &str, scripts: &[u16], spans: &[usize], styles: &[Style]) -> Vec<usize> {
+    if let Some(cut) = keycap_split(cluster, spans, styles) {
+        return vec![cut];
+    }
+    let cuts = crate::fonts::emoji_cuts(cluster);
+    let scripts = crate::fonts::script_cuts(cluster, scripts);
+    let Some(&first) = cuts.first() else {
+        return scripts.collect();
+    };
+    let styled = |&(at, c): &(usize, char)| {
+        at > first && !is_default_ignorable(c) && spans[at] != spans[at - 1]
+    };
+    let marks = cluster.char_indices().filter(|(_, c)| is_mark(*c));
+    let mut all: Vec<usize> = marks
+        .filter(styled)
+        .map(|(at, _)| at)
+        .chain(cuts)
+        .chain(scripts)
+        .collect();
+    all.sort_unstable();
+    all.dedup();
+    all
+}
+
 fn clamp_trim(a: f32, (lead, tail): &mut (f32, f32)) -> f32 {
     let room = a.max(0.0);
     if *lead + *tail > room {
@@ -807,11 +831,16 @@ impl<'a> Para<'a> {
                 .filter(|&i| span_of[i - 1] != span_of[i]),
         );
         gbs.sort_unstable();
-        let parts = gbs.windows(2).flat_map(|w| {
-            let (a, b) = (w[0], w[1]);
-            let split = keycap_split(&text[a..b], &span_of[a..b], &styles).map(|i| a + i);
-            std::iter::once((a, split.unwrap_or(b), false)).chain(split.map(|i| (i, b, true)))
-        });
+        let mut parts = Vec::with_capacity(gbs.len());
+        for w in gbs.windows(2) {
+            let mut from = w[0];
+            let spans = &span_of[w[0]..w[1]];
+            for cut in cluster_cuts(&text[w[0]..w[1]], &scripts[w[0]..w[1]], spans, &styles) {
+                parts.push((from, w[0] + cut, from != w[0]));
+                from = w[0] + cut;
+            }
+            parts.push((from, w[1], from != w[0]));
+        }
         let mut g = Vec::new();
         for (a, b, continues_grapheme) in parts {
             let c = &text[a..b];
@@ -848,7 +877,7 @@ impl<'a> Para<'a> {
                         st.italic,
                         c,
                         Around {
-                            script: ScriptFace::of(scripts[a]).map(ScriptFace::family),
+                            script: ScriptFace::family(scripts[a]),
                             previous: g.last().map_or(st.primary, |prev: &G| prev.face),
                         },
                     )
@@ -880,36 +909,15 @@ impl<'a> Para<'a> {
                         st.primary
                     }
                 };
-                let trailing = if emoji.is_emoji() {
-                    let tail = c[..emoji_end]
-                        .char_indices()
-                        .rev()
-                        .take_while(|&(offset, ch)| {
-                            is_default_ignorable(ch)
-                                || is_mark(ch)
-                                    && !emoji.covers(ch)
-                                    && fonts
-                                        .expect(text_face(&styles[span_of[a + offset]]))
-                                        .covers_text(ch)
-                        })
-                        .last()
-                        .map_or(emoji_end, |(offset, _)| offset);
-                    c[tail..emoji_end]
-                        .find(|ch: char| !is_default_ignorable(ch))
-                        .map_or(emoji_end, |offset| tail + offset)
-                } else {
-                    emoji_end
-                };
                 for (offset, ch) in c.char_indices() {
                     let span = span_of[a + offset];
                     let st = &styles[span];
                     let padded_joiner = ch == '\u{200d}'
                         && st.pad > 0.0
                         && span_ranges[span] == (a + offset, a + offset + ch.len_utf8());
-                    let trailing_mark = (trailing..emoji_end).contains(&offset);
                     if offset < emoji_end
                         && !padded_joiner
-                        && (is_default_ignorable(ch) || is_mark(ch) && !trailing_mark)
+                        && (is_default_ignorable(ch) || is_mark(ch))
                     {
                         continue;
                     }
@@ -922,8 +930,7 @@ impl<'a> Para<'a> {
                     };
                     let prev = &styles[part.span];
                     let boundary = part.span != span
-                        && (trailing_mark
-                            || prev.pad > 0.0
+                        && (prev.pad > 0.0
                             || st.pad > 0.0
                             || prev.primary != st.primary
                             || prev.size != st.size);

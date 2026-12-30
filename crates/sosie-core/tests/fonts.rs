@@ -570,22 +570,17 @@ fn the_text_acute_keeps_its_own_style_and_line_after_an_emoji() {
 }
 
 #[test]
-fn marks_the_text_face_lacks_or_inside_a_sequence_stay_reported_with_the_emoji() {
+fn only_a_mark_without_a_font_is_a_loss_after_an_emoji() {
     let opts = Options::new(200.0, Theme::Light);
     let fonts = with_packs(&[Pack::Emoji]);
-    for text in ["👍\u{20d0}", "👍\u{301}\u{20d0}", "👨\u{301}\u{200d}👩"] {
-        assert_eq!(
-            faces(&fonts, text, style(SANS, 400, false)),
-            ["NotoColorEmoji.ttf"],
-            "{text:?}"
-        );
+    for (text, lost) in [
+        ("👍\u{20d0}", Some("Inherited, 1 character")),
+        ("👍\u{301}\u{20d0}", Some("Inherited, 1 character")),
+        ("👨\u{301}\u{200d}👩", None),
+    ] {
         let out = render_markdown(&fonts, &format!("<p>{text}</p>"), &opts).unwrap();
-        let codes: Vec<_> = out.report.warnings.iter().map(|w| w.code).collect();
-        assert_eq!(
-            codes,
-            [sosie_core::github::WarningCode::GlyphMissing],
-            "{text:?}"
-        );
+        let losses: Vec<_> = out.report.warnings.iter().map(|w| &*w.element).collect();
+        assert_eq!(losses, Vec::from_iter(lost), "{text:?}");
     }
 }
 
@@ -615,20 +610,65 @@ struct SymbolFaces {
     boxes: Vec<SymbolRow>,
 }
 
+fn postscript_names(fonts: &Fonts, text: &str, style: TextStyle) -> Vec<String> {
+    let lock: serde_json::Value = json("assets/fonts.lock.json");
+    let listed = lock["fonts"].as_array().unwrap();
+    let mut drawn: Vec<String> = faces(fonts, text, style)
+        .iter()
+        .map(|file| listed.iter().find(|f| f["file"] == *file).unwrap())
+        .map(|f| f["postscript"].as_str().unwrap().to_string())
+        .collect();
+    drawn.sort_unstable();
+    drawn.dedup();
+    drawn
+}
+
+#[derive(Deserialize)]
+struct MarkFaces {
+    rows: Vec<SymbolRow>,
+}
+
+#[test]
+fn a_marked_character_has_chromiums_faces_and_width_whatever_another_text_loads() {
+    let all = all_fonts();
+    let mut requested = std::collections::HashMap::new();
+    let mut wrong = Vec::new();
+    let captured: MarkFaces = json("crates/sosie-core/tests/mark-faces.json");
+    for row in &captured.rows {
+        let italic = row.style.starts_with("italic");
+        let weight = row.style.trim_start_matches("italic ").parse().unwrap();
+        let stack = if row.stack == "mono" { MONO } else { SANS };
+        let mut packs = Pack::needed_by(&row.text);
+        if italic {
+            packs.extend(match row.stack.as_str() {
+                "mono" => Pack::MONO_ITALIC,
+                _ => Pack::SANS_ITALIC,
+            });
+        }
+        let needed = requested
+            .entry(packs.clone())
+            .or_insert_with(|| with_packs(&packs));
+        for (fonts, loaded) in [(&*needed, "needed"), (&all, "all")] {
+            let style = style(stack, weight, italic);
+            let drawn = postscript_names(fonts, &row.text, style.clone());
+            let width = line_width(fonts, &row.text, style);
+            if drawn != row.faces || (width - row.width).abs() > 1.0 / 16.0 {
+                wrong.push(format!(
+                    "{} in {} {}, {loaded} packs: {drawn:?} {width}, chromium {:?} {}",
+                    row.text.escape_unicode(),
+                    row.stack,
+                    row.style,
+                    row.faces,
+                    row.width
+                ));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
+}
+
 #[test]
 fn a_symbol_has_chromiums_face_and_width_whatever_packs_another_text_loads() {
-    let lock: serde_json::Value = json("assets/fonts.lock.json");
-    let postscript: std::collections::HashMap<&str, &str> = lock["fonts"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|f| {
-            (
-                f["file"].as_str().unwrap(),
-                f["postscript"].as_str().unwrap(),
-            )
-        })
-        .collect();
     let all = all_fonts();
     let captured: SymbolFaces = json("crates/sosie-core/tests/symbol-faces.json");
     let mut wrong = Vec::new();
@@ -647,12 +687,7 @@ fn a_symbol_has_chromiums_face_and_width_whatever_packs_another_text_loads() {
         packs.push(Pack::Emoji);
         let emoji = with_packs(&packs);
         for (fonts, loaded) in [(&needed, "needed"), (&emoji, "emoji"), (&all, "all")] {
-            let mut drawn: Vec<&str> = faces(fonts, &row.text, style(stack, weight, italic))
-                .iter()
-                .map(|file| postscript[file])
-                .collect();
-            drawn.sort_unstable();
-            drawn.dedup();
+            let drawn = postscript_names(fonts, &row.text, style(stack, weight, italic));
             let width = line_width(fonts, &row.text, style(stack, weight, italic));
             if drawn != row.faces || (width - row.width).abs() > 1.0 / 64.0 {
                 wrong.push(format!(
@@ -709,7 +744,8 @@ fn line_width(fonts: &Fonts, text: &str, style: TextStyle) -> f32 {
         text: text.into(),
         style,
     };
-    layout(fonts, &para, &[text]).unwrap().lines[0].ink_width
+    let text = layout(fonts, &para, &[text]).unwrap();
+    text.lines.first().map_or(0.0, |line| line.ink_width)
 }
 
 fn khmer_line(text: &str) -> sosie_core::TextLayout {
@@ -817,7 +853,6 @@ fn minus_respects_the_first_named_cjk_position_after_sans_serif() {
         NotoSansCjkCore,
         39.9375,
     );
-    check_minus(&only, SANS, "−\u{301}বাংলা", LiberationMono, 40.5625);
 }
 
 #[test]
@@ -847,12 +882,18 @@ fn minus_stacks_can_differ_despite_equal_expanded_families() {
 }
 
 #[test]
-fn only_an_exact_acute_minus_requests_cjk() {
-    for text in ["−\u{300}", "−\u{301}\u{300}", "+\u{301}", "বাংলা"] {
+fn a_symbol_requests_cjk_only_for_marks_of_that_face() {
+    for text in [
+        "−\u{302}",
+        "−\u{301}\u{302}",
+        "+\u{301}",
+        "1\u{20dd}",
+        "বাংলা",
+    ] {
         assert!(!Pack::needed_by(text).contains(&Pack::Cjk), "{text:?}");
     }
-    for minus in ["−\u{301}", "−\u{341}"] {
-        assert_eq!(Pack::needed_by(minus), [Pack::Cjk]);
+    for text in ["−\u{301}", "−\u{341}", "−\u{300}", "→\u{301}\u{300}"] {
+        assert_eq!(Pack::needed_by(text), [Pack::Cjk], "{text:?}");
     }
 }
 
@@ -1020,9 +1061,8 @@ fn the_missing_armenian_full_stop_keeps_its_visible_acute_beside_georgian() {
 }
 
 #[test]
-fn only_the_acute_armenian_full_stop_changes_the_georgian_fallback() {
-    for stop in ["։\u{301}", "։\u{341}"] {
-        assert_eq!(Pack::needed_by(stop), [Pack::Armenian]);
+fn an_armenian_full_stop_requests_its_own_pack_beside_georgian() {
+    for stop in ["։", "։\u{301}", "։\u{341}", "։\u{308}"] {
         for text in [format!("ა{stop}"), format!("{stop}ა")] {
             assert_eq!(
                 Pack::needed_by(&text),
@@ -1030,22 +1070,6 @@ fn only_the_acute_armenian_full_stop_changes_the_georgian_fallback() {
                 "{text:?}"
             );
         }
-    }
-    let fonts = with_packs(&[Pack::Georgian, Pack::Armenian]);
-    let georgian = ["NotoSansGeorgian-Regular.ttf"];
-    for text in [
-        "ა։",
-        "ა\u{301}",
-        "ა\u{341}",
-        "ა։\u{308}",
-        "ა։\u{301}\u{308}",
-    ] {
-        assert_eq!(Pack::needed_by(text), [Pack::Georgian], "{text:?}");
-        assert_eq!(
-            faces(&fonts, text, style(SANS, 400, false)),
-            georgian,
-            "{text:?}"
-        );
     }
 }
 
@@ -1056,10 +1080,7 @@ fn the_armenian_stop_respects_other_scripts_and_explicit_faces() {
     let georgian = "NotoSansGeorgian-Regular.ttf";
     let armenian = "NotoSansArmenian-Regular.ttf";
     for stop in ["։\u{301}", "։\u{341}"] {
-        assert_eq!(
-            draw(&format!("Ⰰ{stop}"), SANS),
-            ["NotoSans-Regular.ttf", georgian]
-        );
+        assert_eq!(draw(&format!("Ⰰ{stop}"), SANS), ["NotoSans-Regular.ttf"]);
         for stack in [
             "Noto Sans Georgian, Noto Sans Armenian",
             "Noto Sans Armenian, Noto Sans Georgian",

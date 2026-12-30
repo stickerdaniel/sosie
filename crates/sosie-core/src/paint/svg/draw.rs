@@ -618,14 +618,16 @@ impl<'a> Renderer<'a> {
         let w = at("width", 0).unwrap_or(self.viewport.0);
         let h = at("height", 1).unwrap_or(self.viewport.1);
         let frame = Rect::from_xywh(x, y, w, h).filter(|_| w > 0.0 && h > 0.0);
-        let own_view = self.svg.view_box(id);
-        let flat = !cuts && own_view.is_none() && w >= 0.0 && h >= 0.0;
-        if frame.is_none() && !flat {
+        let view = self.svg.view_box(id).unwrap_or([0.0, 0.0, w, h]);
+        let corner = Matrix::translate(x, y);
+        let inside = if frame.is_some() {
+            let par = self.attr(id, "preserveAspectRatio").unwrap_or("");
+            corner.pre_concat(view_box(view, par, w, h))
+        } else if !cuts && w >= 0.0 && h >= 0.0 {
+            corner
+        } else {
             return Ok(None);
-        }
-        let view = own_view.unwrap_or([0.0, 0.0, w, h]);
-        let par = self.attr(id, "preserveAspectRatio").unwrap_or("");
-        let inside = Matrix::translate(x, y).pre_concat(view_box(view, par, w, h));
+        };
         Ok(Some((frame.filter(|_| cuts), inside, (view[2], view[3]))))
     }
 

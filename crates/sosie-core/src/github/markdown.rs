@@ -5114,7 +5114,7 @@ impl<'a> Engine<'a> {
         self.charge(true, bytes.len() as u64 * SVG_BYTE_WORK)?;
         let left = self.work_left();
         let mut work = left;
-        let natural = Svg::measure(bytes, &self.limits.media(), &mut work);
+        let natural = Svg::measure(self.fonts, bytes, &self.limits.media(), &mut work);
         self.spent.work += left - work;
         if let Err(ImageError::Corrupt(reason)) = &natural {
             let found = format!("{}: {reason}", self.file_name(id, url));

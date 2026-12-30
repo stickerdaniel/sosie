@@ -1,4 +1,5 @@
 use super::color::{self, Color, Read};
+use super::length::{self, Scale};
 use super::path::number_end;
 use super::style::{self, Decl, SLOTS};
 use super::syntax;
@@ -205,8 +206,12 @@ fn split(s: &str, by: fn(char) -> bool) -> impl Iterator<Item = &str> {
     })
 }
 
-fn items(list: &str) -> impl Iterator<Item = &str> {
+pub(super) fn items(list: &str) -> impl Iterator<Item = &str> {
     split(list, |c| c == ',')
+}
+
+pub(super) fn words(s: &str) -> impl Iterator<Item = &str> {
+    split(s, |c| c.is_ascii_whitespace()).filter(|word| !word.is_empty())
 }
 
 fn number(s: &str) -> Option<f64> {
@@ -245,7 +250,7 @@ fn fits(slot: usize, v: &str) -> bool {
 fn entry(s: &str) -> Option<[Option<&str>; 8]> {
     let order = [DURATION, EASING, DELAY, COUNT, DIRECTION, FILL, STATE, NAME];
     let mut own = [None; 8];
-    for part in split(s, |c| c.is_ascii_whitespace()).filter(|part| !part.is_empty()) {
+    for part in words(s) {
         let slot = order
             .into_iter()
             .find(|&k| own[k].is_none() && fits(k, part))?;
@@ -442,13 +447,13 @@ impl Value {
                 Some(v) => number(v).map(|v| Value::Number(v / 100.0)),
                 None => number(s).map(Value::Number),
             },
-            "offset-distance" => transform::distance(s).ok().map(Value::Length),
+            "offset-distance" => transform::distance(s, &Scale::FIXED)
+                .ok()
+                .map(Value::Length),
             "transform" => transform::css(s).ok().map(Value::Transform),
             _ => {
-                let s = s.to_ascii_lowercase();
-                let relative = ["%", "em", "ex"].iter().any(|unit| s.ends_with(unit));
-                let length = style::length(&s, 0.0, 0.0).filter(|_| !relative)?;
-                Some(Value::Number(length.into()))
+                let own = length::read(s, &Scale::FIXED).ok()?;
+                own.length.px().map(Value::Number)
             }
         }
     }
@@ -501,7 +506,7 @@ impl Value {
                 let Rgba { r, g, b, .. } = Rgba::from(*c);
                 format!("rgba({r},{g},{b},{})", c.alpha)
             }
-            Value::Length(v) => v.write(),
+            Value::Length(v) => v.to_string(),
             Value::Number(v) if prop == "font-size" => v.max(0.0).to_string(),
             Value::Number(v) => v.to_string(),
             Value::Paint(v) => v.clone(),

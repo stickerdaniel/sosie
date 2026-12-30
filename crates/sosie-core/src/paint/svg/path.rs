@@ -183,7 +183,7 @@ pub(super) fn parse(d: &str) -> Option<Outline> {
                     let (x1, y1) = if cmd.eq_ignore_ascii_case(&b'C') {
                         (sc.number()? + ox, sc.number()? + oy)
                     } else {
-                        last_ctrl.map_or((x, y), |(cx, cy)| (2.0 * x - cx, 2.0 * y - cy))
+                        mirrored(last_ctrl, (x, y))
                     };
                     let (x2, y2) = (sc.number()? + ox, sc.number()? + oy);
                     let (nx, ny) = (sc.number()? + ox, sc.number()? + oy);
@@ -198,7 +198,7 @@ pub(super) fn parse(d: &str) -> Option<Outline> {
                     let (x1, y1) = if cmd.eq_ignore_ascii_case(&b'Q') {
                         (sc.number()? + ox, sc.number()? + oy)
                     } else {
-                        last_quad.map_or((x, y), |(cx, cy)| (2.0 * x - cx, 2.0 * y - cy))
+                        mirrored(last_quad, (x, y))
                     };
                     let (nx, ny) = (sc.number()? + ox, sc.number()? + oy);
                     out.add(Piece::Quad((x1, y1).into(), (nx, ny).into()));
@@ -277,6 +277,10 @@ fn direction(angle: f32) -> Point {
 fn turn(degrees: f32) -> Transform {
     let Point { x, y } = direction(degrees * (PI / 180.0));
     Transform::from_row(x, y, -y, x, 0.0, 0.0)
+}
+
+fn mirrored(control: Option<(f32, f32)>, (x, y): (f32, f32)) -> (f32, f32) {
+    control.map_or((x, y), |(cx, cy)| (x + (x - cx), y + (y - cy)))
 }
 
 fn arc(

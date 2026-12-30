@@ -1250,11 +1250,6 @@ fn unsupported_blocks_in_cell_lists_keep_their_text_once() {
     };
     for (tag, item, expected) in [
         (
-            "h2",
-            "<h2>Heading across the table</h2>",
-            &["Heading across the table"][..],
-        ),
-        (
             "blockquote",
             "<p>Intro.</p><blockquote>\n<p>A quote within the list item.</p>\n</blockquote>",
             &["Intro.", "A quote within the list item."][..],

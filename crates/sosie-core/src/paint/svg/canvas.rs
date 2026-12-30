@@ -541,7 +541,8 @@ impl Canvas {
         clip: Option<&Clip>,
         budget: &mut Budget,
     ) -> Result<Option<Cover>, ImageError> {
-        let Some(b) = glyph::upright_rect(path).and_then(glyph::fat_rect) else {
+        let sides = glyph::upright_rect(path).filter(|_| !clip.is_some_and(Clip::soft));
+        let Some(b) = sides.and_then(glyph::fat_rect) else {
             return self.coverage(path, rule, true, clip, budget);
         };
         let r = Region {

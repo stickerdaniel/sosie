@@ -685,6 +685,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   Rectangles inside each other with no transform between them are one rectangle first, as in Blink's `CombineClip`.
   A clip of any other shape also ends at its box, with the sides at whole units of its coordinates.
   A lone round shape, a shape with a stroke and text have no such box.
+  A path with the shape of an upright rectangle and up to 32 px wide has the exact share of each edge pixel, and under a clip with soft edges it has rows at a multiple of 1/4 px, as in Skia's `AAAFillPath`; `bars_under_a_soft_clip_are_those_of_chromium` compares `bars.svg` within 2 levels.
   `clips_in_an_svg_are_those_of_chromium` compares `windows.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
   A `transform` on a `clipPath` with `clipPathUnits="objectBoundingBox"` has the units around the shape, and the box of the shape comes after it.
   `clips_in_shares_of_a_shape_move_like_those_of_chromium` compares `shares.svg` the same way: every pixel is within 8 levels.

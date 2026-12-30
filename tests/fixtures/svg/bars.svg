@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120">
+  <clipPath id="c"><path d="M1 3l33 2-2 29-29-4z"/></clipPath>
+  <svg x="2.2" y="2.2" width="36" height="36"><path d="M-9 8h28v7H-9z" fill="#8250df"/><path d="M6 24.3h26v5H6z" fill="#1a7f37"/></svg>
+  <svg x="42.4" y="2.4" width="36" height="36"><path d="M-9 8h28v7H-9z" fill="#8250df"/><path d="M6 24.3h26v5H6z" fill="#1a7f37"/></svg>
+  <svg x="82.6" y="2.6" width="36" height="36"><path d="M-9 8h28v7H-9z" fill="#8250df"/><path d="M6 24.3h26v5H6z" fill="#1a7f37"/></svg>
+  <g transform="translate(122 2)" clip-path="url(#c)"><g transform="translate(0 0)"><path d="M-9 8h28v7H-9z" fill="#8250df"/><path d="M6 24.3h26v5H6z" fill="#1a7f37"/></g></g>
+  <g transform="translate(162 2)" clip-path="url(#c)"><g transform="translate(0 .3)"><path d="M-9 8h28v7H-9z" fill="#8250df"/><path d="M6 24.3h26v5H6z" fill="#1a7f37"/></g></g>
+  <g transform="translate(202 2)" clip-path="url(#c)"><g transform="translate(0 .7)"><path d="M-9 8h28v7H-9z" fill="#8250df"/><path d="M6 24.3h26v5H6z" fill="#1a7f37"/></g></g>
+  <svg x="2.2" y="42.2" width="36" height="36"><path d="M4 7h28" stroke="#cf222e" stroke-width="5"/><path d="M18 14v24" stroke="#0969da" stroke-width="6"/></svg>
+  <svg x="42.4" y="42.4" width="36" height="36"><path d="M4 7h28" stroke="#cf222e" stroke-width="5"/><path d="M18 14v24" stroke="#0969da" stroke-width="6"/></svg>
+  <svg x="82.6" y="42.6" width="36" height="36"><path d="M4 7h28" stroke="#cf222e" stroke-width="5"/><path d="M18 14v24" stroke="#0969da" stroke-width="6"/></svg>
+  <g transform="translate(122 42)" clip-path="url(#c)"><g transform="translate(0 0)"><path d="M4 7h28" stroke="#cf222e" stroke-width="5"/><path d="M18 14v24" stroke="#0969da" stroke-width="6"/></g></g>
+  <g transform="translate(162 42)" clip-path="url(#c)"><g transform="translate(0 .3)"><path d="M4 7h28" stroke="#cf222e" stroke-width="5"/><path d="M18 14v24" stroke="#0969da" stroke-width="6"/></g></g>
+  <g transform="translate(202 42)" clip-path="url(#c)"><g transform="translate(0 .7)"><path d="M4 7h28" stroke="#cf222e" stroke-width="5"/><path d="M18 14v24" stroke="#0969da" stroke-width="6"/></g></g>
+  <svg x="2.2" y="82.2" width="36" height="36"><rect x="-9" y="8" width="28" height="7" fill="#8250df"/><rect x="6" y="24.3" width="26" height="5" fill="#1a7f37"/></svg>
+  <svg x="42.4" y="82.4" width="36" height="36"><rect x="-9" y="8" width="28" height="7" fill="#8250df"/><rect x="6" y="24.3" width="26" height="5" fill="#1a7f37"/></svg>
+  <svg x="82.6" y="82.6" width="36" height="36"><rect x="-9" y="8" width="28" height="7" fill="#8250df"/><rect x="6" y="24.3" width="26" height="5" fill="#1a7f37"/></svg>
+  <g transform="translate(122 82)" clip-path="url(#c)"><g transform="translate(0 0)"><rect x="-9" y="8" width="28" height="7" fill="#8250df"/><rect x="6" y="24.3" width="26" height="5" fill="#1a7f37"/></g></g>
+  <g transform="translate(162 82)" clip-path="url(#c)"><g transform="translate(0 .3)"><rect x="-9" y="8" width="28" height="7" fill="#8250df"/><rect x="6" y="24.3" width="26" height="5" fill="#1a7f37"/></g></g>
+  <g transform="translate(202 82)" clip-path="url(#c)"><g transform="translate(0 .7)"><rect x="-9" y="8" width="28" height="7" fill="#8250df"/><rect x="6" y="24.3" width="26" height="5" fill="#1a7f37"/></g></g>
+</svg>

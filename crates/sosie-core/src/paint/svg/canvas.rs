@@ -251,10 +251,9 @@ fn scaled(p: u64, by: u64) -> u64 {
 }
 
 fn over(dst: &mut [u8; 4], s: u64, c: u32) {
-    let s = scaled(s, u64::from(c));
-    let below = lanes(*dst);
-    let sum = s + scaled(below, 255 - (s >> 48));
-    *dst = packed(sum - (sum >> 8 & 0x0001_0001_0001_0001));
+    let s = (s * u64::from(c + 1)) >> 8 & LANES;
+    let below = (lanes(*dst) * (256 - (s >> 48))) >> 8 & LANES;
+    *dst = packed(s + below);
 }
 
 fn packed(p: u64) -> [u8; 4] {
@@ -812,12 +811,15 @@ impl Canvas {
     pub fn composite(&mut self, layer: &Canvas, at: &Region, alpha: u32) {
         let shown = self.whole().shared(at);
         let own = shown.moved(-at.left, -at.top);
-        let over = if self.tile { over_in_tile } else { over };
+        let over: fn(&mut [u8; 4], [u8; 4], u32) = match self.tile {
+            true => |d, s, c| over_in_tile(d, lanes(s), c),
+            false => over_texel,
+        };
         for (y, from) in shown.rows().zip(own.rows()) {
             let above = layer.row(from, &own);
             for (d, s) in self.row_mut(y, &shown).iter_mut().zip(above) {
                 if s[3] != 0 {
-                    over(d, lanes(*s), alpha);
+                    over(d, *s, alpha);
                 }
             }
         }
@@ -1214,20 +1216,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_blend_rounds_each_channel_to_the_nearest_level() {
-        let near = |a: u32, b: u32| (a * b * 2 + 255) / 510;
+    fn a_blend_cuts_off_the_fractions_of_each_channel() {
         for (alpha, c, below) in (0..256).flat_map(|a| (0..256).map(move |c| (a, c, a * 7 % 256))) {
             let from = [0, alpha / 3, alpha, alpha];
             let to = [below, 255, 255 - below, 255 - c];
-            let left = 255 - near(alpha, c);
-            let sum = [0, 1, 2, 3].map(|k| near(from[k], c) + near(to[k], left));
+            let left = 256 - alpha * (c + 1) / 256;
+            let sum = [0, 1, 2, 3].map(|k| from[k] * (c + 1) / 256 + to[k] * left / 256);
             let mut dst = to.map(|v| v as u8);
             over(&mut dst, lanes(from.map(|v| v as u8)), c);
-            assert_eq!(
-                dst.map(u32::from),
-                sum.map(|v| v.min(255)),
-                "{from:?} {c} {to:?}"
-            );
+            assert_eq!(dst.map(u32::from), sum, "{from:?} {c} {to:?}");
         }
     }
 }

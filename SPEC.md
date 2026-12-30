@@ -688,6 +688,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   The animations of one SVG have 524,288 units: one for each byte of a keyframe value that an element uses or sosie reads, 8 for each keyframe and each of its values that sosie reads, 256 for each animated element, 256 and one for each byte of `values`, `keyTimes` and `begin` for each `<animate>` and `<animateTransform>`, 16 for each of its starts and each animation that waits for it, 64 for each of its animations and each entry of `animation`, 8 for each function of a `transform` that a later animation starts from, and one for each attribute of an element around it that sosie asks for a value.
   Each unit is 64 units of the work budget, and an animation past the limit adds `svg[animation]`.
   A color in `background` or `background-color` of the outer `svg` fills the whole image, also when that `svg` is hidden or has an `opacity`.
+  An SVG with such a color in an `image` has two cuts at the edge of the `image`, one for the color and the content and one more for the content, as in Blink's `CombineClip`.
+  `an_svg_image_with_a_background_has_the_edges_of_chromium` compares `image-grounds.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 3 levels.
   Colors are hex values, names, `rgb()`, `hsl()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()` and `color()` with `srgb`, `srgb-linear`, `display-p3` or `rec2020`.
   sosie converts each to sRGB and clips each channel, as Chromium 141 does on an sRGB page.
   When a gradient has a stop in `lab()`, `lch()`, `oklab()`, `oklch()` or `color()`, its stops mix in Oklab, in 256 steps per pair of stops, and otherwise in sRGB.

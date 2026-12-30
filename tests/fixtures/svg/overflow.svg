@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120">
+  <style>.whole { overflow: visible }</style>
+  <defs>
+    <clipPath id="c"><path d="M-4-4h20v24h-20z"/></clipPath>
+    <g id="in"><path d="M-6-5h16v11h-16z" fill="#0969da"/><circle cx="15" cy="13" r="6" fill="#cf222e"/></g>
+  </defs>
+  <g transform="translate(10 10)"><svg width="16" height="14" overflow="visible"><use href="#in"/></svg></g>
+  <g transform="translate(50 10)"><svg width="16" height="14" overflow="auto"><use href="#in"/></svg></g>
+  <g transform="translate(90 10)"><svg width="16" height="14" overflow="hidden"><use href="#in"/></svg></g>
+  <g transform="translate(130 10)"><svg width="16" height="14" overflow="clip"><use href="#in"/></svg></g>
+  <g transform="translate(170 10)" overflow="visible"><svg width="16" height="14" overflow="inherit"><use href="#in"/></svg></g>
+  <g transform="translate(210 10)"><svg width="16" height="14" overflow="inherit"><use href="#in"/></svg></g>
+  <g transform="translate(10 50)"><svg width="16" height="14" style="overflow:initial"><use href="#in"/></svg></g>
+  <g transform="translate(50 50)"><svg width="16" height="14" style="overflow:hidden" overflow="visible"><use href="#in"/></svg></g>
+  <g transform="translate(90 50)"><svg width="16" height="14" class="whole"><use href="#in"/></svg></g>
+  <g transform="translate(130 50)"><svg width="16" height="14" overflow="visible hidden"><use href="#in"/></svg></g>
+  <g transform="translate(170 50)"><svg width="16" height="14" overflow="hidden visible"><use href="#in"/></svg></g>
+  <g transform="translate(210 50)"><svg width="16" height="14" overflow="none"><use href="#in"/></svg></g>
+  <g transform="translate(10 90)"><svg width="16" height="14" overflow="visible" viewBox="0 0 24 21"><use href="#in"/></svg></g>
+  <g transform="translate(50 90)"><svg height="14" overflow="visible" width="0"><use href="#in"/></svg></g>
+  <g transform="translate(90 90)"><svg width="16" height="14" overflow="visible" opacity=".5"><use href="#in"/></svg></g>
+  <g transform="translate(130 90)"><svg width="16" height="14" overflow="visible" clip-path="url(#c)"><use href="#in"/></svg></g>
+  <g transform="translate(170 90)"><svg width="16" height="14"><use href="#in"/></svg></g>
+  <g transform="translate(210 90)"><svg width="16" height="14" class="whole" style="overflow:revert"><use href="#in"/></svg></g>
+</svg>

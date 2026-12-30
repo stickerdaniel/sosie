@@ -262,6 +262,11 @@ fn layer_blurs_of_figma_are_those_of_chromium() {
 }
 
 #[test]
+fn an_inner_svg_is_cut_only_where_chromium_cuts_it() {
+    every_channel_is_within(2, "overflow");
+}
+
+#[test]
 fn groups_in_an_svg_are_those_of_chromium() {
     every_channel_is_within(4, "groups");
 }
@@ -1047,7 +1052,7 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (r#"<text y="15" rotate="0 20">word</text>"#.to_string(), vec!["svg[rotate]"]),
         (r#"<text y="15" xml:space="preserve">two  words</text>"#.to_string(), vec!["svg[xml:space]"]),
         (r#"<text y="15" style="white-space:pre">two  words</text>"#.to_string(), vec!["svg[white-space]"]),
-        (r#"<svg width="9" height="9" overflow="visible"><rect width="20" height="20"/></svg>"#.to_string(), vec!["svg[overflow]"]),
+        (r#"<svg width="9" height="9" overflow="visible"><rect width="20" height="20"/></svg>"#.to_string(), vec![]),
         (r#"<text y="15" systemLanguage="de">Wort</text>"#.to_string(), vec!["svg[systemLanguage]"]),
         (r#"<g style="overflow:visible;margin:0 auto;mix-blend-mode:passthrough"><text y="15" xml:space="preserve" style="white-space:pre;letter-spacing:0px">two words</text></g>"#.to_string(), vec![]),
         (format!(r##"<filter id="f"><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"/></filter><g filter="url(#f)">{rect}</g>"##), vec![]),

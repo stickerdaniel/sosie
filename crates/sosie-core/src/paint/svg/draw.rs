@@ -3,7 +3,7 @@ use super::canvas::{rect_path, Budget, Canvas, Clip, Cover, Frame, Region, Solid
 use super::color::{self, Color};
 use super::outline::Outline;
 use super::picture::Place;
-use super::style::{self, Paint, Style};
+use super::style::{self, Overflow, Paint, Style};
 use super::track::{self, Track};
 use super::transform::{Length, Matrix, Operation, Origin, Space};
 use super::{layer, path, pen, text, transform, Svg, MAX_IMAGE_DEPTH};
@@ -51,6 +51,7 @@ const SHAPES: [&str; 7] = [
 
 pub(super) type Done = Result<(), ImageError>;
 type Held = (Box<dyn Source>, u64);
+type Window = (Option<Rect>, Matrix, (f32, f32));
 
 pub(super) struct Renderer<'a> {
     pub svg: &'a Svg,
@@ -491,7 +492,7 @@ impl<'a> Renderer<'a> {
         let mut window = None;
         let mut edge = None;
         if tag == "svg" && id != svg.root {
-            let Some((frame, inside, viewport)) = self.window(id, &style) else {
+            let Some((frame, inside, viewport)) = self.window(id, &style)? else {
                 self.level -= 1;
                 return Ok(());
             };
@@ -500,7 +501,10 @@ impl<'a> Renderer<'a> {
                 .iter()
                 .any(|(prop, server)| self.refer(id, prop, server).is_some());
             let back = Transform::from(inside).invert().filter(|_| !replaced);
-            if let Some(frame) = back.and_then(|back| mapped(frame, back)) {
+            let frame = back
+                .zip(frame)
+                .and_then(|(back, frame)| mapped(frame, back));
+            if let Some(frame) = frame {
                 window = Some(canvas.joined_window(frame, content.rounded(), clip, self.budget)?);
                 edge = Some(frame);
             }
@@ -582,7 +586,28 @@ impl<'a> Renderer<'a> {
         (at("x", 0), at("y", 1))
     }
 
-    pub fn window(&self, id: NodeId, style: &Style) -> Option<(Rect, Matrix, (f32, f32))> {
+    fn cuts(&mut self, id: NodeId) -> Result<bool, ImageError> {
+        let svg = self.svg;
+        let mut at = id;
+        loop {
+            match svg.value(at, "overflow").and_then(style::overflow) {
+                Some(Overflow::Cut) => return Ok(true),
+                Some(Overflow::Whole) => return Ok(false),
+                Some(Overflow::Inherited) => {}
+                Some(Overflow::Native) | None => {
+                    return Ok(at != svg.root && svg.tree.name(at) == Some("svg"));
+                }
+            }
+            let Some(above) = svg.tree.parent(at) else {
+                return Ok(false);
+            };
+            self.budget.spend(svg.weight(above))?;
+            at = above;
+        }
+    }
+
+    pub fn window(&mut self, id: NodeId, style: &Style) -> Result<Option<Window>, ImageError> {
+        let cuts = self.cuts(id)?;
         let at = |name: &str, axis: u8| self.len(id, name, axis, style.size);
         let place = |name: &str, percent: f32| {
             let own = self.attr(id, name);
@@ -592,11 +617,16 @@ impl<'a> Renderer<'a> {
         let y = place("y", self.viewport.1).unwrap_or(0.0);
         let w = at("width", 0).unwrap_or(self.viewport.0);
         let h = at("height", 1).unwrap_or(self.viewport.1);
-        let frame = Rect::from_xywh(x, y, w, h).filter(|_| w > 0.0 && h > 0.0)?;
-        let view = self.svg.view_box(id).unwrap_or([0.0, 0.0, w, h]);
+        let frame = Rect::from_xywh(x, y, w, h).filter(|_| w > 0.0 && h > 0.0);
+        let own_view = self.svg.view_box(id);
+        let flat = !cuts && own_view.is_none() && w >= 0.0 && h >= 0.0;
+        if frame.is_none() && !flat {
+            return Ok(None);
+        }
+        let view = own_view.unwrap_or([0.0, 0.0, w, h]);
         let par = self.attr(id, "preserveAspectRatio").unwrap_or("");
         let inside = Matrix::translate(x, y).pre_concat(view_box(view, par, w, h));
-        Some((frame, inside, (view[2], view[3])))
+        Ok(Some((frame.filter(|_| cuts), inside, (view[2], view[3]))))
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -1048,7 +1078,7 @@ impl<'a> Renderer<'a> {
         let (mut own, known) = self.own_transform(id, &style)?;
         let saved = (self.viewport, self.space);
         if tag == "svg" && id != svg.root {
-            let Some((_, inside, viewport)) = self.window(id, &style) else {
+            let Some((_, inside, viewport)) = self.window(id, &style)? else {
                 return Ok(None);
             };
             own = own.pre_concat(inside);

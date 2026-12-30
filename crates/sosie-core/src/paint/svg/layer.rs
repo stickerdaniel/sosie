@@ -127,13 +127,13 @@ impl Renderer<'_> {
         let saved = (self.viewport, self.space);
         let mut clipped = self.refers(id, "clip-path");
         if tag == "svg" {
-            let Some((_, inside, viewport)) = self.window(id, &style) else {
+            let Some((frame, inside, viewport)) = self.window(id, &style).ok()? else {
                 self.level -= 1;
                 return Some(());
             };
             own = own.pre_concat(inside);
             self.viewport = viewport;
-            clipped = true;
+            clipped |= frame.is_some();
         }
         self.space = self.space.pre_concat(own.into());
         self.effect(id, tag, &style, at.pre_concat(own), clipped, extent)?;

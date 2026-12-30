@@ -701,6 +701,9 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A shape with a side outside its clip is cut at the box of the clip first, as in Skia's `SkEdgeClipper`: each curve is split at its turns in x and y, then at the four sides, and each piece has its own edge.
   The box is the whole image, or that of a `clipPath` or of an inner `svg`.
   The box of a `clipPath` is from its first to its last row and column with coverage, as in Skia's `SkAAClip::trimBounds`.
+  An inner `svg` is cut at its box when the first word of its `overflow` is `hidden`, `scroll` or `clip`, and also without a valid `overflow`.
+  With `visible`, `auto`, `initial` or `unset` it is whole, also at a width or a height of 0, and `inherit` is the value of the element around it.
+  `an_inner_svg_is_cut_only_where_chromium_cuts_it` compares `overflow.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
   An inner `svg` with a `clip-path`, a `mask` or a `filter` has only the cut of that element and none at its own box, as with Blink's `ScopedSVGPaintState`.
   `an_inner_svg_with_a_clip_has_the_cuts_of_chromium` compares `viewports.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 3 levels.
   An upright rectangle that is a clip, such as a lone `rect` in a `clipPath` or the box of an inner `svg`, has its sides at whole pixels when all four are within 1/8 device px of one, as in Skia's `SkRasterClip::op`, unless a clip around it has soft sides.

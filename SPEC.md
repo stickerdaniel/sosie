@@ -249,6 +249,7 @@ Both are lossless and decode to the pixmap byte for byte, checked by `encoded_im
   `tests/golden/synthetic/rows` holds the Chromium rows and widths that `text_sits_on_chromiums_baseline_row_and_width_at_every_font_scale_and_dpr` checks.
 - Sizes are truncated to 26.6 fixed point (`floor64(size * dpr)`).
   Advances come from that size, or from the strike ppem for a bitmap face.
+  A glyph with zero advance after shaping, such as a mark or a hidden variation selector, has exactly zero here too.
   `Paragraph::advances` picks the outline advance: `Advances::Exact` scales the font units by the 26.6 size, `Advances::FreeType` takes FreeType's fixed-point `linearHoriAdvance` as Chromium does, `FT_MulDiv(units, FT_DivFix(floor(size × 64), upem), 64)`, rounded at both steps.
   The Markdown engine uses `FreeType`.
   The chart and the synthetic gates use `Exact`.

@@ -292,10 +292,14 @@ pub fn shape_with(
                 OwnScale::Fixed(x_scale) => (own * x_scale + 32).div_euclid(64),
             };
             let adjust_fixed = hb_scale(pos.x_advance as i64 - own);
+            let advance = match pos.x_advance {
+                0 => 0,
+                _ => own_fixed + adjust_fixed,
+            };
             out.push(ShapedGlyph {
                 id: info.glyph_id,
                 cluster: info.cluster,
-                adv: (own_fixed + adjust_fixed) as f32 / 65536.0,
+                adv: advance as f32 / 65536.0,
                 dx: hb_scale(pos.x_offset as i64) as f32 / 65536.0,
                 dy: hb_scale(pos.y_offset as i64) as f32 / 65536.0,
                 unsafe_to_break: info.unsafe_to_break(),

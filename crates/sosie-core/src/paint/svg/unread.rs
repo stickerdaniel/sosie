@@ -127,7 +127,7 @@ const LENGTHS: [&str; 22] = [
 const UNITS: [&str; 13] = [
     "ch", "ex", "ic", "lh", "q", "rem", "rlh", "vb", "vh", "vi", "vmax", "vmin", "vw",
 ];
-const FUNCTIONS: [&str; 5] = ["calc(", "clamp(", "max(", "min(", "var("];
+const FUNCTIONS: [&str; 6] = ["calc(", "clamp(", "env(", "max(", "min(", "var("];
 
 impl Unread {
     fn changes(&self, value: &str) -> bool {

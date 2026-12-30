@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="240" height="200">
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240">
   <style>
     rect { fill: #cf222e }
     @supports (fill: red) { #c0 { fill: #1a7f37 } }
@@ -31,6 +31,12 @@
     @supports (fill: red) and(stroke: blue) { #c27 { fill: #1a7f37 } }
     @supports (stroke: var(--none)) { #c28 { fill: #1a7f37 } }
     @supports not (not (fill: red)) { #c29 { fill: #1a7f37 } }
+    @supports (fill: red ! IMPORTANT) { #c30 { fill: #1a7f37 } }
+    @supports (fill: var(a)) { #c31 { fill: #1a7f37 } }
+    @supports (opacity: 0.) { #c32 { fill: #1a7f37 } }
+    @supports (opacity: 0%) { #c33 { fill: #1a7f37 } }
+    @supports not (stroke: var(a)) { #c34 { fill: #1a7f37 } }
+    @supports (fill: red important) { #c35 { fill: #1a7f37 } }
   </style>
   <rect id="c0" x="4" y="4" width="32" height="32"/>
   <rect id="c1" x="44" y="4" width="32" height="32"/>
@@ -62,4 +68,10 @@
   <rect id="c27" x="124" y="164" width="32" height="32"/>
   <rect id="c28" x="164" y="164" width="32" height="32"/>
   <rect id="c29" x="204" y="164" width="32" height="32"/>
+  <rect id="c30" x="4" y="204" width="32" height="32"/>
+  <rect id="c31" x="44" y="204" width="32" height="32"/>
+  <rect id="c32" x="84" y="204" width="32" height="32"/>
+  <rect id="c33" x="124" y="204" width="32" height="32"/>
+  <rect id="c34" x="164" y="204" width="32" height="32"/>
+  <rect id="c35" x="204" y="204" width="32" height="32"/>
 </svg>

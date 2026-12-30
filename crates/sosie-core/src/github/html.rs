@@ -76,6 +76,22 @@ impl Tree {
         }
     }
 
+    fn leave_out_long_names(&mut self) {
+        for node in &mut self.nodes {
+            let Node::Element { name, attrs } = node else {
+                continue;
+            };
+            if name.len() > LONGEST_NAME {
+                *name = "?".to_string();
+            }
+            for (key, value) in attrs {
+                if key == "class" && value.len() > LONGEST_CLASS_LIST {
+                    *value = "?".to_string();
+                }
+            }
+        }
+    }
+
     pub fn has_class(&self, id: NodeId, class: &str) -> bool {
         self.attr(id, "class")
             .is_some_and(|c| c.split_ascii_whitespace().any(|c| c == class))
@@ -394,6 +410,8 @@ const CHUNK: usize = 512;
 const MAX_COMPARISONS: u64 = 1 << 25;
 const MAX_ADDED: usize = 1 << 14;
 const MAX_NODES: usize = 1 << 18;
+const LONGEST_NAME: usize = 128;
+const LONGEST_CLASS_LIST: usize = 512;
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 enum InTag {
@@ -466,7 +484,9 @@ pub fn parse(html: &str, max_depth: usize) -> Result<Tree, LimitError> {
             max: MAX_COMPARISONS,
         });
     }
-    build(html, max_depth)
+    let mut tree = build(html, max_depth)?;
+    tree.leave_out_long_names();
+    Ok(tree)
 }
 
 pub(crate) fn build(html: &str, max_depth: usize) -> Result<Tree, LimitError> {

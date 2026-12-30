@@ -1,6 +1,7 @@
+use super::style;
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 const MAX_UNITS: usize = 1 << 19;
@@ -80,12 +81,11 @@ pub(super) fn valid(value: &str) -> bool {
     })
 }
 
-pub(super) fn declared(css: &str) -> impl Iterator<Item = (&str, &str)> {
+pub(super) fn declared(css: &str) -> impl Iterator<Item = (&str, &str, bool)> {
     let pairs = css.split(';').filter_map(|d| d.split_once(':'));
     pairs.filter_map(|(name, value)| {
-        let (name, value) = (name.trim(), value.trim());
-        let value = value.strip_suffix("!important").unwrap_or(value).trim();
-        is_name(name).then_some((name, value))
+        let (name, (value, important)) = (name.trim(), style::importance(value));
+        is_name(name).then_some((name, value, important))
     })
 }
 
@@ -127,10 +127,20 @@ impl Vars {
     pub fn scope<'a>(
         &self,
         above: Option<&Rc<Scope<'a>>>,
-        own: impl Iterator<Item = (&'a str, &'a str)>,
+        declared: impl Iterator<Item = (&'a str, &'a str, bool)>,
     ) -> Option<Rc<Scope<'a>>> {
-        let own = own.take_while(|(name, _)| self.take(1 + name.len()).is_ok());
-        let own: HashMap<_, _> = own.map(|(name, v)| (name, State::Raw(v))).collect();
+        let (mut own, mut kept) = (HashMap::new(), HashSet::new());
+        for (name, value, important) in declared {
+            if self.take(1 + name.len()).is_err() {
+                break;
+            }
+            if important {
+                kept.insert(name);
+            }
+            if important || !kept.contains(name) {
+                own.insert(name, State::Raw(value));
+            }
+        }
         if own.is_empty() {
             return above.cloned();
         }

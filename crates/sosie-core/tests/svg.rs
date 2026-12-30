@@ -224,6 +224,11 @@ fn bars_under_a_soft_clip_are_those_of_chromium() {
 }
 
 #[test]
+fn important_declarations_win_as_in_chromium() {
+    every_channel_is_within(1, "important");
+}
+
+#[test]
 fn clips_in_an_svg_are_those_of_chromium() {
     every_channel_is_within(2, "windows");
 }
@@ -2226,6 +2231,43 @@ fn a_letter_size_without_a_unit_counts_where_chromium_reads_it() {
 }
 
 #[test]
+fn an_important_font_keeps_its_parts() {
+    let fonts = all_fonts();
+    let draw = |css: &str| {
+        let svg = format!(
+            r#"<svg width="200" height="60"><style>{css}</style><text class="a" x="4" y="44">Ham</text></svg>"#
+        );
+        image(&fonts, svg.as_bytes()).unwrap()
+    };
+    for (css, same) in [
+        (
+            ".a{font:30px serif!important}.a{font:12px sans-serif}",
+            "30px serif",
+        ),
+        (
+            ".a{font:30px serif!important}.a{font-size:12px}",
+            "30px serif",
+        ),
+        (
+            ".a{font-size:30px!important}.a{font:12px serif}",
+            "30px serif",
+        ),
+        (".a{font-size:30px!important;font:12px serif}", "30px serif"),
+        (".a{font:12px serif!important;font-size:30px}", "12px serif"),
+        (
+            ".a{font:12px serif!important}.a{font-size:30px!important}",
+            "30px serif",
+        ),
+        (
+            "@keyframes k{from,to{font-size:12px}}.a{font:30px serif!important;animation:k 9s}",
+            "30px serif",
+        ),
+    ] {
+        assert!(draw(css) == draw(&format!(".a{{font:{same}}}")), "{css}");
+    }
+}
+
+#[test]
 fn a_shape_with_its_sides_in_css_is_where_chromium_has_it() {
     let fonts = Fonts::new();
     let draw = |css: &str, body: &str| {
@@ -2680,6 +2722,10 @@ fn hostile_custom_properties_end_soon() {
         (
             format!(".a{{{}fill:var(--a1)}}", names(20_000, "red")),
             shapes(10_000),
+        ),
+        (
+            format!(".a{{{}}}", names(40_000, "red!important")),
+            shapes(90_000),
         ),
         (
             format!(":root{{--a:{wide}}}.a{{fill:var(--a)}}"),

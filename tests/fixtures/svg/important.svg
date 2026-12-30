@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120">
+  <style>
+    .c0{fill:#1a7f37!important}
+    .c0{fill:#cf222e}
+    .c1{fill:#1a7f37!important}
+    .c2{fill:#1a7f37!important}
+    #ic3{fill:#cf222e!important}
+    .c3{fill:#1a7f37!important}
+    .c4{fill:#cf222e!important}
+    #ic4{fill:#1a7f37!important}
+    #ic5{fill:#cf222e}
+    .c5{fill:#1a7f37!important}
+    .c6{fill:#1a7f37 ! important}
+    .c6{fill:#cf222e}
+    .c7{fill:#1a7f37!IMPORTANT}
+    .c7{fill:#cf222e}
+    .c8{fill:#1a7f37!important;fill:#cf222e}
+    .c9{fill:#1a7f37!important;fill:#cf222e!important}
+    .c10{fill:#cf222e;fill:#1a7f37!important;fill:foo!important}
+    .c11{fill:#1a7f37!imp}
+    .xc11{fill:#cf222e}
+    .c12{fill:#cf222e}
+    .c12{fill:#1a7f37!important!important}
+    .c16{--a:#1a7f37!important}
+    .c16{--a:#cf222e}
+    .c16{fill:var(--a)}
+    .c17{--a:#1a7f37!important;fill:var(--a)}
+    .c18{--a:#1a7f37;fill:var(--a)!important}
+    .c18{fill:#cf222e}
+    .c19{--a:#1a7f37;fill:var(--a)!important}
+    .c20{fill:var(--none)!important}
+    .c20{fill:#cf222e}
+    @keyframes kc21{from,to{fill:#cf222e}}
+    .c21{fill:#1a7f37!important;animation:kc21 9s infinite}
+    @keyframes kc22{from,to{fill:#1a7f37}}
+    .c22{fill:#cf222e;animation:kc22 9s infinite!important}
+    .c22{animation:none}
+    @keyframes kc23{from,to{opacity:.2}}
+    .c23{opacity:.9!important;fill:#1a7f37;animation:kc23 9s infinite}
+    @keyframes kc24{from,to{transform:translate(4px,4px);fill:#1a7f37}}
+    .c24{transform:none!important;animation:kc24 9s infinite}
+    .c25{fill:#1a7f37;opacity:.3!important}
+    .c26{fill:#1a7f37;stroke:#0969da!important;stroke-width:6!important}
+    .c26{stroke:none;stroke-width:1}
+    .c27{transform:translate(4px,2px)!important;fill:#1a7f37}
+    .c27{transform:none}
+    .c28{x:4px!important;fill:#1a7f37}
+    .c29{display:none!important}
+    .c30{fill:#1a7f37;visibility:visible!important}
+    .c30{visibility:hidden}svg .c31{fill:#cf222e}
+    .c31{fill:#1a7f37!important}
+  </style>
+  <svg x="0" y="0" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c0"/></svg>
+  <svg x="30" y="0" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c1" style="fill:#cf222e"/></svg>
+  <svg x="60" y="0" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c2" style="fill:#0969da!important"/></svg>
+  <svg x="90" y="0" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c3" id="ic3"/></svg>
+  <svg x="120" y="0" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c4" id="ic4"/></svg>
+  <svg x="150" y="0" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c5" id="ic5"/></svg>
+  <svg x="180" y="0" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c6"/></svg>
+  <svg x="210" y="0" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c7"/></svg>
+  <svg x="0" y="30" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c8"/></svg>
+  <svg x="30" y="30" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c9"/></svg>
+  <svg x="60" y="30" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c10"/></svg>
+  <svg x="90" y="30" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c11"/></svg>
+  <svg x="120" y="30" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c12"/></svg>
+  <svg x="150" y="30" width="30" height="30"><rect x="2" y="2" width="26" height="26" style="fill:#1a7f37!important;fill:#cf222e"/></svg>
+  <svg x="180" y="30" width="30" height="30"><rect x="2" y="2" width="26" height="26" fill="#cf222e!important"/></svg>
+  <svg x="210" y="30" width="30" height="30"><rect x="2" y="2" width="26" height="26" fill="#cf222e" style="fill:#1a7f37 !important"/></svg>
+  <svg x="0" y="60" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c16"/></svg>
+  <svg x="30" y="60" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c17" style="--a:#cf222e"/></svg>
+  <svg x="60" y="60" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c18"/></svg>
+  <svg x="90" y="60" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c19" style="fill:#cf222e"/></svg>
+  <svg x="120" y="60" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c20"/></svg>
+  <svg x="150" y="60" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c21"/></svg>
+  <svg x="180" y="60" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c22"/></svg>
+  <svg x="210" y="60" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c23"/></svg>
+  <svg x="0" y="90" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c24"/></svg>
+  <svg x="30" y="90" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c25" style="opacity:1"/></svg>
+  <svg x="60" y="90" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c26"/></svg>
+  <svg x="90" y="90" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c27" transform="translate(-9 0)"/></svg>
+  <svg x="120" y="90" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c28" style="x:0"/></svg>
+  <svg x="150" y="90" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c29" style="display:inline"/></svg>
+  <svg x="180" y="90" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c30"/></svg>
+  <svg x="210" y="90" width="30" height="30"><rect x="2" y="2" width="26" height="26" class="c31"/></svg>
+</svg>

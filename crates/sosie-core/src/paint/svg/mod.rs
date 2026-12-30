@@ -39,6 +39,7 @@ use std::ops::Range;
 use std::rc::Rc;
 use tiny_skia::Transform;
 
+const IMPORTANCE: [bool; 2] = [false, true];
 pub(crate) const MAX_ELEMENTS: usize = 100_000;
 pub(crate) const MAX_WORK: u64 = 1 << 28;
 pub(crate) const MAX_VISITS: u64 = 1 << 17;
@@ -305,9 +306,9 @@ impl Svg {
             let target = targets.get(&id);
             let above = tree.parent(id).and_then(|parent| scopes.get(&parent));
             let sheet = matched.iter().flat_map(|r| &custom[r.vars.clone()]);
-            let sheet = sheet.map(|(name, value)| (name.as_str(), value.as_str()));
-            let own = inline.into_iter().flat_map(vars::declared);
-            let scope = vars.scope(above, sheet.chain(own));
+            let sheet = sheet.map(|(name, value, first)| (name.as_str(), value.as_str(), *first));
+            let own = sheet.chain(inline.into_iter().flat_map(vars::declared));
+            let scope = vars.scope(above, own);
             if let Some(scope) = &scope {
                 scopes.insert(id, Rc::clone(scope));
             }
@@ -324,8 +325,8 @@ impl Svg {
                 continue;
             }
             let mut slots = [u32::MAX; style::SLOTS];
-            let mut take = |range: Range<usize>, decls: &[style::Decl]| {
-                for i in range {
+            let mut take = |range: Range<usize>, important: bool, decls: &[style::Decl]| {
+                for i in range.filter(|i| decls[*i].important == important) {
                     let prop = decls[i].prop;
                     for &longhand in style::longhands(prop) {
                         slots[longhand as usize] = u32::MAX;
@@ -333,16 +334,23 @@ impl Svg {
                     slots[prop as usize] = i as u32;
                 }
             };
-            for rule in matched {
-                take(rule.decls.clone(), &decls);
-            }
             let first = decls.len();
             if let Some(css) = inline {
                 style::declarations(css, style::Origin::Attribute, &mut decls);
-                take(first..decls.len(), &decls);
             }
+            for important in IMPORTANCE {
+                for rule in &matched {
+                    take(rule.decls.clone(), important, &decls);
+                }
+                take(first..decls.len(), important, &decls);
+            }
+            let wins = |slot: u32, decls: &[style::Decl]| {
+                decls.get(slot as usize).is_some_and(|d| d.important)
+            };
             let faded = target.and_then(|t| t.opacity.clone());
-            if let Some((value, prop)) = faded.zip(style::property("opacity")) {
+            let faded = faded.zip(style::property("opacity"));
+            let faded = faded.filter(|(_, prop)| !wins(slots[*prop as usize], &decls));
+            if let Some((value, prop)) = faded {
                 slots[prop as usize] = decls.len() as u32;
                 decls.push(style::Decl::new(prop, value));
             }
@@ -374,6 +382,7 @@ impl Svg {
                     _ => continue,
                 };
                 let value = vars.text(value, scope.as_ref());
+                let important = wins(slot, &decls);
                 slots[prop as usize] = u32::MAX;
                 if value == Err(vars::Lost::Limit) {
                     missing.insert(style::name(prop));
@@ -390,6 +399,9 @@ impl Svg {
                 }
                 if decls.len() == start {
                     style::unset(prop, &mut decls);
+                }
+                for decl in &mut decls[start..] {
+                    decl.important = important;
                 }
                 place(&mut slots, prop, start..decls.len(), &decls);
             }
@@ -414,7 +426,9 @@ impl Svg {
                 };
                 let found = clock.values(&keyframes, &place);
                 missing.extend(found.missing);
-                for (prop, value) in found.values {
+                let free = |(prop, _): &(u8, String)| !wins(slots[*prop as usize], &decls);
+                let values: Vec<_> = found.values.into_iter().filter(free).collect();
+                for (prop, value) in values {
                     slots[prop as usize] = decls.len() as u32;
                     decls.push(style::Decl::new(prop, value));
                 }

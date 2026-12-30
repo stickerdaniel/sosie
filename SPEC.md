@@ -1248,8 +1248,9 @@ The author of a README can be a stranger, so the text alone opens no file:
 In a work tree the file stands for its own path there, elsewhere for each image whose path in the repository is the end of its own path.
 With `--ref` or a draft from stdin, only `--local-image` reads from the disk.
 
-Each `git` runs without the `GIT_` variables of the caller and with `core.fsmonitor=false`, because `git ls-files` starts the program in that setting.
-`safe.bareRepository=explicit` keeps it out of a folder of the repository that is a repository of its own, and `GIT_NO_LAZY_FETCH=1` with `GIT_ALLOW_PROTOCOL=none` keeps it off the network.
+Each `git` starts in that root, without the `GIT_` variables of the caller.
+`git ls-files` can start a program that the configuration of the repository names: the one in `core.fsmonitor`, and the transport of a remote when an object is missing.
+`core.fsmonitor=false` prevents the first, `GIT_NO_LAZY_FETCH=1` and `GIT_ALLOW_PROTOCOL=none` the second.
 An image on the disk that a rule refuses gives the warning `local-image` with the reason, and the request goes to GitHub as for any other image.
 Without `git`, only `--local-image` reads from the disk.
 

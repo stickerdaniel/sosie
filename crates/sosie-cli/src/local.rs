@@ -175,7 +175,6 @@ impl Tree {
             .arg("-C")
             .arg(&self.root)
             .args(["-c", "core.fsmonitor=false"])
-            .args(["-c", "safe.bareRepository=explicit"])
             .args(args)
             .stdin(Stdio::null())
             .stderr(Stdio::null())
@@ -415,6 +414,41 @@ mod tests {
         assert_eq!(disk.read("a.png"), drawn("a.png", "a"));
         assert!(!ran.exists());
         disk.git(&["ls-files"]);
+        assert!(ran.exists());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_missing_object_starts_no_program_of_a_remote() {
+        let disk = Disk::new();
+        let ran = disk.0.join("ran");
+        disk.write("repo/a/a.png", "a");
+        disk.write("repo/b/b.png", "b");
+        disk.git(&["add", "."]);
+        let me = ["-c", "user.name=a", "-c", "user.email=a@example.com"];
+        disk.git(&[&me[..], &["commit", "-qm", "Add"]].concat());
+        disk.git(&["sparse-checkout", "set", "--cone", "--sparse-index", "a"]);
+        let objects = disk.0.join("repo/.git/objects");
+        fs::rename(&objects, disk.0.join("objects")).unwrap();
+        fs::create_dir(&objects).unwrap();
+        let program = format!("ext::sh -c touch% {}", ran.display());
+        for (name, value) in [
+            ("core.repositoryformatversion", "1"),
+            ("extensions.partialClone", "evil"),
+            ("remote.evil.promisor", "true"),
+            ("remote.evil.url", &program),
+            ("protocol.ext.allow", "always"),
+        ] {
+            disk.git(&["config", name, value]);
+        }
+        let (bytes, _) = disk.read("a/a.png");
+        assert!(bytes.is_none_or(|bytes| bytes == "a"));
+        assert!(!ran.exists());
+        let _ = Command::new("git")
+            .current_dir(disk.0.join("repo"))
+            .args(["ls-files", "--cached"])
+            .output()
+            .unwrap();
         assert!(ran.exists());
     }
 

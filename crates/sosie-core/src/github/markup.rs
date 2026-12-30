@@ -198,6 +198,7 @@ const PARAGRAPH_PARENTS: &[&str] = &[
     "h4",
     "h5",
     "h6",
+    "summary",
 ];
 const AROUND_BLOCK: &[&str] = &[
     "strong", "b", "em", "i", "var", "samp", "del", "s", "strike", "ins", "a", "span", "sub", "sup",

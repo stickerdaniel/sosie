@@ -1577,10 +1577,14 @@ impl<'a> Renderer<'a> {
                 self.budget.release(weight);
                 return Ok(false);
             };
-            let own = inner.intrinsic();
-            let natural = own.ratio.is_some() && par.trim_start().starts_with("none");
-            let size = Some(own.size(w)).filter(|size| natural && size.0 > 0.0 && size.1 > 0.0);
-            let size = size.unwrap_or((w, h));
+            let size = match par.trim_start().starts_with("none") {
+                true => inner.intrinsic().size_in((w, h)),
+                false => (w, h),
+            };
+            if size.0.round() < 1.0 || size.1.round() < 1.0 {
+                self.budget.release(weight);
+                return Ok(true);
+            }
             let (iw, ih) = transform::laid_out(size);
             let (vb, par) = inner.frame((iw, ih));
             let window = canvas.window(frame, ctm, clip, self.budget)?;

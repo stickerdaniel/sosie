@@ -308,15 +308,16 @@ fn raised(p: u64) -> u64 {
 
 fn over_in_tile(dst: &mut [u8; 4], s: u64, c: u32) {
     let s = raised(s * u64::from(c));
-    *dst = packed(s + raised(lanes(*dst) * (255 - (s >> 48))));
+    *dst = packed(s + scaled(lanes(*dst), 255 - (s >> 48)));
 }
 
 fn mix_in_tile(dst: &mut [u8; 4], s: u64, c: u32) {
-    if s >> 48 < 255 {
-        return over_in_tile(dst, s, c);
+    let (below, a, share) = (lanes(*dst), s >> 48, u64::from(c));
+    match (a, c) {
+        (255, _) => *dst = packed(raised(below * (255 - share) + s * share)),
+        (_, 255) => *dst = packed(s + raised(below * (255 - a))),
+        _ => over_in_tile(dst, s, c),
     }
-    let c = u64::from(c);
-    *dst = packed(raised(lanes(*dst) * (255 - c) + s * c));
 }
 
 pub(super) type Cover = (Region, Vec<u8>);
@@ -1083,6 +1084,10 @@ fn dot8(sides: [f32; 4]) -> [i64; 4] {
     sides.map(|v| (v.clamp(-FARTHEST, FARTHEST) * 256.0) as i64)
 }
 
+fn nearest_dot8(sides: [f32; 4]) -> [i64; 4] {
+    sides.map(|v| ((v.clamp(-FARTHEST, FARTHEST) * 65_536.0) as i64 + 128) >> 8)
+}
+
 fn share(from: i64, to: i64, pixel: i64) -> i64 {
     (to.min((pixel + 1) << 8) - from.max(pixel << 8)).max(0)
 }
@@ -1090,7 +1095,7 @@ fn share(from: i64, to: i64, pixel: i64) -> i64 {
 impl Frame {
     pub fn full(sides: [f32; 4]) -> Frame {
         Frame {
-            outer: dot8(sides),
+            outer: nearest_dot8(sides),
             inner: None,
         }
     }

@@ -325,6 +325,22 @@ fn an_svg_has_room_for_many_small_layers() {
 }
 
 #[test]
+fn an_svg_has_room_for_many_clips_and_masks() {
+    let fonts = Fonts::new();
+    for (tag, property) in [("clipPath", "clip-path"), ("mask", "mask")] {
+        let own = |id| format!(r##"<{tag} id="c{id}"><path d="M1 1h9v9z" fill="#fff"/></{tag}>"##);
+        let user = |id| format!(r##"<path {property}="url(#c{id})" d="M1 1h9v9z"/>"##);
+        for count in [1, 8_000] {
+            let own: String = (0..count).map(own).collect();
+            let users: String = (0..8_000).map(|n| user(n % count)).collect();
+            let svg = format!(r#"<svg width="20" height="20">{own}{users}</svg>"#);
+            let drawn = shot(&fonts, svg.as_bytes(), 1.0, Theme::Light);
+            assert!(drawn.is_some(), "{count} {tag}");
+        }
+    }
+}
+
+#[test]
 fn nested_groups_and_images_in_an_svg_are_those_of_chromium() {
     every_channel_is_within(1, "matrices");
 }

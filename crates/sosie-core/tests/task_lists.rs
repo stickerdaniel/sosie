@@ -6,7 +6,7 @@ use serde::Deserialize;
 use serde_json::Value;
 use sosie_core::github::markup::{self, Root};
 use sosie_core::github::{render_markdown, Checkbox, Impact, Options, Origin, Surface};
-use sosie_core::Theme;
+use sosie_core::{rasterize, Limits, Theme};
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
@@ -412,6 +412,59 @@ fn an_issue_description_paints_its_checkboxes_like_a_comment_on_the_same_page() 
             );
         }
     }
+}
+
+#[derive(Deserialize)]
+struct TickPages {
+    width: f32,
+    html: String,
+    pages: Vec<TickPage>,
+}
+
+#[derive(Deserialize)]
+struct TickPage {
+    #[serde(rename = "pageY")]
+    page_y: f32,
+    ticks: Vec<[usize; 4]>,
+}
+
+#[test]
+fn a_tick_sits_where_github_draws_it_at_every_page_height() {
+    let fonts = all_fonts();
+    let fixture: TickPages = json("tests/fixtures/github/task-ticks.json");
+    let mut wrong = Vec::new();
+    for page in &fixture.pages {
+        let opts = Options {
+            page_y: page.page_y,
+            ..Options::new(fixture.width, Theme::Light)
+        };
+        let out = render_markdown(&fonts, &fixture.html, &opts).unwrap();
+        let image = rasterize(&fonts, &out.list, DPR, &Limits::default()).unwrap();
+        let light = |x: usize, y: usize| image.rgba[(y * image.width as usize + x) * 4] > 130;
+        let checked = out.geometry.checkboxes.iter().filter(|c| c.checked);
+        let ticks: Vec<[usize; 4]> = checked
+            .map(|c| {
+                let [x, y] = [c.rect.x, c.rect.y].map(|v| (v * DPR).round() as usize);
+                (y + 4..y + 26)
+                    .flat_map(|y| (x + 4..x + 24).map(move |x| (x, y)))
+                    .filter(|&(x, y)| light(x, y))
+                    .map(|(x, y)| [x, y, x, y])
+                    .reduce(|a, b| {
+                        [
+                            a[0].min(b[0]),
+                            a[1].min(b[1]),
+                            a[2].max(b[2]),
+                            a[3].max(b[3]),
+                        ]
+                    })
+                    .expect("a tick in the checkbox")
+            })
+            .collect();
+        if ticks != page.ticks {
+            wrong.push((page.page_y, ticks, &page.ticks));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
 }
 
 fn read_png(path: &std::path::Path) -> Vec<u8> {

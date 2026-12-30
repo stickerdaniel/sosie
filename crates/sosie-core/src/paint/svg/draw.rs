@@ -2437,7 +2437,12 @@ impl<'a> Renderer<'a> {
             }
             let (iw, ih) = transform::laid_out(size);
             let (vb, par) = inner.frame((iw, ih));
-            let window = canvas.window(frame, ctm, clip, self.budget)?;
+            let Some(around) = whole_units(frame) else {
+                self.budget.release(weight);
+                return Ok(Found::Drawn);
+            };
+            let hard = canvas.hard_window(around, ctm, clip, self.budget)?;
+            let window = canvas.window(frame, ctm, Some(&hard), self.budget)?;
             let space = Space::of_image(space, [x, y, w, h], size);
             let inside = view_box(vb, par, iw, ih);
             let mut nested = Renderer::new(
@@ -2462,6 +2467,7 @@ impl<'a> Renderer<'a> {
                 self.budget.free(again);
             }
             self.budget.free(window);
+            self.budget.free(hard);
             self.budget.release(weight);
             return Ok(Found::Drawn);
         }

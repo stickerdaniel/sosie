@@ -3857,3 +3857,18 @@ fn each_shape_of_a_faded_inner_svg_is_cut_as_in_chromium() {
 fn an_svg_image_with_a_background_has_the_edges_of_chromium() {
     every_channel_is_within(3, "image-grounds");
 }
+
+#[test]
+fn an_svg_image_ends_at_whole_units_as_in_chromium() {
+    every_channel_is_within(4, "image-cuts");
+}
+
+#[test]
+fn a_turned_svg_image_far_beyond_the_page_covers_it() {
+    let inner = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10'%3E%3Cpath d='M0 0h10v10H0z' fill='%2300f'/%3E%3C/svg%3E";
+    let svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><g transform="translate(20 20) rotate(10) scale(1e15)"><image x="-5" y="-5" width="10" height="10" href="{inner}"/></g></svg>"#
+    );
+    let (_, _, px) = image(&Fonts::new(), svg.as_bytes()).unwrap();
+    assert!(px.as_chunks().0.iter().all(|p| *p == [0, 0, 255, 255]));
+}

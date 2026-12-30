@@ -2788,6 +2788,39 @@ fn inserted_text_sits_where_github_draws_it() {
 }
 
 #[test]
+fn an_emoji_covers_the_underline_of_its_link() {
+    let fonts = all_fonts();
+    let draw = |html: &str| {
+        let out = render_markdown(&fonts, html, &Options::new(324.0, Theme::Light)).unwrap();
+        rasterize(&fonts, &out.list, DPR, &Limits::default()).unwrap()
+    };
+    for tag in ["h1", "h3", "p"] {
+        let plain = draw(&format!("<{tag}>\u{1f4dd}</{tag}>"));
+        let link = "<a href=\"https://example.com/\">\u{1f4dd}</a>";
+        let linked = draw(&format!("<{tag}>{link}</{tag}>"));
+        let (w, h) = (plain.width as usize, plain.height as usize);
+        let pixel = |of: &[u8], x: usize, y: usize| of[(y * w + x) * 4..][..4].to_vec();
+        let paper = pixel(&plain.rgba, w - 1, h - 1);
+        let inked = |x: usize, y: usize| pixel(&plain.rgba, x, y) != paper;
+        let changed = |x: usize, y: usize| pixel(&plain.rgba, x, y) != pixel(&linked.rgba, x, y);
+        let inside = |x: usize, y: usize| {
+            (x - 1..=x + 1).all(|x| (y - 1..=y + 1).all(|y| y < h && inked(x, y)))
+        };
+        let line = (1..h).filter(|&y| (0..w).any(|x| !inked(x, y) && changed(x, y)));
+        let covered: Vec<(usize, usize)> = line
+            .flat_map(|y| (1..w - 1).map(move |x| (x, y)))
+            .filter(|&(x, y)| inside(x, y))
+            .collect();
+        assert!(covered.len() >= 10, "{tag}: the line misses the emoji");
+        let over: Vec<_> = covered.iter().filter(|&&(x, y)| changed(x, y)).collect();
+        assert!(
+            over.is_empty(),
+            "{tag}: the line is over the emoji at {over:?}"
+        );
+    }
+}
+
+#[test]
 fn the_line_of_inserted_text_stays_straight_under_sub_and_sup() {
     let fonts = all_fonts();
     let html = "<p><ins>H<sub>2</sub>O and x<sup>2</sup></ins></p>";

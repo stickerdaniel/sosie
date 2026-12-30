@@ -131,7 +131,7 @@ impl Renderer<'_> {
             self.viewport = viewport;
             clipped |= frame.is_some();
         }
-        self.space = self.space.pre_concat(own.into());
+        self.space = self.space.pre_concat(own);
         self.effect(id, tag, &style, at.pre_concat(own), clipped, extent)?;
         (self.viewport, self.space) = saved;
         self.level -= 1;

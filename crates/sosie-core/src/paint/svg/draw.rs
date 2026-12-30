@@ -72,7 +72,7 @@ pub(super) struct Renderer<'a> {
     tiled: bool,
     pub uses: Vec<NodeId>,
     pub viewport: (f32, f32),
-    pub space: Transform,
+    pub space: Matrix,
     sight: Option<Sight>,
     home: Home,
     homes: HashMap<NodeId, Home>,
@@ -86,12 +86,12 @@ pub(super) struct Renderer<'a> {
     boxes: HashMap<NodeId, Option<Sight>>,
 }
 
-type Home = ((f32, f32), Transform);
+type Home = ((f32, f32), Matrix);
 
 struct ClipPart {
     id: NodeId,
     style: Style,
-    own: Transform,
+    own: Matrix,
     at: Transform,
     users: Vec<(NodeId, Style, Transform)>,
 }
@@ -379,7 +379,7 @@ impl<'a> Renderer<'a> {
             tiled: false,
             uses: Vec::new(),
             viewport: super::DEFAULT_SIZE,
-            space: Transform::identity(),
+            space: Matrix::default(),
             sight: None,
             home: Default::default(),
             homes: HashMap::new(),
@@ -485,7 +485,7 @@ impl<'a> Renderer<'a> {
             self.ground(root, &rect_path(whole), canvas, None)?;
         }
         let inside = view_box(vb, par, size.0, size.1);
-        self.space = inside.into();
+        self.space = inside;
         self.home = (self.viewport, self.space);
         self.sight = Some(Sight::new([0.0, 0.0, size.0, size.1]));
         self.outer(base, size, inside, canvas, None)
@@ -509,7 +509,7 @@ impl<'a> Renderer<'a> {
             let origin = transform::point(origin.unwrap_or(transform::CENTER), area);
             let own = transform::matrix(&operations, area.size, origin);
             space = space.pre_concat(own).settled();
-            self.space = Transform::from(own).pre_concat(self.space);
+            self.space = own.pre_concat(self.space);
             self.home.1 = self.space;
             self.sight = None;
             let (w, h) = transform::whole(size);
@@ -579,7 +579,7 @@ impl<'a> Renderer<'a> {
         let own = own.pre_concat(self.offset(id, &style));
         let mut ctm = ctm.pre_concat(own);
         let saved = (self.viewport, self.space, self.sight);
-        self.space = self.space.pre_concat(own.into());
+        self.space = self.space.pre_concat(own);
         let mut window = None;
         let mut faded = None;
         if tag == "svg" && id != svg.root {
@@ -607,7 +607,7 @@ impl<'a> Renderer<'a> {
                 }
             }
             ctm = content;
-            self.space = self.space.pre_concat(inside.into());
+            self.space = self.space.pre_concat(inside);
             self.viewport = viewport;
             if let Some(cut) = cut {
                 self.narrow(cut);
@@ -635,7 +635,7 @@ impl<'a> Renderer<'a> {
     }
 
     fn narrow(&mut self, cut: Sight) {
-        let cut = cut.mapped(self.space);
+        let cut = cut.mapped(self.space.into());
         self.sight = self.sight.map(|sight| sight.shared(cut));
     }
 
@@ -643,7 +643,8 @@ impl<'a> Renderer<'a> {
         let Some(sight) = self.sight else {
             return false;
         };
-        area.is_some_and(|area| area.whole().mapped(self.space).shared(sight).is_empty())
+        let space = self.space.into();
+        area.is_some_and(|area| area.whole().mapped(space).shared(sight).is_empty())
     }
 
     fn drawn_box(&self, line: &Outline, tag: &str, style: &Style) -> Option<Sight> {
@@ -680,7 +681,7 @@ impl<'a> Renderer<'a> {
                     let tag = self.svg.tree.name(part.id).unwrap_or_default();
                     let line = self.geometry(part.id, tag, &part.style, true);
                     let drawn = line.and_then(|line| self.drawn_box(&line, tag, &part.style));
-                    let drawn = drawn.map(|drawn| drawn.mapped(part.own));
+                    let drawn = drawn.map(|drawn| drawn.mapped(part.own.into()));
                     area = match (area, drawn) {
                         (Some(area), Some(drawn)) if area.is_empty() => Some(drawn),
                         (Some(area), Some(drawn)) => Some(area.joined(drawn)),
@@ -696,8 +697,8 @@ impl<'a> Renderer<'a> {
     }
 
     pub fn zoom(&self, text: &Style) -> f32 {
-        let Transform { sx, ky, kx, sy, .. } = self.space;
-        let squares = [sx, ky, kx, sy].map(|v| f64::from(v) * f64::from(v));
+        let Matrix([sx, ky, kx, sy, ..]) = self.space;
+        let squares = [sx, ky, kx, sy].map(|v| v * v);
         let zoom = (squares.iter().sum::<f64>() / 2.0).sqrt() as f32;
         if text.geometric || zoom == 0.0 {
             1.0
@@ -756,7 +757,7 @@ impl<'a> Renderer<'a> {
         } else if filled {
             let outer = self.space;
             let own = transform::matrix(&operations, (0.0, 0.0), (0.0, 0.0));
-            self.space = outer.pre_concat(own.into());
+            self.space = outer.pre_concat(own);
             let inner = self.bounds(id, style)?;
             self.space = outer;
             known = Some(inner);
@@ -1392,7 +1393,7 @@ impl<'a> Renderer<'a> {
             own = own.pre_concat(inside);
             self.viewport = viewport;
         }
-        self.space = self.space.pre_concat(own.into());
+        self.space = self.space.pre_concat(own);
         let b = match known {
             Some(b) => b,
             None => self.bounds(id, &style)?,
@@ -1774,10 +1775,10 @@ impl<'a> Renderer<'a> {
             if MOVED.contains(&tag) {
                 let style = self.style_above(id)?;
                 let own = self.own_transform(id, &style)?.0;
-                self.space = self.space.pre_concat(own.into());
+                self.space = self.space.pre_concat(own);
                 let window = (tag == "svg").then(|| self.window(id, &style));
                 if let Some((_, inside, viewport)) = window.transpose()?.flatten() {
-                    self.space = self.space.pre_concat(inside.into());
+                    self.space = self.space.pre_concat(inside);
                     self.viewport = viewport;
                 }
             }
@@ -1885,7 +1886,7 @@ impl<'a> Renderer<'a> {
             }
             let mut id = k;
             let mut style = base.cascade(|p| svg.value(k, p));
-            let mut inside: Transform = self.own_transform(k, &style)?.0.into();
+            let mut inside = self.own_transform(k, &style)?.0;
             let mut users = Vec::new();
             if tag == "use" {
                 let target = self.href(k).filter(|id| shown(*id));
@@ -1894,18 +1895,18 @@ impl<'a> Renderer<'a> {
                 };
                 self.charge(target)?;
                 let (x, y) = self.corner(k, style.size);
-                inside = inside.pre_concat(Transform::from_translate(x, y));
+                inside = inside.pre_concat(Matrix::translate(x, y));
                 let own = style.cascade(|p| svg.value(target, p));
                 if self.refer(k, "clip-path", "clipPath").is_some() {
-                    users.push((k, style, space.pre_concat(inside)));
+                    users.push((k, style, space.pre_concat(inside.into())));
                 }
-                inside = inside.pre_concat(self.own_transform(target, &own)?.0.into());
+                inside = inside.pre_concat(self.own_transform(target, &own)?.0);
                 (id, style) = (target, own);
             }
             if !style.visible {
                 continue;
             }
-            let at = space.pre_concat(inside);
+            let at = space.pre_concat(inside.into());
             if self.refer(id, "clip-path", "clipPath").is_some() {
                 users.push((id, style.clone(), at));
             }
@@ -1967,9 +1968,10 @@ impl<'a> Renderer<'a> {
                 return Ok(ClipLines::Apart);
             }
             if let Some(line) = self.geometry(part.id, tag, &part.style, true) {
+                let own = part.own.into();
                 lines.push(ClipLine {
-                    frame: line.tight_box().and_then(|frame| mapped(frame, part.own)),
-                    line: line.transform(part.own),
+                    frame: line.tight_box().and_then(|frame| mapped(frame, own)),
+                    line: line.transform(own),
                     rule: part.style.clip_rule,
                     stroked: part.style.stroke != Paint::None,
                 });
@@ -2156,8 +2158,9 @@ impl<'a> Renderer<'a> {
             } else if let Some(line) = self.geometry(part.id, tag, &part.style, true) {
                 let stroked = part.style.stroke != Paint::None;
                 let frame = line.tight_box().filter(|_| !stroked);
-                let frame = frame.and_then(|frame| mapped(mapped(frame, part.own)?, space));
-                let line = line.transform(part.own).transform(space);
+                let moved = part.own.into();
+                let frame = frame.and_then(|frame| mapped(mapped(frame, moved)?, space));
+                let line = line.transform(moved).transform(space);
                 if let Some(dev) = line.filled(ctm) {
                     let own = frame.filter(|_| lone);
                     let area = canvas.limited(within);
@@ -2476,7 +2479,7 @@ impl<'a> Renderer<'a> {
                 self.depth + 1,
             );
             nested.viewport = (vb[2], vb[3]);
-            nested.space = inside.into();
+            nested.space = inside;
             nested.home = (nested.viewport, nested.space);
             nested.level = self.level;
             nested.tiled = self.tiled;

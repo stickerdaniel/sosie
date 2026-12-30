@@ -612,7 +612,10 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A shape with only a fill or only a stroke has its `opacity` in the color of that fill or stroke.
   In Chromium 141 both forms of a plain color have the same pixels.
   A CSS `transform` wins over the attribute, and both take `transform-origin` and a `transform-box` of `view-box` or `fill-box`.
-  An element with an `offset-path` of `path()` has the point `offset-anchor`, or else its `transform-origin`, at `offset-distance` of the line, turned by `offset-rotate`. The `transform` comes after it. `offset-distance` also changes in `@keyframes`. Any other function in `offset-path` adds the warning `svg[offset-path]`.
+  An element with an `offset-path` of `path()` has the point `offset-anchor`, or else its `transform-origin`, at `offset-distance` of the line, turned by `offset-rotate`.
+  The `transform` comes after it.
+  `offset-distance` also changes in `@keyframes`.
+  Any other function in `offset-path` adds the warning `svg[offset-path]`.
   `a_shape_on_a_line_is_where_chromium_has_it` compares `motion.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
   The box of a group or a `use` has the position and the size of Blink's `gfx::RectF` in 32-bit floats, also after a union.
   `groups_turned_in_their_own_box_are_those_of_chromium` compares `unions.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.

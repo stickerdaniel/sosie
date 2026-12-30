@@ -386,8 +386,11 @@ fn add_line(edges: &mut Vec<Edge>, p: [(f32, f32); 2]) {
     }
 }
 
+pub(super) type Pairs = Vec<(u32, u8)>;
+
 struct Sheet {
     out: Vec<u8>,
+    pairs: Option<Pairs>,
     left: i64,
     top: i64,
     w: usize,
@@ -484,6 +487,18 @@ impl Sheet {
         }
     }
 
+    fn pair(&mut self, x: i64, y: i64, alphas: [u8; 2], full: u8, real: bool) {
+        let direct = full == 255 && real && !self.masked;
+        for (x, a) in (x..).zip(alphas) {
+            let at = self.at(x, y);
+            let room = self.out.len() / 8;
+            match self.pairs.as_mut().filter(|p| direct && p.len() < room) {
+                Some(pairs) => pairs.extend(at.filter(|_| a > 0).map(|i| (i as u32, a))),
+                None => self.some(x, y, a, full, real),
+            }
+        }
+    }
+
     fn row(&mut self, y: i64, t: Trapezoid, full: u8, real: bool) {
         let Trapezoid {
             mut ul,
@@ -525,8 +540,7 @@ impl Sheet {
                     let first = left - ONE - ul;
                     let second = ll - ul - first;
                     let b = full.wrapping_sub(triangle(second, ldy));
-                    self.some(floor(ul), y, triangle(first, ldy), full, real);
-                    self.some(floor(ul) + 1, y, b, full, real);
+                    self.pair(floor(ul), y, [triangle(first, ldy), b], full, real);
                 }
                 _ => self.slope(y, [ul, left, ll, left], [ldy, MOST], full, real),
             }
@@ -545,8 +559,7 @@ impl Sheet {
                     let first = right + ONE - ur;
                     let second = lr - ur - first;
                     let a = full.wrapping_sub(triangle(first, rdy));
-                    self.some(floor(right), y, a, full, real);
-                    self.some(floor(right) + 1, y, triangle(second, rdy), full, real);
+                    self.pair(floor(right), y, [a, triangle(second, rdy)], full, real);
                 }
                 _ => self.slope(y, [right, ur, right, lr], [MOST, rdy], full, real),
             }
@@ -689,7 +702,8 @@ pub(super) fn cover(
     area: &Area,
     clip: curve::Sides,
     runs: bool,
-) -> Vec<u8> {
+    apart: bool,
+) -> (Vec<u8>, Pairs) {
     let [from, top, to, bottom] = round_out(path);
     let masked = !runs && glyph::fits_mask((to - from) as u32, (bottom - top) as u32);
     let convex = path.is_convex();
@@ -701,6 +715,7 @@ pub(super) fn cover(
     });
     let mut sheet = Sheet {
         out: vec![0; area.w as usize * area.h as usize],
+        pairs: apart.then(Vec::new),
         left: area.left,
         top: area.top,
         w: area.w as usize,
@@ -712,7 +727,7 @@ pub(super) fn cover(
         side: Vec::new(),
     };
     if edges.is_empty() {
-        return sheet.out;
+        return (sheet.out, Pairs::new());
     }
     edges.sort_by_key(|e| (e.upper, e.x, e.dx));
     let rows = (area.top, area.top + i64::from(area.h));
@@ -729,7 +744,7 @@ pub(super) fn cover(
         walk(&mut edges, &mut sheet, rows, sides, odd, runs, skip);
     }
     sheet.flush();
-    sheet.out
+    (sheet.out, sheet.pairs.unwrap_or_default())
 }
 
 fn smooth(edges: &[Edge], left: usize, right: usize, next: usize, stop: i64) -> bool {

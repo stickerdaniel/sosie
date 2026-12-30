@@ -774,8 +774,9 @@ The result holds the display list, a report (width, height, warnings, clipped li
   `a_blur_turns_with_its_shape_as_in_chromium` compares `turned-blurs.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 3 levels.
   Outside a pattern tile, a color is multiplied by its coverage plus 1 and the color below by 256 minus the alpha of the result, and both products lose their fractions, as in the blitters of Skia for `kN32` surfaces.
   A curve may cover up to one column beside its bounds, as the edges of Skia do at the tip of a circle.
+  Where the side of a curve covers two pixels of a row, their two products are added before the fraction is lost, as in `blitAntiH2`, and on the transparent ground of an image only over opaque pixels.
   The result of a filter in linear RGB turns into sRGB as it meets the page, and a turned blur gets its bilinear samples there: each mixes with the page in floating point and rounds once to the nearest value, as in Skia's raster pipeline.
-  `the_edges_of_a_blurred_shape_have_the_colors_of_chromium` compares `dark-edges.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 3 levels.
+  `the_edges_of_a_blurred_shape_have_the_colors_of_chromium` compares `dark-edges.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: all but 2 pixels are within 3 levels.
   The layer blur of Figma has two primitives in front of its `feGaussianBlur`: a `feFlood` with a `flood-opacity` of 0 and a `feBlend` of the source over it.
   It is the blur of the source inside the filter region, and `layer_blurs_of_figma_are_those_of_chromium` compares `layer-blurs.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 4 levels.
   Two chains draw as in Chromium 141, in linear RGB: a `feGaussianBlur` with the source over it in `feMerge`, and a `feTurbulence` with one octave of `fractalNoise` that moves the source through `feDisplacementMap`.

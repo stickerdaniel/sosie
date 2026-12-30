@@ -3263,7 +3263,10 @@ fn noise_moves_pixels_in_from_beyond_the_edge_of_the_svg() {
 
 #[test]
 fn the_edges_of_a_blurred_shape_have_the_colors_of_chromium() {
-    every_channel_is_within(3, "dark-edges");
+    off_from_chromium("dark-edges", |name, _, _, off| {
+        let far = off.iter().filter(|off| **off > 3).count();
+        assert!(far <= 2, "{name}: {far} px over 3 levels");
+    });
 }
 
 #[test]

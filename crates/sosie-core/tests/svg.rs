@@ -3852,3 +3852,8 @@ fn a_shape_with_no_box_in_its_clip_is_absent_as_in_chromium() {
 fn each_shape_of_a_faded_inner_svg_is_cut_as_in_chromium() {
     every_channel_is_within(3, "faded-svg");
 }
+
+#[test]
+fn an_svg_image_with_a_background_has_the_edges_of_chromium() {
+    every_channel_is_within(3, "image-grounds");
+}

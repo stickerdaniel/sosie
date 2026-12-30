@@ -137,6 +137,32 @@ fn a_draft_draws_like_the_same_file_after_its_push() {
 }
 
 #[test]
+fn an_image_on_the_disk_comes_first_and_sends_no_request() {
+    let html = r#"<p><img src="a%20b.png"><img src="/big.png"><img src="c.png"><img src="https://example.com/d.png"></p>"#;
+    let on_disk = |path: &RepoPath| match path.to_string().as_str() {
+        "docs/a b.png" => Some(b"disk".to_vec()),
+        "big.png" => Some(b"version https://git-lfs.github.com/spec/v1\n".to_vec()),
+        "docs/c.png" => None,
+        other => panic!("asked for {other}"),
+    };
+    let pushed = format!("{REPO}/contents/docs/c.png");
+    let mut fetch = answering(html);
+    fetch.known.insert(pushed.clone(), ok(b"pushed".to_vec()));
+    let draft = draft("docs/README.md", None, "Hi\n");
+    let drawn = resolve_file_draft(&draft, &on_disk, &fetch, &NoCache, &FixedClock).unwrap();
+    let loaded = |bytes: &str| Image::Loaded {
+        bytes: bytes.to_string(),
+    };
+    let images = drawn.images();
+    assert_eq!(images["a%20b.png"], loaded("ZGlzaw=="));
+    assert_eq!(images["/big.png"], Image::Unfetched);
+    assert_eq!(images["c.png"], loaded("cHVzaGVk"));
+    assert_eq!(images["https://example.com/d.png"], Image::Unfetched);
+    let seen: Vec<String> = fetch.seen.borrow().iter().map(|r| r.url.clone()).collect();
+    assert_eq!(seen, [REPO, MARKDOWN, &pushed]);
+}
+
+#[test]
 fn a_draft_asks_for_the_repository_its_markdown_and_its_own_images() {
     let html = r#"<p><img src="a%20b.png"><img src="../../secret.png"><img src="%2e%2e/%2e%2e/user"><img src="/x/y.png?raw=true"></p>"#;
     for (reference, query) in [(None, ""), (Some("feature/x&y"), "?ref=feature%2Fx%26y")] {

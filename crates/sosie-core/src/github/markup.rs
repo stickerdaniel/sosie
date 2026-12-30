@@ -1968,19 +1968,20 @@ fn blob(items: &[Item]) -> bool {
 }
 
 fn video(items: &[Item]) -> bool {
-    let [title, video] = items else {
-        return false;
+    let title = match items {
+        [title] => title,
+        [title, video] if el(video, "video") == Some(&[]) => title,
+        _ => return false,
     };
     let icon = |item: &Item| {
         let paths = el(item, "svg.octicon");
         paths.is_some_and(|p| matches!(p, [path] if el(path, "path") == Some(&[])))
     };
-    el(video, "video") == Some(&[])
-        && el(title, VIDEO_SUMMARY).is_some_and(|parts| {
-            matches!(parts, [svg, name, caret] if icon(svg)
-                && el(name, "span.m-1") == Some(&[Item::Text])
-                && el(caret, "span.dropdown-caret") == Some(&[]))
-        })
+    el(title, VIDEO_SUMMARY).is_some_and(|parts| {
+        matches!(parts, [svg, name, caret] if icon(svg)
+            && el(name, "span.m-1") == Some(&[Item::Text])
+            && el(caret, "span.dropdown-caret") == Some(&[]))
+    })
 }
 
 fn permalink(items: &[Item]) -> bool {

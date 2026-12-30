@@ -4223,7 +4223,7 @@ impl<'a> Engine<'a> {
         }
     }
 
-    fn video_parts(&self, id: NodeId) -> Option<(NodeId, NodeId)> {
+    fn video_parts(&self, id: NodeId) -> Option<(NodeId, Option<NodeId>)> {
         if self.marks.key(id) != markup::VIDEO {
             return None;
         }
@@ -4231,7 +4231,7 @@ impl<'a> Engine<'a> {
             let kids = self.tree.children(id).iter().copied();
             kids.into_iter().find(|&k| self.tree.name(k) == Some(name))
         };
-        Some((named("summary")?, named("video")?))
+        Some((named("summary")?, named("video")))
     }
 
     fn video_title(&mut self, title: NodeId, ctx: &Ctx) -> Para {
@@ -4328,11 +4328,15 @@ impl<'a> Engine<'a> {
                 w: inner_w.min(VIDEO_WIDTH * s),
                 h: VIDEO_HEIGHT * s,
             };
-            self.warn(video, WarningCode::MissingMedia);
-            self.record(video, Dispatch::Fallback(WarningCode::MissingMedia));
+            let code = WarningCode::MissingMedia;
+            let element = "video".to_string();
+            self.warnings.insert(Warning { code, element });
+            if let Some(video) = video {
+                self.record(video, Dispatch::Fallback(code));
+            }
             self.video_area(area, ctx)?;
             y += area.h;
-        } else {
+        } else if let Some(video) = video {
             self.record(video, Dispatch::Hidden);
         }
         let height = y + border - top;

@@ -1,5 +1,5 @@
 {
-  "source": "Chrome for Testing 159.0.8154.6 headless shell at the width and dpr of each case, Noto Sans from assets/fonts, with the table, list and paragraph rules of github-markdown-css; markerRows are the first and last device rows with a marker pixel darker than 128 in the 28 CSS px left of the list content; tableTop and nextItem are the CSS px tops of the table and of the next list item; from scratch probe marker-probe.mjs on 2026-12-04; empty-header is the POST /markdown HTML of the list in issue 74, measured by scratch probe issue-74/probe.mjs with the same rules plus li + li { margin-top: .25em } in Chrome for Testing 159.0.8154.6 and Chromium 140.0.7339.16 on 2026-12-09; bullet-* and number are from an issue on github.com in Chromium 141 at 390 px, on 2026-12-30, with the device columns of a nested marker in columns",
+  "source": "Chrome for Testing 159.0.8154.6 headless shell at the width and dpr of each case, Noto Sans from assets/fonts, with the table, list and paragraph rules of github-markdown-css; markerRows are the first and last device rows with a marker pixel darker than 128 in the 28 CSS px left of the list content; tableTop and nextItem are the CSS px tops of the table and of the next list item; from scratch probe marker-probe.mjs on 2026-12-04; empty-header-dpr1 is the POST /markdown HTML of the list in issue 74, measured by scratch probe issue-74/probe.mjs with the same rules plus li + li { margin-top: .25em } in Chrome for Testing 159.0.8154.6 and Chromium 140.0.7339.16 on 2026-12-09; empty-header, bullet-* and number are from an issue on github.com in Chromium 141 at 390 px, on 2026-12-30, with the device columns of a nested marker in columns",
   "cases": [
     {
       "key": "one",
@@ -45,12 +45,12 @@
       "key": "empty-header",
       "html": "<ol dir=\"auto\">\n<li>\n<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th></th>\n<th></th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>a</td>\n<td>b</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>\n</li>\n<li>Second item</li>\n</ol>",
       "markerRows": [
-        12,
-        31
+        10,
+        29
       ],
-      "tableTop": 9,
-      "nextItem": 73,
-      "width": 454,
+      "tableTop": 8,
+      "nextItem": 72,
+      "width": 324,
       "dpr": 2
     },
     {
@@ -132,6 +132,18 @@
         132,
         166
       ]
+    },
+    {
+      "key": "bullet-empty-header",
+      "html": "<ul dir=\"auto\">\n<li>\n<markdown-accessiblity-table><table role=\"table\">\n<thead>\n<tr>\n<th></th>\n<th></th>\n</tr>\n</thead>\n<tbody>\n<tr>\n<td>a</td>\n<td>b</td>\n</tr>\n</tbody>\n</table></markdown-accessiblity-table>\n</li>\n<li>Second item</li>\n</ul>",
+      "markerRows": [
+        16,
+        25
+      ],
+      "tableTop": 8,
+      "nextItem": 72,
+      "width": 324,
+      "dpr": 2
     },
     {
       "key": "number",

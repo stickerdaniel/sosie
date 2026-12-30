@@ -163,43 +163,6 @@ pub(super) fn attribute(value: &str) -> Vec<Operation> {
     valid.map_or_else(Vec::new, |()| out)
 }
 
-pub(super) fn mix(from: &[Operation], to: &[Operation], t: f64) -> Option<Vec<Operation>> {
-    if from == to {
-        return Some(from.to_vec());
-    }
-    let blend = |a: f64, b: f64| a + (b - a) * t;
-    let one = |a: Operation, b: Operation| {
-        Some(match (a, b) {
-            (Operation::Rotate(a), Operation::Rotate(b)) => Operation::Rotate(blend(a, b)),
-            (Operation::SkewX(a), Operation::SkewX(b)) => Operation::SkewX(blend(a, b)),
-            (Operation::SkewY(a), Operation::SkewY(b)) => Operation::SkewY(blend(a, b)),
-            (Operation::Scale(a), Operation::Scale(b)) => {
-                Operation::Scale([blend(a[0], b[0]), blend(a[1], b[1])])
-            }
-            (Operation::Translate(a), Operation::Translate(b)) => {
-                Operation::Translate([a[0].mix(b[0], t)?, a[1].mix(b[1], t)?])
-            }
-            _ => return None,
-        })
-    };
-    let idle = |of: Operation| match of {
-        Operation::Rotate(_) => Operation::Rotate(0.0),
-        Operation::SkewX(_) => Operation::SkewX(0.0),
-        Operation::SkewY(_) => Operation::SkewY(0.0),
-        Operation::Scale(_) => Operation::Scale([1.0; 2]),
-        Operation::Translate(_) => Operation::Translate([ZERO; 2]),
-        other => other,
-    };
-    (0..from.len().max(to.len()))
-        .map(|i| match (from.get(i).copied(), to.get(i).copied()) {
-            (Some(a), Some(b)) => one(a, b),
-            (Some(a), None) => one(a, idle(a)),
-            (None, Some(b)) => one(idle(b), b),
-            (None, None) => None,
-        })
-        .collect()
-}
-
 pub(super) fn write(operations: &[Operation]) -> String {
     let mut out = String::new();
     for operation in operations {
@@ -230,7 +193,7 @@ fn resolved([x, y]: [Length; 2], (w, h): (f32, f32)) -> (f32, f32) {
 }
 
 #[derive(Clone, Copy)]
-enum Product {
+pub(super) enum Product {
     Upright { scale: [f32; 2], shift: [f32; 2] },
     Turned(Matrix),
 }
@@ -285,11 +248,16 @@ pub(super) fn matrix(operations: &[Operation], size: (f32, f32), origin: (f32, f
         true => (0.0, 0.0),
         false => origin,
     };
+    let steps = product(operations, size, (x, y));
+    steps.moved((-x, -y)).into()
+}
+
+pub(super) fn product(operations: &[Operation], size: (f32, f32), (x, y): (f32, f32)) -> Product {
     let start = Product::Upright {
         scale: [1.0; 2],
         shift: [x, y],
     };
-    let steps = operations
+    operations
         .iter()
         .fold(start, |product, operation| match *operation {
             Operation::Matrix(m) => product.turned(Matrix::from_row(m)),
@@ -303,8 +271,7 @@ pub(super) fn matrix(operations: &[Operation], size: (f32, f32), origin: (f32, f
             Operation::SkewX(a) => product.turned(Matrix::skew_x(a)),
             Operation::SkewY(a) => product.turned(Matrix::skew_y(a)),
             Operation::Translate(by) => product.moved(resolved(by, size)),
-        });
-    steps.moved((-x, -y)).into()
+        })
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -326,6 +293,10 @@ impl From<Matrix> for Transform {
 impl Matrix {
     pub fn from_row(row: [f64; 6]) -> Matrix {
         Matrix(row)
+    }
+
+    pub fn row(self) -> [f64; 6] {
+        self.0
     }
 
     pub fn translate(x: f32, y: f32) -> Matrix {

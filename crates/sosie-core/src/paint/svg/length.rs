@@ -132,6 +132,14 @@ impl Length {
         }
     }
 
+    pub fn sum(px: f64, percent: f64) -> Length {
+        Length::from(Part { px, percent })
+    }
+
+    pub fn is_straight(self) -> bool {
+        self.linear().is_some()
+    }
+
     pub fn of(self, side: f32) -> f32 {
         let mid = self.mid.of(side);
         let mid = self.high.map_or(mid, |high| mid.min(high.of(side)));

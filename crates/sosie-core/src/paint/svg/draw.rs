@@ -51,7 +51,7 @@ const SHAPES: [&str; 7] = [
 ];
 
 pub(super) type Done = Result<(), ImageError>;
-type Held = (Box<dyn Source>, u64);
+pub type Held = (Box<dyn Source>, u64);
 type Window = (Option<Rect>, Matrix, (f32, f32));
 
 pub(super) struct Renderer<'a> {

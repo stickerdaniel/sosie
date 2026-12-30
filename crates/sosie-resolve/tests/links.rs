@@ -667,60 +667,33 @@ fn answers() -> Vec<(&'static str, Response, Option<Answer>)> {
 }
 
 #[test]
-fn link_answers_are_classified_in_order() {
-    let url = comment_url(CANARY, ISSUE_COMMENT);
+fn answers_are_classified_in_order_for_a_link_and_a_spec() {
+    let (comment, issue) = (comment_url(CANARY, ISSUE_COMMENT), issue_url(CANARY, 3));
+    let spec = serde_json::json!({ "repo": CANARY, "issue": 3, "body": "Hi", "preview": { "login": "stickerdaniel" } });
+    let spec = Spec::parse(spec.to_string().as_bytes()).unwrap();
     for (case, response, want) in answers() {
-        let fetch = Recorded::new(vec![(get(url.clone(), Accept::Html), response)]);
-        let err = link(
-            &format!("https://github.com/{CANARY}/issues/3#issuecomment-{ISSUE_COMMENT}"),
-            &fetch,
-        )
-        .unwrap_err();
-        match want {
-            Some(answer) => {
-                assert_eq!(
-                    err,
-                    ResolveError::Answered {
-                        answer,
-                        url: url.clone()
-                    },
-                    "{case}"
-                );
-                assert_eq!(err.code(), answer.code(), "{case}");
-                assert!(err.to_string().starts_with(answer.code()), "{case}");
-            }
-            None => assert_eq!(err.code(), "github-status", "{case}"),
-        }
-        assert!(!err.is_input(), "{case}");
-    }
-}
-
-#[test]
-fn spec_input_keeps_github_status_for_the_same_answers() {
-    let url = issue_url(CANARY, 3);
-    for (case, response, _) in answers() {
         let status = response.status;
-        let fetch = Recorded::new(vec![(get(url.clone(), Accept::Json), response)]);
-        let spec = Spec::parse(
-            serde_json::json!({ "repo": CANARY, "issue": 3, "body": "Hi", "preview": { "login": "stickerdaniel" } })
-                .to_string()
-                .as_bytes(),
-        )
-        .unwrap();
-        let err = resolve(&spec, &fetch, &NoCache, &FixedClock).unwrap_err();
-        assert_eq!(
-            err,
-            ResolveError::Status {
-                status,
-                url: url.clone()
-            },
-            "{case}"
+        let of_link = link(
+            &format!("https://github.com/{CANARY}/issues/3#issuecomment-{ISSUE_COMMENT}"),
+            &Recorded::new(vec![(get(comment.clone(), Accept::Html), response.clone())]),
         );
-        assert_eq!(
-            err.to_string(),
-            format!("github-status: GitHub answered HTTP {status} for {url}"),
-            "{case}"
+        let of_spec = resolve(
+            &spec,
+            &Recorded::new(vec![(get(issue.clone(), Accept::Json), response)]),
+            &NoCache,
+            &FixedClock,
         );
+        for (outcome, url) in [(of_link, comment.clone()), (of_spec, issue.clone())] {
+            let err = outcome.unwrap_err();
+            let (code, named) = match want {
+                Some(answer) => (answer.code(), ResolveError::Answered { answer, url }),
+                None => ("github-status", ResolveError::Status { status, url }),
+            };
+            assert_eq!(err, named, "{case}");
+            assert_eq!(err.code(), code, "{case}");
+            assert!(err.to_string().starts_with(code), "{case}");
+            assert!(!err.is_input(), "{case}");
+        }
     }
 }
 

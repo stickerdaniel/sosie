@@ -1,7 +1,7 @@
 use sosie_core::github::Instant;
 use sosie_resolve::model::{CommentSurface, Html, MarkdownSurface, Note, Origin};
 use sosie_resolve::{
-    resolve, Accept, Clock, Fetch, FetchError, Method, NoCache, PageKind, Rate, Request,
+    resolve, Accept, Answer, Clock, Fetch, FetchError, Method, NoCache, PageKind, Rate, Request,
     ResolveError, Resolved, Response, Spec,
 };
 use std::cell::RefCell;
@@ -451,8 +451,8 @@ fn a_missing_issue_fails_with_its_404() {
     .unwrap_err();
     assert_eq!(
         err,
-        ResolveError::Status {
-            status: 404,
+        ResolveError::Answered {
+            answer: Answer::NotFoundOrPrivate,
             url: format!("{API}/repos/{CANARY}/issues/999999"),
         }
     );
@@ -477,10 +477,10 @@ fn a_missing_context_repository_fails_although_the_body_renders() {
         &FixedClock,
     )
     .unwrap_err();
-    assert_eq!(err.code(), "github-status");
+    assert_eq!(err.code(), "not-found-or-private");
     assert_eq!(
         err.to_string(),
-        format!("github-status: GitHub answered HTTP 404 for {API}/repos/{missing}")
+        format!("not-found-or-private: GitHub answered HTTP 404 for {API}/repos/{missing}: private, deleted or missing")
     );
     assert_eq!(fetch.seen().len(), 2);
 }

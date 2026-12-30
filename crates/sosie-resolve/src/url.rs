@@ -12,8 +12,7 @@ use crate::review::{
 use crate::titles::titled;
 use crate::{
     avatar, checked, cost, field, parse_json, string, until, valid_part, Accept, Answer, Cache,
-    Clock, Fetch, LinkRefusal, PageKind, Policy, Preview, ResolveError, Resolved, Response,
-    Session, API,
+    Clock, Fetch, LinkRefusal, PageKind, Preview, ResolveError, Resolved, Response, Session, API,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -286,14 +285,7 @@ fn link(
     clock: &dyn Clock,
 ) -> Result<Resolved, ResolveError> {
     let start = clock.millis();
-    let session = Session::new(
-        fetch,
-        cache,
-        Policy::Link {
-            cap: target.item.cap(),
-            clock,
-        },
-    );
+    let session = Session::new(fetch, cache, clock, Some(target.item.cap()));
     let resolved = match target.item {
         Item::Description => description(target, &session, clock, start),
         Item::Comment(id) => comment(target, id, &session, clock, start),

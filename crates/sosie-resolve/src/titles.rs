@@ -301,7 +301,7 @@ pub(crate) fn titled(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Fetch, FetchError, Instant, NoCache, Policy, Rate, Request, Response};
+    use crate::{Fetch, FetchError, Instant, NoCache, Rate, Request, Response};
     use std::cell::RefCell;
 
     struct Titles(RefCell<Vec<String>>, Value);
@@ -355,7 +355,7 @@ mod tests {
     fn held_in(name: &str, visibility: &str, value: Value) -> (Resolved, Vec<usize>) {
         let home = json!({ "nameWithOwner": name, "visibility": visibility });
         let fetch = Titles(RefCell::default(), home);
-        let session = Session::new(&fetch, &NoCache, Policy::Spec);
+        let session = Session::new(&fetch, &NoCache, &Epoch, None);
         let parsed = Resolved::parse(value.to_string().as_bytes()).unwrap();
         let out = titled(parsed, &[], &session, &Epoch, 0);
         let sent = fetch.0.into_inner();
@@ -513,7 +513,7 @@ mod tests {
     fn a_discussion_of_an_organization_takes_its_repository_from_the_text() {
         for (text, repo) in [("a/b#7", ("a", "b")), ("#7", ("o", "r"))] {
             let fetch = Titles(RefCell::default(), Value::Null);
-            let session = Session::new(&fetch, &NoCache, Policy::Spec);
+            let session = Session::new(&fetch, &NoCache, &Epoch, None);
             let link = format!("<a class=\"issue-link js-issue-link\" href=\"https://github.com/orgs/a/discussions/7\">{text}</a>");
             let body = json!({
                 "kind": "markdown",
@@ -556,11 +556,7 @@ mod tests {
         for (field, sent, titled_links) in [("status", 2, 1), ("stateReason", 1, 0)] {
             let home = json!({ "nameWithOwner": "o/r", "visibility": "PUBLIC" });
             let fetch = Refusing(Titles(RefCell::default(), home), field);
-            let policy = Policy::Link {
-                cap: 1,
-                clock: &Epoch,
-            };
-            let session = Session::new(&fetch, &NoCache, policy);
+            let session = Session::new(&fetch, &NoCache, &Epoch, Some(1));
             let body = json!({
                 "kind": "markdown",
                 "body": { "html": list(1..=1), "origin": "posted" },

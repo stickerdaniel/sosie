@@ -71,6 +71,7 @@ pub(super) struct Renderer<'a> {
     pub masks: text::Masks,
     clips: Vec<NodeId>,
     masked: HashMap<NodeId, bool>,
+    styles: HashMap<NodeId, Rc<Style>>,
 }
 
 struct ClipPart {
@@ -334,6 +335,7 @@ impl<'a> Renderer<'a> {
             masks: text::Masks::default(),
             clips: Vec::new(),
             masked: HashMap::new(),
+            styles: HashMap::new(),
         }
     }
 
@@ -1513,15 +1515,23 @@ impl<'a> Renderer<'a> {
 
     pub fn style_above(&mut self, id: NodeId) -> Result<Style, ImageError> {
         let svg = self.svg;
-        let mut above = vec![id];
-        while let Some(parent) = svg.tree.parent(above[above.len() - 1]) {
-            self.budget.spend(svg.weight(parent))?;
+        let mut style = Rc::new(Style::default());
+        let mut above = Vec::new();
+        let mut next = svg.tree.parent(id);
+        while let Some(parent) = next {
+            if let Some(known) = self.styles.get(&parent) {
+                style = known.clone();
+                break;
+            }
             above.push(parent);
+            next = svg.tree.parent(parent);
         }
-        let style = above.iter().rev().fold(Style::default(), |style, &id| {
-            style.cascade(|p| svg.value(id, p))
-        });
-        Ok(style)
+        for parent in above.into_iter().rev() {
+            self.budget.spend(svg.weight(parent))?;
+            style = Rc::new(style.cascade(|p| svg.value(parent, p)));
+            self.styles.insert(parent, style.clone());
+        }
+        Ok(style.cascade(|p| svg.value(id, p)))
     }
 
     fn units_space(

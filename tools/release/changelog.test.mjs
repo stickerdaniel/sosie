@@ -45,12 +45,12 @@ This file lists the changes in each release of the \`sosie\` CLI.
 
 ### Added
 
-- \`sosie chart\` takes \`--title\`. ([#81](https://github.com/stickerdaniel/sosie/pull/81) by @stickerdaniel)
+- \`sosie chart\` takes \`--title\`. ([#81](https://github.com/stickerdaniel/sosie/pull/81) by @ghost)
 - \`sosie render\` draws task lists. ([#90](https://github.com/stickerdaniel/sosie/pull/90) by @octocat)
 
 ### Fixed
 
-- \`sosie render\` keeps the last line of a quote. ([#82](https://github.com/stickerdaniel/sosie/pull/82) by @stickerdaniel)
+- \`sosie render\` keeps the last line of a quote. ([#82](https://github.com/stickerdaniel/sosie/pull/82) by @renovate[bot])
 
 ## [0.4.0] - 2026-12-05
 
@@ -75,7 +75,18 @@ const FRAGMENTS = {
   "84.breaking.md": "`sosie resolve` reads `SOSIE_TOKEN` only.\n",
   "81.feat.md": "`sosie chart` takes `--title`.\n",
 };
-const AUTHORS = new Map([[81, "stickerdaniel"], [82, "stickerdaniel"], [84, "stickerdaniel"], [90, "octocat"]]);
+const AUTHORS = new Map([[81, "ghost"], [82, "renovate[bot]"], [84, "stickerdaniel"], [90, "octocat"]]);
+
+const GH = `#!/usr/bin/env node
+const [api, graphql, , query] = process.argv.slice(2);
+if (api !== "api" || graphql !== "graphql") process.exit(1);
+const authors = { 81: null, 82: { __typename: "Bot", login: "renovate" }, 90: { __typename: "User", login: "octocat" } };
+const found = [...query.matchAll(/(p\\d+): pullRequest\\(number: (\\d+)\\)/g)].map(([, alias, number]) => [
+  alias,
+  { number: Number(number), author: number in authors ? authors[number] : { __typename: "User", login: "stickerdaniel" } },
+]);
+console.log(JSON.stringify({ data: { repository: Object.fromEntries(found) } }));
+`;
 
 function checkout(files, cargoVersion = "0.4.0") {
   const dir = mkdtempSync(join(tmpdir(), "sosie-changelog-"));
@@ -87,7 +98,7 @@ function checkout(files, cargoVersion = "0.4.0") {
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, "changelog.d", name), text);
   const bin = join(dir, "bin");
   mkdirSync(bin);
-  writeFileSync(join(bin, "gh"), `#!/bin/sh\ncase "$2" in */90) echo octocat ;; *) echo stickerdaniel ;; esac\n`);
+  writeFileSync(join(bin, "gh"), GH);
   chmodSync(join(bin, "gh"), 0o755);
   return dir;
 }
@@ -122,13 +133,13 @@ test("the release notes of a folded version list every fragment and nothing olde
 
 ### Added
 
-- \`sosie chart\` takes \`--title\`. ([#81](https://github.com/stickerdaniel/sosie/pull/81) by @stickerdaniel)
+- \`sosie chart\` takes \`--title\`. ([#81](https://github.com/stickerdaniel/sosie/pull/81) by @ghost)
 - \`sosie render\` draws task lists. ([#90](https://github.com/stickerdaniel/sosie/pull/90) by @octocat)
 
 <details>
 <summary><b>Fixed (1)</b></summary>
 
-- \`sosie render\` keeps the last line of a quote. ([#82](https://github.com/stickerdaniel/sosie/pull/82) by @stickerdaniel)
+- \`sosie render\` keeps the last line of a quote. ([#82](https://github.com/stickerdaniel/sosie/pull/82) by @renovate[bot])
 
 </details>
 `,

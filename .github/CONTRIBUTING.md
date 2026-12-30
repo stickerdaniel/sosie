@@ -131,7 +131,11 @@ Every run builds and packs each target, unpacks each archive on its own runner, 
 
 ### Release pull request
 
-A release is one pull request, `chore(release): Release v<version>`. The maintainer approves the release by merging it, and the run creates the tag. Merges into `main` pause until the release is published. This command writes its changes:
+The workflow `release-pr` keeps one pull request `chore(release): Release v<version>` open. It has the version and the changelog section of everything on `main`, and each merge with a fragment updates it. The maintainer approves the release by merging it, and the run creates the tag. Merges into `main` pause until the release is published.
+
+The version follows the fragments. Below 1.0.0, a `breaking` or `feat` fragment raises the minor version, any other the patch version. A run of `release-pr` with `version` replaces it. The checks of the pull request start after "Approve workflows to run". An edit on its branch lasts until the next update, so each change goes to `main`.
+
+This command writes the same changes:
 
 ```sh
 RELEASE_DATE=<YYYY-MM-DD> tools/release/prepare.sh <version>
@@ -142,6 +146,8 @@ The script needs `gh` with read access and Node.js, and no Rust build. It sets t
 For highlights, a pull request adds `.github/release-highlights.md` to `main` before the release: one to three lines of the form `- **Lead-in.** Sentence. ([#N](<PR URL>) by @<login>)`, each within 90 characters without the link. The fold puts them as `### Highlights` at the top of the section and deletes the file.
 
 The GitHub Release shows the section as its notes, built by `tools/release/notes.sh`, which folds the Fixed group into a `<details>` block with its count when another group sits beside it.
+
+After the release, the job `thanks` tells each other author on the merged pull request that the change is live. "Re-run failed jobs" posts only the comments that are missing.
 
 ### Release that stopped
 

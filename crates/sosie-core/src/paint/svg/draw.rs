@@ -829,14 +829,15 @@ impl<'a> Renderer<'a> {
         };
         let pixels =
             |area: Option<Rect>| area.map_or(Region::default(), |area| layer::pixels(area, ctm));
+        let mut frame = None;
         let (shown, at) = match (&filter, extent) {
             (Some(filter), extent) => {
                 let drawn = extent.map(|extent| pixels(extent.joined(None)));
                 (shown, filter.source(shown, drawn))
             }
             (None, Some(extent)) if mask_ref.is_some() || !extent.folds() => {
-                let area = extent.joined(region.and_then(layer::enclosing));
-                let shown = pixels(area).shared(&shown);
+                frame = extent.joined(region.and_then(layer::enclosing));
+                let shown = pixels(frame).shared(&shown);
                 (shown, shown)
             }
             _ => (shown, shown),
@@ -861,6 +862,9 @@ impl<'a> Renderer<'a> {
                 let alpha = self.mask(m, region, space.settled(), bbox, &shown)?;
                 layer.multiply(&alpha, &at);
                 self.budget.free(alpha);
+                if let Some(frame) = frame {
+                    layer.fade(frame, inside.rounded(), self.budget)?;
+                }
             }
             if let Some(clip) = clip {
                 layer.multiply(clip, &at);

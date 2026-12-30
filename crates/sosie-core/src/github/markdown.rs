@@ -5467,19 +5467,23 @@ impl<'a> Engine<'a> {
     }
 
     fn paint_with(&mut self, laid: &TextLayout, para: &Para, x: f32, y: f32, marks: bool) {
-        let mut list = DisplayList::new(0.0, 0.0, Rgba::TRANSPARENT);
-        laid.paint_snapped(
-            &mut list,
-            x,
-            y,
-            |i| para.deco.get(i).map(|d| d.offset).unwrap_or_default(),
-            |v| self.snap(v),
-        );
-        if marks {
-            merge_marks(&mut list.items, 0);
-        }
-        for item in list.items {
-            self.items.push(item.snapped(|v| self.snap(v)));
+        let offset = |i: usize| para.deco.get(i).map(|d| d.offset).unwrap_or_default();
+        for line in &laid.lines {
+            let mut list = DisplayList::new(0.0, 0.0, Rgba::TRANSPARENT);
+            line.paint_backgrounds(&mut list, x, y, &offset);
+            if marks {
+                merge_marks(&mut list.items, 0);
+            }
+            let backgrounds = list.items.len();
+            line.paint_glyphs(&mut list, x, y, &offset, Some(&|v| self.snap(v)));
+            let snapped = |item: Item| item.snapped(|v| self.snap(v));
+            let glyphs = list.items.split_off(backgrounds);
+            let behind = list.items.into_iter().map(snapped);
+            let painted = behind
+                .chain(self.underlines(line, para, x, y))
+                .chain(glyphs.into_iter().map(snapped));
+            let painted: Vec<Item> = painted.collect();
+            self.items.extend(painted);
         }
         for line in &laid.lines {
             for placed in &line.boxes {
@@ -5577,22 +5581,12 @@ impl<'a> Engine<'a> {
                 let baseline = y + line.baseline + d.offset.relative;
                 let parent = d.offset.parent(seg.parent);
                 let Decorations {
-                    underline,
-                    underline_size,
-                    underline_relative,
-                    inserted,
-                    inserted_size,
-                    inserted_relative,
                     strike,
                     code_strike,
                     dotted_border,
+                    ..
                 } = d.decorations;
-                if underline.is_none()
-                    && inserted.is_none()
-                    && strike.is_none()
-                    && code_strike.is_none()
-                    && dotted_border.is_none()
-                {
+                if strike.is_none() && code_strike.is_none() && dotted_border.is_none() {
                     continue;
                 }
                 let Inline::Text { style, .. } = &para.inlines[seg.inline] else {
@@ -5618,36 +5612,6 @@ impl<'a> Engine<'a> {
                             color,
                         }));
                 }
-                for (u, size, relative) in [
-                    (inserted, inserted_size, inserted_relative),
-                    (underline, underline_size, underline_relative),
-                ] {
-                    let Some(u) = u else { continue };
-                    let at = y + line.baseline + relative + u.gap(size, self.scale);
-                    let glyphs = self.snap(baseline + parent) - parent;
-                    for (a, b) in underline_pieces(
-                        self.fonts,
-                        line,
-                        seg.inline,
-                        x,
-                        (x + seg.x0, x + seg.x1),
-                        (at - glyphs, size / 10.0),
-                        self.dpr,
-                    ) {
-                        self.items.push(Item::Fill {
-                            shape: Shape {
-                                rect: Rect {
-                                    x: a,
-                                    y: self.snap(at),
-                                    w: b - a,
-                                    h: line_thickness(size),
-                                },
-                                radii: Radii::default(),
-                            },
-                            color: u.color,
-                        });
-                    }
-                }
                 let mut fill = |l: Line, top: f32| {
                     self.items.push(Item::Fill {
                         shape: Shape {
@@ -5669,6 +5633,59 @@ impl<'a> Engine<'a> {
                 }
             }
         }
+    }
+
+    fn underlines(&self, line: &crate::text::Line, para: &Para, x: f32, y: f32) -> Vec<Item> {
+        let mut out = Vec::new();
+        for seg in &line.segments {
+            let (Some(d), Some(Inline::Text { .. })) =
+                (para.deco.get(seg.inline), para.inlines.get(seg.inline))
+            else {
+                continue;
+            };
+            let Decorations {
+                underline,
+                underline_size,
+                underline_relative,
+                inserted,
+                inserted_size,
+                inserted_relative,
+                ..
+            } = d.decorations;
+            let parent = d.offset.parent(seg.parent);
+            let baseline = y + line.baseline + d.offset.relative;
+            let glyphs = self.snap(baseline + parent) - parent;
+            for (u, size, relative) in [
+                (inserted, inserted_size, inserted_relative),
+                (underline, underline_size, underline_relative),
+            ] {
+                let Some(u) = u else { continue };
+                let at = y + line.baseline + relative + u.gap(size, self.scale);
+                for (a, b) in underline_pieces(
+                    self.fonts,
+                    line,
+                    seg.inline,
+                    x,
+                    (x + seg.x0, x + seg.x1),
+                    (at - glyphs, size / 10.0),
+                    self.dpr,
+                ) {
+                    out.push(Item::Fill {
+                        shape: Shape {
+                            rect: Rect {
+                                x: a,
+                                y: self.snap(at),
+                                w: b - a,
+                                h: line_thickness(size),
+                            },
+                            radii: Radii::default(),
+                        },
+                        color: u.color,
+                    });
+                }
+            }
+        }
+        out
     }
 
     fn strut(

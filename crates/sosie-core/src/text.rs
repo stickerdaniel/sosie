@@ -314,36 +314,58 @@ impl TextLayout {
         snap: Option<&dyn Fn(f32) -> f32>,
     ) {
         for line in &self.lines {
-            let baseline = y + line.baseline;
-            for b in &line.backgrounds {
-                list.push(Item::TextBackground {
-                    x0: x + b.x0,
-                    x1: x + b.x1,
-                    baseline: baseline + offset(b.inline).relative,
-                    ascent: b.ascent,
-                    descent: b.descent,
-                    padding_y: b.padding_y,
-                    radii: b.radii,
-                    color: b.color,
-                });
-            }
-            for r in &line.runs {
-                let offset = offset(r.inline);
-                let baseline = baseline + offset.relative + offset.aligned;
-                let parent = offset.parent(r.parent);
-                list.push(Item::Glyphs {
-                    face: r.face,
-                    size: r.size,
-                    color: r.color,
-                    x,
-                    baseline: snap.map_or(baseline, |snap| {
-                        let top = baseline + parent;
-                        snap(top) - parent
-                    }),
-                    glyphs: r.glyphs.clone(),
-                    notdef: r.notdef.clone(),
-                });
-            }
+            line.paint_backgrounds(list, x, y, &offset);
+            line.paint_glyphs(list, x, y, &offset, snap);
+        }
+    }
+}
+
+impl Line {
+    pub(crate) fn paint_backgrounds(
+        &self,
+        list: &mut DisplayList,
+        x: f32,
+        y: f32,
+        offset: &impl Fn(usize) -> Offset,
+    ) {
+        for b in &self.backgrounds {
+            list.push(Item::TextBackground {
+                x0: x + b.x0,
+                x1: x + b.x1,
+                baseline: y + self.baseline + offset(b.inline).relative,
+                ascent: b.ascent,
+                descent: b.descent,
+                padding_y: b.padding_y,
+                radii: b.radii,
+                color: b.color,
+            });
+        }
+    }
+
+    pub(crate) fn paint_glyphs(
+        &self,
+        list: &mut DisplayList,
+        x: f32,
+        y: f32,
+        offset: &impl Fn(usize) -> Offset,
+        snap: Option<&dyn Fn(f32) -> f32>,
+    ) {
+        for r in &self.runs {
+            let offset = offset(r.inline);
+            let baseline = y + self.baseline + offset.relative + offset.aligned;
+            let parent = offset.parent(r.parent);
+            list.push(Item::Glyphs {
+                face: r.face,
+                size: r.size,
+                color: r.color,
+                x,
+                baseline: snap.map_or(baseline, |snap| {
+                    let top = baseline + parent;
+                    snap(top) - parent
+                }),
+                glyphs: r.glyphs.clone(),
+                notdef: r.notdef.clone(),
+            });
         }
     }
 }

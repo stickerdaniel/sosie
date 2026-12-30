@@ -8,7 +8,6 @@ enum Scope {
     Element,
     Gaps,
     Inner,
-    Nested,
     Root,
     Text,
 }
@@ -38,9 +37,9 @@ const fn read(scope: Scope, name: &'static str, idle: &'static [&'static str]) -
     }
 }
 
-use Scope::{Element, Gaps, Inner, Nested, Root, Text};
+use Scope::{Element, Gaps, Inner, Root, Text};
 
-pub(super) const UNREAD: [Unread; 45] = [
+pub(super) const UNREAD: [Unread; 44] = [
     styled(Root, "background"),
     styled(Root, "background-image"),
     read(Text, "baseline-shift", &["baseline"]),
@@ -75,7 +74,6 @@ pub(super) const UNREAD: [Unread; 45] = [
     styled(Element, "offset-path"),
     styled(Element, "outline"),
     styled(Element, "outline-style"),
-    read(Nested, "overflow", &["clip", "hidden", "scroll"]),
     styled(Root, "padding"),
     styled(Element, "rotate"),
     styled(Element, "scale"),
@@ -225,7 +223,6 @@ impl Sheet<'_> {
             Element => true,
             Gaps => text == Some(true),
             Inner => id != self.root,
-            Nested => id != self.root && tag == "svg",
             Root => id == self.root,
             Text => text.is_some(),
         };

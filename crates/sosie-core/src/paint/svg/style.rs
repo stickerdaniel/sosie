@@ -326,7 +326,7 @@ fn stroke_first(v: &str) -> Option<bool> {
     (known > 0 && known == names.len()).then_some(first)
 }
 
-const PROPERTIES: [&str; 59] = [
+const PROPERTIES: [&str; 60] = [
     "alignment-baseline",
     "animation",
     "animation-composition",
@@ -362,6 +362,7 @@ const PROPERTIES: [&str; 59] = [
     "mask",
     "mask-type",
     "opacity",
+    "overflow",
     "paint-order",
     "r",
     "rx",
@@ -844,6 +845,12 @@ fn support(prop: &str, value: &str, origin: Origin) -> Support {
                 Support::Invalid
             };
         }
+        "overflow" => {
+            return match overflow(&value) {
+                Some(_) => Support::Drawn,
+                None => Support::Invalid,
+            }
+        }
         "transform-box" => {
             return match value.as_str() {
                 "fill-box" | "view-box" | "initial" | "unset" => Support::Drawn,
@@ -861,6 +868,30 @@ fn support(prop: &str, value: &str, origin: Origin) -> Support {
         Read::Color(_) => Support::Drawn,
         Read::Unsupported => Support::Missing,
         Read::Invalid => Support::Invalid,
+    }
+}
+
+pub(super) enum Overflow {
+    Cut,
+    Inherited,
+    Native,
+    Whole,
+}
+
+pub(super) fn overflow(value: &str) -> Option<Overflow> {
+    let one_of = |word: &str, set: &[&str]| set.iter().any(|w| word.eq_ignore_ascii_case(w));
+    let cut = |word| one_of(word, &["clip", "hidden", "scroll"]);
+    let known = |word| cut(word) || one_of(word, &["auto", "overlay", "visible"]);
+    let mut words = value.split_ascii_whitespace();
+    let (across, down) = (words.next()?, words.next());
+    match down {
+        _ if words.next().is_some() => None,
+        None if one_of(across, &["inherit"]) => Some(Overflow::Inherited),
+        None if one_of(across, &["revert", "revert-layer"]) => Some(Overflow::Native),
+        None if one_of(across, &["initial", "unset"]) => Some(Overflow::Whole),
+        _ if !known(across) || !down.is_none_or(known) => None,
+        _ if cut(across) => Some(Overflow::Cut),
+        _ => Some(Overflow::Whole),
     }
 }
 

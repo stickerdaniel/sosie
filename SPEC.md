@@ -546,6 +546,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
 - A formula is its TeX with the `$`, as on github.com before the script of `math-renderer` loads.
   In a line it is an inline block: it moves to the next line as a whole, breaks inside only when it is wider than the line, and has no underline or strike from the elements around it.
   A display formula is a block without margins.
+  In a `sub` or `sup`, github.com hides the formula before the script loads, and sosie draws it.
   `math_sits_where_github_draws_it_before_load` checks this for the bodies of `tests/fixtures/github/math-places.json`.
 - Any other element draws its text content in the style around it: a block as one paragraph, an inline element as one run.
   It adds the warning `unsupported-element` with the element name, and for a `div` or `section` its first class.

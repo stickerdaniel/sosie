@@ -1,0 +1,196 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="480">
+<style>
+@keyframes k0{from{transform:rotate(180deg)}to{transform:translate(4px,2px) skewX(10deg) scale(1.2)}}#p0{animation:k0 10s linear -2.5s infinite paused}
+@keyframes k1{from{transform:scale(-1,1)}to{transform:translate(10px,8px)}}#p1{animation:k1 10s linear -5s infinite paused}
+@keyframes k2{from{transform:rotate(180deg)}to{transform:translate(10px,8px) rotate(30deg)}}#p2{animation:k2 10s linear -8s infinite paused}
+@keyframes k3{from{transform:rotate(-170deg)}to{transform:translate(9px) scale(0)}}#p3{animation:k3 10s linear -3.3s infinite paused}
+@keyframes k4{from{transform:translate(8px,6px) scale(1.4) rotate(40deg)}to{transform:translate(4px,2px) skewX(10deg) scale(1.2)}}#p4{animation:k4 10s linear -2.5s infinite paused}
+@keyframes k5{from{transform:skewY(-20deg)}to{transform:rotate(45deg) scale(0,1)}}#p5{animation:k5 10s linear -5s infinite paused}
+@keyframes k6{from{transform:rotate(170deg) scale(1.4)}to{transform:scale(-1,1)}}#p6{animation:k6 10s linear -8s infinite paused}
+@keyframes k7{from{transform:translate(10px,8px) rotate(30deg)}to{transform:skewX(30deg)}}#p7{animation:k7 10s linear -3.3s infinite paused}
+@keyframes k8{from{transform:rotate(-170deg)}to{transform:translate(calc(2% + 5px),2px) rotate(9deg)}}#p8{animation:k8 10s linear -2.5s infinite paused}
+@keyframes k9{from{transform:matrix(-1,.2,.3,1.4,0,0)}to{transform:rotate(180deg)}}#p9{animation:k9 10s linear -5s infinite paused}
+@keyframes k10{from{transform:translate(9px) scale(0)}to{transform:scale(1.5)}}#p10{animation:k10 10s linear -8s infinite paused}
+@keyframes k11{from{transform:rotate(45deg) scale(0,1)}to{transform:matrix(-1,.2,.3,1.4,0,0)}}#p11{animation:k11 10s linear -3.3s infinite paused}
+@keyframes k12{from{transform:translate(10px,8px) rotate(30deg)}to{transform:rotate(45deg) scale(0,1)}}#p12{animation:k12 10s linear -2.5s infinite paused}
+@keyframes k13{from{transform:scale(-1)}to{transform:rotate(-170deg)}}#p13{animation:k13 10s linear -5s infinite paused}
+@keyframes k14{from{transform:skewY(-20deg)}to{transform:scale(1.3) rotate(45deg) skewX(20deg)}}#p14{animation:k14 10s linear -8s infinite paused}
+@keyframes k15{from{transform:translate(9px) scale(0)}to{transform:skewX(30deg)}}#p15{animation:k15 10s linear -3.3s infinite paused}
+@keyframes k16{from{transform:translate(10px,8px) rotate(30deg)}to{transform:scale(1.3) rotate(45deg) skewX(20deg)}}#p16{animation:k16 10s linear -2.5s infinite paused}
+@keyframes k17{from{transform:rotate(170deg) scale(1.4)}to{transform:scale(1.5)}}#p17{animation:k17 10s linear -5s infinite paused}
+@keyframes k18{from{transform:matrix(.8,.6,-.6,.8,5,6)}to{transform:rotate(30deg) translate(3%,10px)}}#p18{animation:k18 10s linear -8s infinite paused}
+@keyframes k19{from{transform:matrix(.8,.6,-.6,.8,5,6)}to{transform:skewX(30deg)}}#p19{animation:k19 10s linear -3.3s infinite paused}
+@keyframes k20{from{transform:translate(10px,8px)}to{transform:scale(-1)}}#p20{animation:k20 10s linear -2.5s infinite paused}
+@keyframes k21{from{transform:rotate(170deg) scale(1.4)}to{transform:matrix(1,.5,0,1.2,1,1) rotate(20deg)}}#p21{animation:k21 10s linear -5s infinite paused}
+@keyframes k22{from{transform:rotate(-50deg)}to{transform:skewX(30deg)}}#p22{animation:k22 10s linear -8s infinite paused}
+@keyframes k23{from{transform:translate(8px,6px) scale(1.4) rotate(40deg)}to{transform:matrix(-1,.2,.3,1.4,0,0)}}#p23{animation:k23 10s linear -3.3s infinite paused}
+@keyframes k24{from{transform:matrix(-1,.2,.3,1.4,0,0)}to{transform:rotate(270deg)}}#p24{animation:k24 10s linear -2.5s infinite paused}
+@keyframes k25{from{transform:translateY(10%)}to{transform:rotate(170deg) scale(1.4)}}#p25{animation:k25 10s linear -5s infinite paused}
+@keyframes k26{from{transform:rotate(30deg) translate(3%,10px)}to{transform:scale(-1,1)}}#p26{animation:k26 10s linear -8s infinite paused}
+@keyframes k27{from{transform:rotate(180deg)}to{transform:matrix(-1,.2,.3,1.4,0,0)}}#p27{animation:k27 10s linear -3.3s infinite paused}
+@keyframes k28{from{transform:scale(1.5)}to{transform:translate(calc(2% + 5px),2px) rotate(9deg)}}#p28{animation:k28 10s linear -2.5s infinite paused}
+@keyframes k29{from{transform:translate(8px,6px) scale(1.4) rotate(40deg)}to{transform:rotate(270deg)}}#p29{animation:k29 10s linear -5s infinite paused}
+@keyframes k30{from{transform:translateY(10%)}to{transform:rotate(-170deg)}}#p30{animation:k30 10s linear -8s infinite paused}
+@keyframes k31{from{transform:rotate(170deg) scale(1.4)}to{transform:skewX(30deg)}}#p31{animation:k31 10s linear -3.3s infinite paused}
+@keyframes k32{from{transform:translateY(10%)}to{transform:skewX(30deg)}}#p32{animation:k32 10s linear -2.5s infinite paused}
+@keyframes k33{from{transform:rotate(-170deg)}to{transform:skewY(-20deg)}}#p33{animation:k33 10s linear -5s infinite paused}
+@keyframes k34{from{transform:scale(1.5)}to{transform:rotate(-170deg)}}#p34{animation:k34 10s linear -8s infinite paused}
+@keyframes k35{from{transform:scale(1.3) rotate(45deg) skewX(20deg)}to{transform:translateY(10%)}}#p35{animation:k35 10s linear -3.3s infinite paused}
+@keyframes k36{from{transform:matrix(1,.5,0,1.2,1,1) rotate(20deg)}to{transform:translateY(10%)}}#p36{animation:k36 10s linear -2.5s infinite paused}
+@keyframes k37{from{transform:rotate(45deg) scale(0,1)}to{transform:scale(-1,1)}}#p37{animation:k37 10s linear -5s infinite paused}
+@keyframes k38{from{transform:translate(calc(2% + 5px),2px) rotate(9deg)}to{transform:translateY(10%)}}#p38{animation:k38 10s linear -8s infinite paused}
+@keyframes k39{from{transform:skewX(30deg)}to{transform:translate(10px,8px)}}#p39{animation:k39 10s linear -3.3s infinite paused}
+@keyframes k40{from{transform:translate(10px,8px)}to{transform:rotate(270deg)}}#p40{animation:k40 10s linear -2.5s infinite paused}
+@keyframes k41{from{transform:rotate(170deg) scale(1.4)}to{transform:rotate(30deg) translate(3%,10px)}}#p41{animation:k41 10s linear -5s infinite paused}
+@keyframes k42{from{transform:matrix(-1,.2,.3,1.4,0,0)}to{transform:translate(8px,6px) scale(1.4) rotate(40deg)}}#p42{animation:k42 10s linear -8s infinite paused}
+@keyframes k43{from{transform:rotate(30deg) translate(3%,10px)}to{transform:translate(9px) scale(0)}}#p43{animation:k43 10s linear -3.3s infinite paused}
+@keyframes k44{from{transform:translate(4px,2px) skewX(10deg) scale(1.2)}to{transform:translateY(10%)}}#p44{animation:k44 10s linear -2.5s infinite paused}
+@keyframes k45{from{transform:matrix(1,.5,0,1.2,1,1) rotate(20deg)}to{transform:scale(-1,1)}}#p45{animation:k45 10s linear -5s infinite paused}
+@keyframes k46{from{transform:translate(10px,8px) rotate(30deg)}to{transform:scale(-1,1)}}#p46{animation:k46 10s linear -8s infinite paused}
+@keyframes k47{from{transform:scale(-1,1)}to{transform:rotate(180deg)}}#p47{animation:k47 10s linear -3.3s infinite paused}
+@keyframes k48{from{transform:skewX(30deg)}to{transform:scale(1.3) rotate(45deg) skewX(20deg)}}#p48{animation:k48 10s linear -2.5s infinite paused}
+@keyframes k49{from{transform:rotate(-170deg)}to{transform:translate(10px,8px)}}#p49{animation:k49 10s linear -5s infinite paused}
+@keyframes k50{from{transform:rotate(30deg) translate(3%,10px)}to{transform:translate(4px,2px) skewX(10deg) scale(1.2)}}#p50{animation:k50 10s linear -8s infinite paused}
+@keyframes k51{from{transform:skewX(30deg)}to{transform:rotate(45deg) scale(0,1)}}#p51{animation:k51 10s linear -3.3s infinite paused}
+@keyframes k52{from{transform:scale(1.5)}to{transform:skewY(-20deg)}}#p52{animation:k52 10s linear -2.5s infinite paused}
+@keyframes k53{from{transform:translateY(10%)}to{transform:matrix(1,.5,0,1.2,1,1) rotate(20deg)}}#p53{animation:k53 10s linear -5s infinite paused}
+@keyframes k54{from{transform:skewY(-20deg)}to{transform:scale(1.5)}}#p54{animation:k54 10s linear -8s infinite paused}
+@keyframes k55{from{transform:rotate(170deg) scale(1.4)}to{transform:scale(1.3) rotate(45deg) skewX(20deg)}}#p55{animation:k55 10s linear -3.3s infinite paused}
+@keyframes k56{from{transform:scale(-1,1)}to{transform:rotate(45deg) scale(0,1)}}#p56{animation:k56 10s linear -2.5s infinite paused}
+@keyframes k57{from{transform:scale(1.5)}to{transform:rotate(30deg) translate(3%,10px)}}#p57{animation:k57 10s linear -5s infinite paused}
+@keyframes k58{from{transform:translate(9px) scale(0)}to{transform:translateY(10%)}}#p58{animation:k58 10s linear -8s infinite paused}
+@keyframes k59{from{transform:translate(calc(2% + 5px),2px) rotate(9deg)}to{transform:skewY(-20deg)}}#p59{animation:k59 10s linear -3.3s infinite paused}
+@keyframes k60{from{transform:scale(-1)}to{transform:translate(calc(2% + 5px),2px) rotate(9deg)}}#p60{animation:k60 10s linear -2.5s infinite paused}
+@keyframes k61{from{transform:translate(8px,6px) scale(1.4) rotate(40deg)}to{transform:rotate(30deg) translate(3%,10px)}}#p61{animation:k61 10s linear -5s infinite paused}
+@keyframes k62{from{transform:translate(8px,6px) scale(1.4) rotate(40deg)}to{transform:rotate(-170deg)}}#p62{animation:k62 10s linear -8s infinite paused}
+@keyframes k63{from{transform:rotate(30deg) translate(3%,10px)}to{transform:matrix(.8,.6,-.6,.8,5,6)}}#p63{animation:k63 10s linear -3.3s infinite paused}
+@keyframes k64{from{transform:translate(9px) scale(0)}to{transform:rotate(-50deg)}}#p64{animation:k64 10s linear -2.5s infinite paused}
+@keyframes k65{from{transform:scale(1.3) rotate(45deg) skewX(20deg)}to{transform:matrix(-1,.2,.3,1.4,0,0)}}#p65{animation:k65 10s linear -5s infinite paused}
+@keyframes k66{from{transform:translate(10px,8px)}to{transform:translateY(10%)}}#p66{animation:k66 10s linear -8s infinite paused}
+@keyframes k67{from{transform:translate(10px,8px)}to{transform:rotate(30deg) translate(3%,10px)}}#p67{animation:k67 10s linear -3.3s infinite paused}
+@keyframes k68{from{transform:translate(calc(2% + 5px),2px) rotate(9deg)}to{transform:rotate(45deg) scale(0,1)}}#p68{animation:k68 10s linear -2.5s infinite paused}
+@keyframes k69{from{transform:scale(-1,1)}to{transform:translateY(10%)}}#p69{animation:k69 10s linear -5s infinite paused}
+@keyframes k70{from{transform:translate(calc(2% + 5px),2px) rotate(9deg)}to{transform:rotate(170deg) scale(1.4)}}#p70{animation:k70 10s linear -8s infinite paused}
+@keyframes k71{from{transform:rotate(45deg) scale(0,1)}to{transform:translate(4px,2px) skewX(10deg) scale(1.2)}}#p71{animation:k71 10s linear -3.3s infinite paused}
+@keyframes k72{from{transform:matrix(.8,.6,-.6,.8,5,6)}to{transform:translate(calc(2% + 5px),2px) rotate(9deg)}}#p72{animation:k72 10s linear -2.5s infinite paused}
+@keyframes k73{from{transform:rotate(170deg) scale(1.4)}to{transform:translate(9px) scale(0)}}#p73{animation:k73 10s linear -5s infinite paused}
+@keyframes k74{from{transform:matrix(1,.5,0,1.2,1,1) rotate(20deg)}to{transform:translate(10px,8px) rotate(30deg)}}#p74{animation:k74 10s linear -8s infinite paused}
+@keyframes k75{from{transform:rotate(170deg) scale(1.4)}to{transform:scale(-1)}}#p75{animation:k75 10s linear -3.3s infinite paused}
+@keyframes k76{from{transform:rotate(180deg)}to{transform:skewY(-20deg)}}#p76{animation:k76 10s linear -2.5s infinite paused}
+@keyframes k77{from{transform:translate(10px,8px) rotate(30deg)}to{transform:translate(4px,2px) skewX(10deg) scale(1.2)}}#p77{animation:k77 10s linear -5s infinite paused}
+@keyframes k78{from{transform:translateY(10%)}to{transform:translate(calc(2% + 5px),2px) rotate(9deg)}}#p78{animation:k78 10s linear -8s infinite paused}
+@keyframes k79{from{transform:rotate(-50deg)}to{transform:scale(-1)}}#p79{animation:k79 10s linear -3.3s infinite paused}
+@keyframes k80{from{transform:translateY(10%)}to{transform:rotate(30deg) translate(3%,10px)}}#p80{animation:k80 10s linear -2.5s infinite paused}
+@keyframes k81{from{transform:rotate(-170deg)}to{transform:matrix(1,.5,0,1.2,1,1) rotate(20deg)}}#p81{animation:k81 10s linear -5s infinite paused}
+@keyframes k82{from{transform:scale(-1,1)}to{transform:translate(10px,8px) rotate(30deg)}}#p82{animation:k82 10s linear -8s infinite paused}
+@keyframes k83{from{transform:scale(-1,1)}to{transform:translate(calc(2% + 5px),2px) rotate(9deg)}}#p83{animation:k83 10s linear -3.3s infinite paused}
+@keyframes k84{from{transform:matrix(1,.5,0,1.2,1,1) rotate(20deg)}to{transform:rotate(180deg)}}#p84{animation:k84 10s linear -2.5s infinite paused}
+@keyframes k85{from{transform:rotate(-50deg)}to{transform:translate(10px,8px)}}#p85{animation:k85 10s linear -5s infinite paused}
+@keyframes k86{from{transform:translate(10px,8px) rotate(30deg)}to{transform:rotate(-50deg)}}#p86{animation:k86 10s linear -8s infinite paused}
+@keyframes k87{from{transform:matrix(1,.5,0,1.2,1,1) rotate(20deg)}to{transform:rotate(170deg) scale(1.4)}}#p87{animation:k87 10s linear -3.3s infinite paused}
+@keyframes k88{to{transform:rotate(80deg)}}#p88{animation:k88 10s linear -2.5s infinite paused}
+@keyframes k89{to{transform:scale(1.6)}}#p89{animation:k89 10s linear -5s infinite paused}
+@keyframes k90{to{transform:rotate(80deg) scale(1.3)}}#p90{animation:k90 10s linear -8s infinite paused}
+@keyframes k91{to{transform:translate(10px,8px)}}#p91{animation:k91 10s linear -3.3s infinite paused}
+@keyframes k92{to{transform:skewX(30deg)}}#p92{animation:k92 10s linear -2.5s infinite paused}
+@keyframes k93{to{transform:translate(2%,5px)}}#p93{animation:k93 10s linear -5s infinite paused}
+@keyframes k94{from{transform:scale(1.4)}40%{transform:rotate(40deg)}to{transform:translate(9px)}}#p94{animation:k94 10s linear -8s infinite paused}
+@keyframes k95{to{transform:none}}#p95{animation:k95 10s linear -3.3s infinite paused}
+</style>
+<g transform="translate(30 30)"><path id="p0" d="M-10-12H8L14 2H-2V12H-10z" fill="#0969da"/></g>
+<g transform="translate(90 30)"><path id="p1" d="M-10-12H8L14 2H-2V12H-10z" fill="#0969da"/></g>
+<g transform="translate(150 30)"><path id="p2" d="M-10-12H8L14 2H-2V12H-10z" fill="#0969da"/></g>
+<g transform="translate(210 30)"><path id="p3" d="M-10-12H8L14 2H-2V12H-10z" fill="#0969da"/></g>
+<g transform="translate(270 30)"><path id="p4" d="M-10-12H8L14 2H-2V12H-10z" fill="#0969da"/></g>
+<g transform="translate(330 30)"><path id="p5" d="M-10-12H8L14 2H-2V12H-10z" fill="#0969da"/></g>
+<g transform="translate(390 30)"><path id="p6" d="M-10-12H8L14 2H-2V12H-10z" fill="#0969da"/></g>
+<g transform="translate(450 30)"><path id="p7" d="M-10-12H8L14 2H-2V12H-10z" fill="#0969da"/></g>
+<g transform="translate(510 30)"><path id="p8" d="M-10-12H8L14 2H-2V12H-10z" fill="#0969da"/></g>
+<g transform="translate(570 30)"><path id="p9" d="M-10-12H8L14 2H-2V12H-10z" fill="#0969da"/></g>
+<g transform="translate(630 30)"><path id="p10" d="M-10-12H8L14 2H-2V12H-10z" fill="#0969da"/></g>
+<g transform="translate(690 30)"><path id="p11" d="M-10-12H8L14 2H-2V12H-10z" fill="#0969da"/></g>
+<g transform="translate(30 90)"><path id="p12" d="M-10-12H8L14 2H-2V12H-10z" fill="#cf222e"/></g>
+<g transform="translate(90 90)"><path id="p13" d="M-10-12H8L14 2H-2V12H-10z" fill="#cf222e"/></g>
+<g transform="translate(150 90)"><path id="p14" d="M-10-12H8L14 2H-2V12H-10z" fill="#cf222e"/></g>
+<g transform="translate(210 90)"><path id="p15" d="M-10-12H8L14 2H-2V12H-10z" fill="#cf222e"/></g>
+<g transform="translate(270 90)"><path id="p16" d="M-10-12H8L14 2H-2V12H-10z" fill="#cf222e"/></g>
+<g transform="translate(330 90)"><path id="p17" d="M-10-12H8L14 2H-2V12H-10z" fill="#cf222e"/></g>
+<g transform="translate(390 90)"><path id="p18" d="M-10-12H8L14 2H-2V12H-10z" fill="#cf222e"/></g>
+<g transform="translate(450 90)"><path id="p19" d="M-10-12H8L14 2H-2V12H-10z" fill="#cf222e"/></g>
+<g transform="translate(510 90)"><path id="p20" d="M-10-12H8L14 2H-2V12H-10z" fill="#cf222e"/></g>
+<g transform="translate(570 90)"><path id="p21" d="M-10-12H8L14 2H-2V12H-10z" fill="#cf222e"/></g>
+<g transform="translate(630 90)"><path id="p22" d="M-10-12H8L14 2H-2V12H-10z" fill="#cf222e"/></g>
+<g transform="translate(690 90)"><path id="p23" d="M-10-12H8L14 2H-2V12H-10z" fill="#cf222e"/></g>
+<g transform="translate(30 150)"><path id="p24" d="M-10-12H8L14 2H-2V12H-10z" fill="#1a7f37"/></g>
+<g transform="translate(90 150)"><path id="p25" d="M-10-12H8L14 2H-2V12H-10z" fill="#1a7f37"/></g>
+<g transform="translate(150 150)"><path id="p26" d="M-10-12H8L14 2H-2V12H-10z" fill="#1a7f37"/></g>
+<g transform="translate(210 150)"><path id="p27" d="M-10-12H8L14 2H-2V12H-10z" fill="#1a7f37"/></g>
+<g transform="translate(270 150)"><path id="p28" d="M-10-12H8L14 2H-2V12H-10z" fill="#1a7f37"/></g>
+<g transform="translate(330 150)"><path id="p29" d="M-10-12H8L14 2H-2V12H-10z" fill="#1a7f37"/></g>
+<g transform="translate(390 150)"><path id="p30" d="M-10-12H8L14 2H-2V12H-10z" fill="#1a7f37"/></g>
+<g transform="translate(450 150)"><path id="p31" d="M-10-12H8L14 2H-2V12H-10z" fill="#1a7f37"/></g>
+<g transform="translate(510 150)"><path id="p32" d="M-10-12H8L14 2H-2V12H-10z" fill="#1a7f37"/></g>
+<g transform="translate(570 150)"><path id="p33" d="M-10-12H8L14 2H-2V12H-10z" fill="#1a7f37"/></g>
+<g transform="translate(630 150)"><path id="p34" d="M-10-12H8L14 2H-2V12H-10z" fill="#1a7f37"/></g>
+<g transform="translate(690 150)"><path id="p35" d="M-10-12H8L14 2H-2V12H-10z" fill="#1a7f37"/></g>
+<g transform="translate(30 210)"><path id="p36" d="M-10-12H8L14 2H-2V12H-10z" fill="#8250df"/></g>
+<g transform="translate(90 210)"><path id="p37" d="M-10-12H8L14 2H-2V12H-10z" fill="#8250df"/></g>
+<g transform="translate(150 210)"><path id="p38" d="M-10-12H8L14 2H-2V12H-10z" fill="#8250df"/></g>
+<g transform="translate(210 210)"><path id="p39" d="M-10-12H8L14 2H-2V12H-10z" fill="#8250df"/></g>
+<g transform="translate(270 210)"><path id="p40" d="M-10-12H8L14 2H-2V12H-10z" fill="#8250df"/></g>
+<g transform="translate(330 210)"><path id="p41" d="M-10-12H8L14 2H-2V12H-10z" fill="#8250df"/></g>
+<g transform="translate(390 210)"><path id="p42" d="M-10-12H8L14 2H-2V12H-10z" fill="#8250df"/></g>
+<g transform="translate(450 210)"><path id="p43" d="M-10-12H8L14 2H-2V12H-10z" fill="#8250df"/></g>
+<g transform="translate(510 210)"><path id="p44" d="M-10-12H8L14 2H-2V12H-10z" fill="#8250df"/></g>
+<g transform="translate(570 210)"><path id="p45" d="M-10-12H8L14 2H-2V12H-10z" fill="#8250df"/></g>
+<g transform="translate(630 210)"><path id="p46" d="M-10-12H8L14 2H-2V12H-10z" fill="#8250df"/></g>
+<g transform="translate(690 210)"><path id="p47" d="M-10-12H8L14 2H-2V12H-10z" fill="#8250df"/></g>
+<g transform="translate(30 270)"><path id="p48" d="M-10-12H8L14 2H-2V12H-10z" fill="#0969da"/></g>
+<g transform="translate(90 270)"><path id="p49" d="M-10-12H8L14 2H-2V12H-10z" fill="#0969da"/></g>
+<g transform="translate(150 270)"><path id="p50" d="M-10-12H8L14 2H-2V12H-10z" fill="#0969da"/></g>
+<g transform="translate(210 270)"><path id="p51" d="M-10-12H8L14 2H-2V12H-10z" fill="#0969da"/></g>
+<g transform="translate(270 270)"><path id="p52" d="M-10-12H8L14 2H-2V12H-10z" fill="#0969da"/></g>
+<g transform="translate(330 270)"><path id="p53" d="M-10-12H8L14 2H-2V12H-10z" fill="#0969da"/></g>
+<g transform="translate(390 270)"><path id="p54" d="M-10-12H8L14 2H-2V12H-10z" fill="#0969da"/></g>
+<g transform="translate(450 270)"><path id="p55" d="M-10-12H8L14 2H-2V12H-10z" fill="#0969da"/></g>
+<g transform="translate(510 270)"><path id="p56" d="M-10-12H8L14 2H-2V12H-10z" fill="#0969da"/></g>
+<g transform="translate(570 270)"><path id="p57" d="M-10-12H8L14 2H-2V12H-10z" fill="#0969da"/></g>
+<g transform="translate(630 270)"><path id="p58" d="M-10-12H8L14 2H-2V12H-10z" fill="#0969da"/></g>
+<g transform="translate(690 270)"><path id="p59" d="M-10-12H8L14 2H-2V12H-10z" fill="#0969da"/></g>
+<g transform="translate(30 330)"><path id="p60" d="M-10-12H8L14 2H-2V12H-10z" fill="#cf222e"/></g>
+<g transform="translate(90 330)"><path id="p61" d="M-10-12H8L14 2H-2V12H-10z" fill="#cf222e"/></g>
+<g transform="translate(150 330)"><path id="p62" d="M-10-12H8L14 2H-2V12H-10z" fill="#cf222e"/></g>
+<g transform="translate(210 330)"><path id="p63" d="M-10-12H8L14 2H-2V12H-10z" fill="#cf222e"/></g>
+<g transform="translate(270 330)"><path id="p64" d="M-10-12H8L14 2H-2V12H-10z" fill="#cf222e"/></g>
+<g transform="translate(330 330)"><path id="p65" d="M-10-12H8L14 2H-2V12H-10z" fill="#cf222e"/></g>
+<g transform="translate(390 330)"><path id="p66" d="M-10-12H8L14 2H-2V12H-10z" fill="#cf222e"/></g>
+<g transform="translate(450 330)"><path id="p67" d="M-10-12H8L14 2H-2V12H-10z" fill="#cf222e"/></g>
+<g transform="translate(510 330)"><path id="p68" d="M-10-12H8L14 2H-2V12H-10z" fill="#cf222e"/></g>
+<g transform="translate(570 330)"><path id="p69" d="M-10-12H8L14 2H-2V12H-10z" fill="#cf222e"/></g>
+<g transform="translate(630 330)"><path id="p70" d="M-10-12H8L14 2H-2V12H-10z" fill="#cf222e"/></g>
+<g transform="translate(690 330)"><path id="p71" d="M-10-12H8L14 2H-2V12H-10z" fill="#cf222e"/></g>
+<g transform="translate(30 390)"><path id="p72" d="M-10-12H8L14 2H-2V12H-10z" fill="#1a7f37"/></g>
+<g transform="translate(90 390)"><path id="p73" d="M-10-12H8L14 2H-2V12H-10z" fill="#1a7f37"/></g>
+<g transform="translate(150 390)"><path id="p74" d="M-10-12H8L14 2H-2V12H-10z" fill="#1a7f37"/></g>
+<g transform="translate(210 390)"><path id="p75" d="M-10-12H8L14 2H-2V12H-10z" fill="#1a7f37"/></g>
+<g transform="translate(270 390)"><path id="p76" d="M-10-12H8L14 2H-2V12H-10z" fill="#1a7f37"/></g>
+<g transform="translate(330 390)"><path id="p77" d="M-10-12H8L14 2H-2V12H-10z" fill="#1a7f37"/></g>
+<g transform="translate(390 390)"><path id="p78" d="M-10-12H8L14 2H-2V12H-10z" fill="#1a7f37"/></g>
+<g transform="translate(450 390)"><path id="p79" d="M-10-12H8L14 2H-2V12H-10z" fill="#1a7f37"/></g>
+<g transform="translate(510 390)"><path id="p80" d="M-10-12H8L14 2H-2V12H-10z" fill="#1a7f37"/></g>
+<g transform="translate(570 390)"><path id="p81" d="M-10-12H8L14 2H-2V12H-10z" fill="#1a7f37"/></g>
+<g transform="translate(630 390)"><path id="p82" d="M-10-12H8L14 2H-2V12H-10z" fill="#1a7f37"/></g>
+<g transform="translate(690 390)"><path id="p83" d="M-10-12H8L14 2H-2V12H-10z" fill="#1a7f37"/></g>
+<g transform="translate(30 450)"><path id="p84" d="M-10-12H8L14 2H-2V12H-10z" fill="#8250df"/></g>
+<g transform="translate(90 450)"><path id="p85" d="M-10-12H8L14 2H-2V12H-10z" fill="#8250df"/></g>
+<g transform="translate(150 450)"><path id="p86" d="M-10-12H8L14 2H-2V12H-10z" fill="#8250df"/></g>
+<g transform="translate(210 450)"><path id="p87" d="M-10-12H8L14 2H-2V12H-10z" fill="#8250df"/></g>
+<g transform="translate(270 450)"><path id="p88" transform="rotate(30 5 6)" d="M-10-12H8L14 2H-2V12H-10z" fill="#8250df"/></g>
+<g transform="translate(330 450)"><path id="p89" transform="rotate(30)" d="M-10-12H8L14 2H-2V12H-10z" fill="#8250df"/></g>
+<g transform="translate(390 450)"><path id="p90" transform="translate(4)" d="M-10-12H8L14 2H-2V12H-10z" fill="#8250df"/></g>
+<g transform="translate(450 450)"><path id="p91" transform="scale(1.4)" d="M-10-12H8L14 2H-2V12H-10z" fill="#8250df"/></g>
+<g transform="translate(510 450)"><path id="p92" transform="matrix(1 .5 0 1 0 0)" d="M-10-12H8L14 2H-2V12H-10z" fill="#8250df"/></g>
+<g transform="translate(570 450)"><path id="p93" transform="rotate(30 5 6) scale(1.3)" d="M-10-12H8L14 2H-2V12H-10z" fill="#8250df"/></g>
+<g transform="translate(630 450)"><path id="p94" d="M-10-12H8L14 2H-2V12H-10z" fill="#8250df"/></g>
+<g transform="translate(690 450)"><path id="p95" transform="rotate(30 5 6)" d="M-10-12H8L14 2H-2V12H-10z" fill="#8250df"/></g>
+</svg>

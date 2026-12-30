@@ -664,8 +664,10 @@ The result holds the display list, a report (width, height, warnings, clipped li
   Rules in `@supports` apply when Chromium knows the declarations of the condition, with `not`, `and`, `or` and parentheses.
   A condition with a property that sosie does not check, or with `selector()`, adds the warning `svg[@supports]`.
   `rules_with_a_condition_are_those_of_chromium` compares `supports.svg` in `tests/fixtures/svg` with Chromium's capture: every pixel is equal.
+  Two `transform` lists have the functions in common that stand at the same place in both, and the rest of each list is one matrix that moves, turns, skews and scales to the other, as in Chromium 141.
+  `a_transform_between_unlike_lists_is_that_of_chromium` compares 96 shapes of `mixes.svg` in `tests/fixtures/svg` with Chromium's capture.
   Without a keyframe at 0 % or 100 %, the animation takes the value of the element, else 1 for `opacity` and `fill-opacity`, 0 for `stroke-dashoffset`, `medium` for `font-size`, black for `fill` and `none` for `transform`.
-  The image adds `svg[animation]`, and the element keeps its value without the animation, for another property, a relative value, `currentColor`, a color outside sRGB, a function such as `calc()`, a start value from an element around it, two `transform` lists with different functions, `animation-composition` and `animation-timeline`.
+  The image adds `svg[animation]`, and the element keeps its value without the animation, for another property, a relative value, `currentColor`, a color outside sRGB, a function such as `calc()`, a start value from an element around it, `animation-composition` and `animation-timeline`.
   An `<animate>` changes the `opacity` or the `d` of the element around it, and an `<animateTransform>` of the type `translate` its `transform`.
   Both have `values` and `dur`, and they may have `keyTimes`, `repeatCount`, `fill="freeze"` and a list of starts in `begin`.
   A start is a time, or the `begin` or `end` of another animation with an offset, such as `a.end+1s`.

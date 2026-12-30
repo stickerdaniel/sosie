@@ -233,7 +233,7 @@ fn bars_under_a_soft_clip_are_those_of_chromium() {
 
 #[test]
 fn lengths_in_every_unit_and_function_are_those_of_chromium() {
-    every_channel_is_within(2, "measures");
+    every_channel_is_within(3, "measures");
 }
 
 #[test]

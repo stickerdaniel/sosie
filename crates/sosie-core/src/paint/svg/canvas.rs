@@ -84,6 +84,7 @@ pub(super) struct Canvas {
     pub w: u32,
     pub h: u32,
     pub px: Vec<u8>,
+    pub soft: bool,
 }
 
 struct Run<'a> {
@@ -360,6 +361,16 @@ impl Region {
     }
 }
 
+fn whole_sides(frame: &Figure, ctm: Transform) -> Option<[f32; 4]> {
+    let near = |v: &f32| (v + NEAR_WHOLE).rem_euclid(1.0) < NEAR_WHOLE * 2.0;
+    glyph::upright_rect(frame).filter(|sides| !ctm.has_skew() && sides.iter().all(near))
+}
+
+pub(super) fn soft_sides(frame: Rect, ctm: Transform) -> bool {
+    let path = rect_path(frame).transform(ctm);
+    path.is_some_and(|path| whole_sides(&path, ctm).is_none())
+}
+
 impl Canvas {
     pub fn reserve(w: u32, h: u32, budget: &mut Budget) -> Result<Canvas, ImageError> {
         let bytes = u64::from(w) * u64::from(h) * 4;
@@ -368,11 +379,16 @@ impl Canvas {
             w,
             h,
             px: vec![0; bytes as usize],
+            soft: false,
         })
     }
 
     pub fn bytes(&self) -> u64 {
         self.px.len() as u64
+    }
+
+    fn soft_under(&self, clip: Option<&Clip>) -> bool {
+        self.soft || clip.is_some_and(Clip::soft)
     }
 
     pub fn coverage(
@@ -397,7 +413,7 @@ impl Canvas {
             w: r.w,
             h: r.h,
         };
-        let runs = !masked || clip.is_some_and(Clip::soft);
+        let runs = !masked || self.soft_under(clip);
         Ok(Some((
             r,
             walk::cover(path, rule, &area, within.sides(), runs),
@@ -425,12 +441,8 @@ impl Canvas {
         let Some(path) = rect_path(frame).transform(ctm) else {
             return Clip::hold(Region::default(), Vec::new(), budget);
         };
-        let near = |v: &f32| (v + NEAR_WHOLE).rem_euclid(1.0) < NEAR_WHOLE * 2.0;
-        let sides = glyph::upright_rect(&path).filter(|sides| {
-            let hard = !outer.is_some_and(Clip::soft);
-            hard && !ctm.has_skew() && sides.iter().all(near)
-        });
-        let Some(sides) = sides else {
+        let hard = !outer.is_some_and(Clip::soft);
+        let Some(sides) = whole_sides(&path, ctm).filter(|_| hard) else {
             return self.clip(&path, outer, budget);
         };
         let [left, top, right, bottom] = sides.map(|v| (v + 0.5).floor() as i64);
@@ -541,7 +553,7 @@ impl Canvas {
         clip: Option<&Clip>,
         budget: &mut Budget,
     ) -> Result<Option<Cover>, ImageError> {
-        let sides = glyph::upright_rect(path).filter(|_| !clip.is_some_and(Clip::soft));
+        let sides = glyph::upright_rect(path).filter(|_| !self.soft_under(clip));
         let Some(b) = sides.and_then(glyph::fat_rect) else {
             return self.coverage(path, rule, true, clip, budget);
         };
@@ -577,6 +589,7 @@ impl Canvas {
             w: (b.right().ceil() - left) as u32,
             h: (b.bottom().ceil() - top) as u32,
             px: Vec::new(),
+            soft: false,
         };
         let Some(path) = path.moved(-left, -top) else {
             return Ok(None);
@@ -772,6 +785,7 @@ impl Canvas {
             w: self.w,
             h: self.h,
             px: self.px.clone(),
+            soft: self.soft,
         })
     }
 

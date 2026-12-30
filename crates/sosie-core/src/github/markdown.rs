@@ -4088,6 +4088,7 @@ impl<'a> Engine<'a> {
             }
             "g-emoji" => {
                 c.font = Font::Emoji;
+                c.italic = false;
                 c.size = ctx.size * rules::EMOJI_SIZE;
                 c.line_height = LineHeight::Factor(1.0);
                 c.offset.aligned =

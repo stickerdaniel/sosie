@@ -477,6 +477,23 @@ fn wrong_input_exits_2_before_any_fetch() {
             "sosie: --ref: needs --file or a link to a file",
         ),
         (
+            vec!["preview", &body, "--repo", CANARY, "--local-image", "a.png"],
+            "sosie: --local-image: needs --file",
+        ),
+        (
+            vec![
+                "preview",
+                &body,
+                "--repo",
+                CANARY,
+                "--file",
+                "a.md",
+                "--local-image",
+                "none.png",
+            ],
+            "sosie: none.png: is no file",
+        ),
+        (
             vec!["preview", &body, "--file", "README.md"],
             "sosie: --file: needs --repo",
         ),
@@ -753,6 +770,41 @@ fn a_file_draft_is_838_px_wide_without_a_width() {
     }
 }
 
+fn a_file_draft_draws_the_named_images_of_the_disk() {
+    let case = Case::new("local");
+    let markdown = |body: &str| {
+        let sent = json!({ "text": BODY, "mode": "markdown", "context": CANARY });
+        let trace = json!({ "now": DEFAULT_NOW, "exchanges": [{
+            "method": "POST",
+            "url": format!("{API}/markdown"),
+            "accept": "application/vnd.github+json",
+            "requestBody": sent.to_string(),
+            "status": 200,
+            "headers": {},
+            "body": { "text": body },
+        }] });
+        case.file("trace.json", trace.to_string().as_bytes())
+    };
+    let trace = markdown("<p><img src=\"img/a.png\"></p>");
+    let body = case.file("body.md", BODY.as_bytes());
+    let image = case.root.join("in/docs/img/a.png");
+    fs::create_dir_all(image.parent().unwrap()).unwrap();
+    let card = "media/c99f7efe6f3babb7552a6772e514452b678d3f82d9f49230e0940802e92817b5.png";
+    fs::write(&image, fixture(card)).unwrap();
+    let image = image.to_str().unwrap();
+    for (input, reference) in [(body.as_str(), &[][..]), ("-", &["--ref", "dev"])] {
+        let args = [
+            &["preview", input, "--repo", CANARY, "--file", "docs/a.md"][..],
+            &["--local-image", image],
+            reference,
+        ];
+        let run = case.run(&args.concat(), BODY.as_bytes(), &[(TRACE, &trace)]);
+        assert_eq!(run.code, Some(0), "{}", run.stderr);
+        assert_eq!(run.stderr, "sosie: local image: docs/img/a.png\n");
+        assert_eq!(run.seen.len(), 2);
+    }
+}
+
 fn defaults_equal_the_stated_values() {
     let case = Case::new("defaults");
     let body = case.file("body.md", BODY.as_bytes());
@@ -820,7 +872,7 @@ fn main() -> ExitCode {
     if std::env::var_os(CHILD).is_some() {
         return child();
     }
-    let tests: [(&str, fn()); 10] = [
+    let tests: [(&str, fn()); 11] = [
         ("comment", comment_matches_resolve_and_render),
         ("inputs", other_inputs_match_resolve_and_render),
         ("refusals", wrong_input_exits_2_before_any_fetch),
@@ -832,6 +884,7 @@ fn main() -> ExitCode {
         ),
         ("out", out_writes_like_render),
         ("file", a_file_draft_is_838_px_wide_without_a_width),
+        ("local", a_file_draft_draws_the_named_images_of_the_disk),
         ("defaults", defaults_equal_the_stated_values),
         (
             "tall",

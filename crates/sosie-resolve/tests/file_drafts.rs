@@ -49,7 +49,7 @@ fn draft(path: &str, reference: Option<&str>, text: &str) -> FileDraft {
 }
 
 fn resolve(draft: &FileDraft, fetch: &Answers) -> Result<MarkdownSurface, ResolveError> {
-    match resolve_file_draft(draft, fetch, &NoCache, &FixedClock)? {
+    match resolve_file_draft(draft, &|_| None, fetch, &NoCache, &FixedClock)? {
         Resolved::Markdown(m) => Ok(m),
         other => panic!("not markdown: {other:?}"),
     }

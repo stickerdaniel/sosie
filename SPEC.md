@@ -1234,6 +1234,24 @@ The API also refuses a request body over about 401 KiB, in which each line break
    The result has the limit of every other body, 1 MiB.
 3. Each image with a relative address follows step 3 above, from the ref, or from the default branch without one.
    An image that is not pushed there is `broken`.
+   An image that the caller has on the disk comes first and sends no request.
+
+`sosie-cli` reads those images (`local.rs`) and names each one on stderr as `local image`.
+The author of a README can be a stranger, so the text alone opens no file:
+
+- **Root:** the first folder above `<input>` with a `.git`. `git rev-parse --show-toplevel` has to name the same folder, because the `core.worktree` of a repository can name any other one.
+- **Repository:** one remote of `git remote -v` is `--repo` on `github.com`.
+- **Index:** `git ls-files -z --cached` lists the path of the image, or a link above it, and also its real path after all links. The real path is below the root.
+- **File:** a regular file of at most 10 MiB, the limit for every image. sosie checks this before it opens the file.
+
+`--local-image <path>` allows one more file and needs none of the first three rules.
+In a work tree the file stands for its own path there, elsewhere for each image whose path in the repository is the end of its own path.
+With `--ref` or a draft from stdin, only `--local-image` reads from the disk.
+
+Each `git` runs without the `GIT_` variables of the caller and with `core.fsmonitor=false`, because `git ls-files` starts the program in that setting.
+`safe.bareRepository=explicit` keeps it out of a folder of the repository that is a repository of its own, and `GIT_NO_LAZY_FETCH=1` with `GIT_ALLOW_PROTOCOL=none` keeps it off the network.
+An image on the disk that a rule refuses gives the warning `local-image` with the reason, and the request goes to GitHub as for any other image.
+Without `git`, only `--local-image` reads from the disk.
 
 The page of a file differs from the answer in six ways, and `from_markdown` applies them:
 

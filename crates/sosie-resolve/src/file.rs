@@ -1,4 +1,4 @@
-use crate::media::{addresses, with_own_media, MEDIA_REQUESTS};
+use crate::media::{addresses, with_own_media, MEDIA_REQUESTS, MEDIA_STOP_BYTES};
 use crate::model::{BodyPage, Html, MarkdownSurface, Origin};
 use crate::path::percent_encoded;
 use crate::url::{named_today, posted, rate_limited, renamed, segments, Repo};
@@ -7,6 +7,7 @@ use crate::{
     ResolveError, Resolved, Response, Session, API,
 };
 use sosie_core::Limits;
+use std::collections::HashMap;
 
 const CALLS: u32 = 2;
 
@@ -84,28 +85,40 @@ impl Place<'_> {
         }
     }
 
-    fn image(&self, address: &str) -> Option<Request> {
+    fn image(&self, address: &str) -> Option<RepoPath> {
         let first = address.split(['/', '?', '#']).next()?;
-        let path = self
-            .path
-            .resolve(address)
-            .filter(|_| !first.contains(':'))?;
-        Some(get_request(self.contents(&path), Accept::Raw))
+        self.path.resolve(address).filter(|_| !first.contains(':'))
     }
 
     pub(crate) fn with_images(
         &self,
         resolved: Resolved,
         (url, response): (String, &Response),
+        on_disk: &dyn Fn(&RepoPath) -> Option<Vec<u8>>,
         fetch: &dyn Fetch,
         cache: &dyn Cache,
         clock: &dyn Clock,
     ) -> Result<Resolved, ResolveError> {
-        let own = |address: &str| self.image(address);
+        let own = |address: &str| {
+            let path = self.image(address)?;
+            Some(get_request(self.contents(&path), Accept::Raw))
+        };
         let urls = addresses(&resolved);
-        let images = urls.iter().filter_map(|url| own(url)).count();
+        let mut local = HashMap::new();
+        let mut read = 0;
+        for (url, path) in urls.iter().filter_map(|url| Some((url, self.image(url)?))) {
+            if read >= MEDIA_STOP_BYTES || local.len() == MEDIA_REQUESTS {
+                break;
+            }
+            if let Some(bytes) = on_disk(&path) {
+                read += bytes.len();
+                local.insert(url.clone(), bytes);
+            }
+        }
+        let asked = urls.iter().filter(|url| !local.contains_key(*url));
+        let images = asked.filter_map(|url| own(url)).count();
         rate_limited(response, images.min(MEDIA_REQUESTS) as u64, url, clock)?;
-        checked(with_own_media(resolved, urls, fetch, cache, &own))
+        checked(with_own_media(resolved, urls, &local, fetch, cache, &own))
     }
 }
 
@@ -165,5 +178,5 @@ pub fn resolve_file(
         resolve: Some(posted(&session, clock, start, &repo, warnings)),
         media: Default::default(),
     });
-    place.with_images(resolved, (url, &response), fetch, cache, clock)
+    place.with_images(resolved, (url, &response), &|_| None, fetch, cache, clock)
 }

@@ -2014,13 +2014,14 @@ impl<'a> Renderer<'a> {
             self.missing.insert("image");
             return Ok(());
         }
-        let (data, coded) = self.payload(id).unwrap_or_default();
+        let payload = self.payload(id);
         let (x, y) = self.corner(id, style.size);
         let sides = self.picture_sides(id, style);
         let par = self.attr(id, "preserveAspectRatio").unwrap_or("");
-        let capacity = data.len() as u64;
+        let capacity = payload.as_ref().map_or(0, |p| p.data.len() as u64);
         self.budget.hold(capacity)?;
-        let bytes = unpacked(data, coded).unwrap_or_default();
+        let bytes = payload.as_ref().and_then(Payload::unpacked);
+        let bytes = bytes.unwrap_or_default();
         let mut found = Found::Missing;
         if let Some((w, h)) = self.sized(sides, &bytes) {
             let frame = [x, y, w, h];
@@ -2029,17 +2030,21 @@ impl<'a> Renderer<'a> {
                 self.embedded(BROKEN_IMAGE, frame, par, space, canvas, clip)?;
             }
         }
-        if found != Found::Drawn && href.starts_with("data:") {
+        if found != Found::Drawn && in_url(href).is_some() {
             self.missing.insert("image");
         }
         self.budget.release(capacity);
         Ok(())
     }
 
-    fn payload(&self, id: NodeId) -> Option<(&'a str, bool)> {
-        let data = self.attr(id, "href")?.trim().strip_prefix("data:")?;
-        let (meta, payload) = data.split_once(',')?;
-        Some((payload, meta.ends_with(";base64")))
+    fn payload(&self, id: NodeId) -> Option<Payload<'a>> {
+        let (meta, data) = in_url(self.attr(id, "href")?.trim())?.split_once(',')?;
+        let kind = meta.split(';').next().unwrap_or_default().trim();
+        Some(Payload {
+            data,
+            coded: meta.ends_with(";base64"),
+            vector: kind.eq_ignore_ascii_case("image/svg+xml"),
+        })
     }
 
     fn picture_sides(&self, id: NodeId, style: &Style) -> [Option<f32>; 2] {
@@ -2082,13 +2087,15 @@ impl<'a> Renderer<'a> {
         if let [Some(w), Some(h)] = sides {
             return Ok(Some((w, h)));
         }
-        let Some((data, coded)) = self.payload(id) else {
+        let Some(payload) = self.payload(id) else {
             return Ok(None);
         };
-        let weight = data.len() as u64;
+        let weight = payload.data.len() as u64;
         self.budget.spend(weight)?;
         self.budget.hold(weight)?;
-        let size = unpacked(data, coded).and_then(|bytes| self.sized(sides, &bytes));
+        let size = payload
+            .unpacked()
+            .and_then(|bytes| self.sized(sides, &bytes));
         self.budget.release(weight);
         Ok(size)
     }
@@ -2157,7 +2164,7 @@ impl<'a> Renderer<'a> {
         }
         let info = match images::media_info(bytes, &media) {
             Ok(info) => info,
-            Err(_) if images::is_other_format(bytes) => return Ok(Found::Missing),
+            Err(_) if images::may_have_pixels(bytes) => return Ok(Found::Missing),
             Err(error) => return Ok(Found::without(error)),
         };
         let cost = info.cost;
@@ -2206,10 +2213,24 @@ fn fraction(s: &str) -> Option<f32> {
     }
 }
 
-fn unpacked(payload: &str, coded: bool) -> Option<Vec<u8>> {
-    match coded {
-        true => base64(payload),
-        false => Some(percent(payload)),
+fn in_url(url: &str) -> Option<&str> {
+    let scheme = url.get(..5)?;
+    scheme.eq_ignore_ascii_case("data:").then(|| &url[5..])
+}
+
+struct Payload<'a> {
+    data: &'a str,
+    coded: bool,
+    vector: bool,
+}
+
+impl Payload<'_> {
+    fn unpacked(&self) -> Option<Vec<u8>> {
+        let bytes = match self.coded {
+            true => base64(self.data)?,
+            false => percent(self.data),
+        };
+        (super::is_svg(&bytes) == self.vector).then_some(bytes)
     }
 }
 

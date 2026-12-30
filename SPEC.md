@@ -781,6 +781,11 @@ The result holds the display list, a report (width, height, warnings, clipped li
   The letters of a text are above each other in the order of the text, and an emoji is one of them.
   Letters of one element up to the next own `x`, `y`, `dx` or `dy` have all their fills below all their strokes, as in one fragment of Blink.
   `letters_of_a_text_are_in_the_order_of_chromium` compares `letter-order.svg` in the same way: every pixel is within 4 levels.
+  The letters of a text are in the visual order of UAX 9, with `direction` as the paragraph level and `unicode-bidi` as its embeddings, overrides and isolates.
+  Each second `x` or `y` and each `textPath` starts an isolate, as in Blink's `InlineItemsBuilder`.
+  A right-to-left text with `text-anchor="start"` ends at its `x`, `textLength` spreads the letters from left to right, and `x`, `y`, `dx` and `dy` count the letters in reading order.
+  Arabic letters stay joined across the elements of a text and take no `letter-spacing`.
+  `right_to_left_text_is_that_of_chromium` compares the 56 texts of `right-to-left.svg` in the same way: at most 2 pixels are more than 4 levels away.
   A stroke at most 1 device px wide draws like Skia's hairline: each pixel column or row along the line splits its coverage between the two nearest pixels, scaled by the stroke width.
   A curve is at most 32 lines, or 512 for each part of a cubic curve, which splits where it bends most, and each line goes onto the image on its own.
   A square cap makes such a line longer by 1/2 device px and a round one by π/8.

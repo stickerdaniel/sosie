@@ -604,11 +604,11 @@ The result holds the display list, a report (width, height, warnings, clipped li
   An entity with more than 10 entities inside each other or with more than 255 references is broken in sosie.
   An entity with a bare `&` in it, or one with an element that stands in an attribute, is drawn in sosie and broken in Chromium.
   `an_svg_is_broken_where_chromium_cannot_read_it` compares the 187 files in `tests/fixtures/svg/xml.json` with Chromium's verdict and with the color of one of its pixels.
-  Its natural size follows Chromium 141: `width` and `height` in absolute units or em at 16 px, a missing side from the `viewBox` ratio, and the container width when only a `viewBox` is set.
+  Its natural size follows Chromium 141: `width` and `height` in every unit, where a unit of the font follows the outer `svg` and a viewport unit is 0, a missing side from the `viewBox` ratio, and the container width when only a `viewBox` is set.
   With `preserveAspectRatio="none"` and one side missing, it has no size of its own.
   Without a ratio, which also holds for a `viewBox` with `preserveAspectRatio="none"`, a missing side is 300 or 150 px, also when the `img` sets the other side, and `max-width` or `max-height` shrink one side only.
   Its natural sides round to 1/64 px, and the sides from attributes round down.
-  With a ratio, a height without an attribute follows from the width and rounds down to 1/64 px, and without both attributes the width then follows from that height, so an 800 × 533.333 image is 799.984375 × 533.328125 px, as `the_sides_of_an_image_are_as_long_as_in_chromium` checks for 12 images.
+  With a ratio, a height without an attribute follows from the width and rounds down to 1/64 px, and without both attributes the width then follows from that height, so an 800 × 533.333 image is 799.984375 × 533.328125 px, as `the_sides_of_an_image_are_as_long_as_in_chromium` checks for 17 images.
   In a table cell, the `img` of a `picture` whose SVG has only a ratio adds no width to its column and fills the cell's content width.
   Past a limit, it stays blank and adds `missing-media`.
   `a_ratio_only_svg_fills_its_table_cell_like_chromium` checks Chromium's 80.46875 × 32.1875 px under a `Build result` header and 0 × 0 px in an empty column.
@@ -633,7 +633,11 @@ The result holds the display list, a report (width, height, warnings, clipped li
   `an_element_with_a_css_transform_is_where_chromium_has_it` checks shapes, groups, `use` and `clipPath`.
   In CSS, `x`, `y`, `width` and `height` win over the attributes of `rect`, `image` and `foreignObject`, `rx` and `ry` over those of `rect` and `ellipse`, `cx` and `cy` over those of `circle` and `ellipse`, `r` over that of `circle`, `x` and `y` over those of `use`, and `width` and `height` over those of an inner `svg`.
   A `width` or `height` without a unit counts in a `style` and is invalid in a rule, and `auto` for one of `rx` and `ry` takes the other.
-  A value in `rem`, `ex` or a viewport unit, `inherit`, a keyword such as `min-content` and a function such as `calc()` leave the attribute and add a warning such as `svg[width]`.
+  A length in an attribute or in CSS has every unit of Chromium 141 and the functions `calc()`, `min()`, `max()`, `clamp()` and `abs()`, also inside each other, as `lengths_in_every_unit_and_function_are_those_of_chromium` checks.
+  A viewport or container unit is a share of the box of the image, and `ex`, `ch`, `cap`, `ic` and `lh` follow the font of the element.
+  A `letter-spacing` attribute with a function has no effect, as in Chromium.
+  Another function such as `round()`, `inherit` and a keyword such as `min-content` leave the attribute and add a warning such as `svg[width]`.
+  A length in a unit of the font inside the target of a `use` adds that warning too when the `use` has another font than the target.
   `a_shape_with_its_sides_in_css_is_where_chromium_has_it` checks 15 of 1,836 measured shapes.
   A `font-size` or `letter-spacing` without a unit also counts in a `style` and is invalid in a rule.
   `a_letter_size_without_a_unit_counts_where_chromium_reads_it` checks 13 of 67 measured values.

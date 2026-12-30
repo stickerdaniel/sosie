@@ -1,6 +1,6 @@
 #![forbid(unsafe_code)]
 
-use sosie_resolve::media::{is_media, redact};
+use sosie_resolve::media::{is_media, redact, redirects_to_media};
 use sosie_resolve::{Accept, Fetch, FetchError, Method, Rate, Request, Response, AVATARS};
 use std::fmt;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
@@ -227,13 +227,6 @@ pub fn follow(
     let mut method = request.method;
     let mut body = request.body.clone();
     for hop in 0..=MAX_REDIRECTS {
-        if media && !is_media(&url) {
-            return Err(Refusal(format!(
-                "{} redirects outside the image hosts",
-                redact(&request.url)
-            ))
-            .into());
-        }
         check_url(&url)?;
         let left = deadline.saturating_duration_since(Instant::now());
         if left.is_zero() {
@@ -269,6 +262,13 @@ pub fn follow(
             reason: format!("{}: HTTP {} without a Location", redact(&url), raw.status),
         })?;
         let next = resolve_location(&url, &location)?;
+        if media && !redirects_to_media(&url, &next) {
+            return Err(Refusal(format!(
+                "{} redirects outside the image hosts",
+                redact(&request.url)
+            ))
+            .into());
+        }
         if raw.status == 303 || (method == Method::Post && matches!(raw.status, 301 | 302)) {
             method = Method::Get;
             body = None;
@@ -682,7 +682,12 @@ mod tests {
         }
     }
 
-    const IMAGES: [&str; 8] = [
+    const ATTACHMENT: &str =
+        "https://github.com/user-attachments/assets/c36722df-b112-4b14-80e3-cd91ded8331b";
+    const FILE: &str = "https://github-production-user-asset-6210df.s3.amazonaws.com/63877413/765842631-c36722df-b112-4b14-80e3-cd91ded8331b.webp?X-Amz-Signature=SYNTHETIC";
+
+    const IMAGES: [&str; 9] = [
+        ATTACHMENT,
         "https://github.com/o/r/actions/workflows/ci.yml/badge.svg",
         "https://github.com/o/r/raw/main/a.png",
         "https://raw.githubusercontent.com/o/r/main/a.png",
@@ -731,6 +736,96 @@ mod tests {
             ];
             let (out, seen) = hops_of(&get(raw), answers);
             assert_eq!((out.is_ok(), seen.len()), (sent == 4, sent), "{last}");
+        }
+    }
+
+    #[test]
+    fn an_attachment_redirects_to_its_file_without_the_token() {
+        let (out, seen) = hops_of(&get(ATTACHMENT), vec![(302, Some(FILE)), (200, None)]);
+        assert_eq!(out.unwrap().body, b"ok");
+        assert_eq!(
+            seen,
+            [ATTACHMENT, FILE].map(|url| (url.to_string(), None, Method::Get))
+        );
+    }
+
+    #[test]
+    fn an_attachment_redirects_to_no_other_address() {
+        let host = "github-production-user-asset-6210df.s3.amazonaws.com";
+        for location in [
+            "https://github.com/login?return_to=%2Fuser-attachments".to_string(),
+            "https://api.github.com/user".to_string(),
+            "https://github-production-release-asset-2e65be.s3.amazonaws.com/1/a.png".to_string(),
+            format!("https://{host}.evil.example/1/a.png"),
+            format!("https://{host}@evil.example/1/a.png"),
+            format!("https://{host}:8443/1/a.png"),
+            format!("http://{host}/1/a.png"),
+        ] {
+            let (out, seen) = hops_of(&get(ATTACHMENT), vec![(302, Some(&location))]);
+            assert_eq!(out.unwrap_err().code, "fetch-refused", "{location}");
+            assert_eq!(seen.len(), 1, "{location}");
+        }
+    }
+
+    #[test]
+    fn only_an_attachment_redirects_to_the_file_host_which_redirects_nowhere() {
+        for start in IMAGES.into_iter().filter(|&url| url != ATTACHMENT) {
+            let (out, seen) = hops_of(&get(start), vec![(302, Some(FILE))]);
+            assert_eq!(out.unwrap_err().code, "fetch-refused", "{start}");
+            assert_eq!(seen.len(), 1, "{start}");
+        }
+        for last in [FILE, "/1/b.png", ATTACHMENT, IMAGES[2]] {
+            let answers = vec![(302, Some(FILE)), (302, Some(last))];
+            let (out, seen) = hops_of(&get(ATTACHMENT), answers);
+            assert_eq!(out.unwrap_err().code, "fetch-refused", "{last}");
+            assert_eq!(seen.len(), 2, "{last}");
+        }
+    }
+
+    #[test]
+    fn no_error_names_the_signature_of_an_attachment() {
+        let outside = FILE.replace("user-asset", "other-asset");
+        for answers in [
+            vec![(302, Some(outside.as_str()))],
+            vec![(302, Some(FILE)), (302, None)],
+            vec![(302, Some(FILE)), (302, Some("b.png?X-Amz-Signature=NEW"))],
+            vec![(302, Some(FILE)), (302, Some(FILE))],
+        ] {
+            let (out, _) = hops_of(&get(ATTACHMENT), answers);
+            let err = out.unwrap_err();
+            assert!(err.reason.contains("c36722df"), "{err}");
+            assert!(!err.reason.contains("X-Amz"), "{err}");
+        }
+        let hop = |timeout| super::Hop {
+            method: Method::Get,
+            accept: Accept::Any,
+            url: FILE,
+            token: None,
+            body: None,
+            timeout,
+        };
+        let closed = Wire::closed().net(Net::new(None, Vec::new()));
+        let failed = closed.send(&hop(REQUEST_TIMEOUT)).err().unwrap();
+        let start = Instant::now();
+        let late = follow(
+            &get(ATTACHMENT),
+            None,
+            start + REQUEST_TIMEOUT / 100,
+            |_| {
+                std::thread::sleep(REQUEST_TIMEOUT / 50);
+                Ok(Raw {
+                    status: 302,
+                    location: Some(FILE.to_string()),
+                    body: Vec::new(),
+                    rate: Rate::default(),
+                })
+            },
+        )
+        .unwrap_err();
+        assert_eq!(late.code, "fetch-timeout");
+        for err in [failed, late] {
+            assert!(err.reason.contains("c36722df"), "{err}");
+            assert!(!err.reason.contains("X-Amz"), "{err}");
         }
     }
 

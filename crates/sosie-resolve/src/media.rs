@@ -23,6 +23,8 @@ const PLAIN_HOSTS: [&str; 6] = [
     "https://avatars3.githubusercontent.com/",
 ];
 const GITHUB: &str = "https://github.com/";
+const ATTACHMENTS: &str = "https://github.com/user-attachments/assets/";
+const ATTACHMENT_FILES: &str = "https://github-production-user-asset-6210df.s3.amazonaws.com/";
 pub const MEDIA_REQUESTS: usize = 256;
 pub const MEDIA_WAVE: usize = 8;
 pub const MEDIA_STOP_BYTES: usize = MAX_INPUT_BYTES / 4 * 3;
@@ -30,7 +32,19 @@ const LFS_POINTER: &[u8] = b"version https://git-lfs.github.com/spec/";
 
 pub fn is_media(url: &str) -> bool {
     let mut hosts = MEDIA_HOSTS.iter().chain(&PLAIN_HOSTS);
-    hosts.any(|host| url.starts_with(host)) || is_github_image(url)
+    hosts.any(|host| url.starts_with(host)) || is_github_image(url) || is_attachment(url)
+}
+
+pub fn redirects_to_media(from: &str, to: &str) -> bool {
+    !from.starts_with(ATTACHMENT_FILES)
+        && (is_media(to) || is_attachment(from) && to.starts_with(ATTACHMENT_FILES))
+}
+
+fn is_attachment(url: &str) -> bool {
+    url.strip_prefix(ATTACHMENTS).is_some_and(|id| {
+        id.split('-').map(str::len).eq([8, 4, 4, 4, 12])
+            && id.bytes().all(|b| b == b'-' || b.is_ascii_hexdigit())
+    })
 }
 
 fn is_github_image(url: &str) -> bool {
@@ -61,7 +75,7 @@ fn host_names() -> impl Iterator<Item = &'static str> {
 
 pub fn redact(url: &str) -> &str {
     let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
-    let plain = PLAIN_HOSTS.iter().chain([&GITHUB]);
+    let plain = PLAIN_HOSTS.iter().chain([&GITHUB, &ATTACHMENT_FILES]);
     let plain = plain.map(|h| h.trim_start_matches("https://"));
     if host_names().chain(plain).any(|h| rest.starts_with(h)) {
         url.split(['?', '#']).next().unwrap_or(url)
@@ -152,6 +166,7 @@ pub(crate) fn with_own_media(
         for (&(i, hosted, _), answer) in wave.iter().zip(fetch.fetch_all(&round)) {
             images[i] = Some(match answer {
                 Ok(r) if r.status == 429 || r.body.starts_with(LFS_POINTER) => Image::Unfetched,
+                Ok(r) if r.status >= 400 && is_attachment(&urls[i]) => Image::Unfetched,
                 Ok(r)
                     if (200..300).contains(&r.status) && r.body.len() <= limits.max_media_bytes =>
                 {

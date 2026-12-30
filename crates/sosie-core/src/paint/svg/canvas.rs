@@ -5,7 +5,7 @@ use crate::limits::LimitError;
 use crate::paint::curve::Figure;
 use crate::paint::emoji::Sprite;
 use crate::paint::ImageError;
-use std::cell::OnceCell;
+use std::cell::{Cell, OnceCell};
 use std::num::Wrapping;
 use std::ops::{Add, AddAssign, Range, Sub};
 use tiny_skia::{FillRule, LineCap, Path, PathBuilder, PathSegment, Point, Rect, Transform};
@@ -102,10 +102,10 @@ struct Edge {
     space: Transform,
 }
 
-struct Run<'a> {
+#[derive(Clone, Copy)]
+struct Run {
     frame: Rect,
     space: Transform,
-    under: Option<&'a Clip<'a>>,
 }
 
 pub(super) struct Clip<'a> {
@@ -113,7 +113,9 @@ pub(super) struct Clip<'a> {
     pub alpha: Vec<u8>,
     soft: OnceCell<bool>,
     joined: bool,
-    run: Option<Run<'a>>,
+    run: Option<Run>,
+    under: Option<&'a Clip<'a>>,
+    drawn: Cell<bool>,
 }
 
 impl<'a> Clip<'a> {
@@ -124,6 +126,8 @@ impl<'a> Clip<'a> {
             soft: OnceCell::new(),
             joined: false,
             run: None,
+            under: None,
+            drawn: Cell::new(false),
         };
         let region = whole.ink();
         let clip = if region == whole.region {
@@ -136,6 +140,8 @@ impl<'a> Clip<'a> {
                 soft: OnceCell::new(),
                 joined: false,
                 run: None,
+                under: None,
+                drawn: Cell::new(false),
             }
         };
         budget.hold(clip.alpha.len() as u64)?;
@@ -169,8 +175,35 @@ impl<'a> Clip<'a> {
         self
     }
 
-    fn run_in(&self, space: Transform) -> Option<&Run<'a>> {
-        self.run.as_ref().filter(|run| run.space == space)
+    pub fn apart_in(
+        self,
+        outer: Option<&'a Clip<'a>>,
+        budget: &mut Budget,
+    ) -> Result<Self, ImageError> {
+        let clip = self.within(outer, budget)?;
+        Ok(Clip {
+            under: outer,
+            ..clip
+        })
+    }
+
+    fn run_in(&self, space: Transform) -> Option<Run> {
+        let run = self.run.filter(|run| run.space == space);
+        run.filter(|_| !self.drawn.get())
+    }
+
+    pub fn holds(&self, area: Rect, space: Transform) -> bool {
+        let run = self.run_in(space);
+        run.is_some_and(|run| shared(run.frame, area) == Some(area))
+    }
+
+    pub fn draw(&self) {
+        if self.drawn.replace(true) {
+            return;
+        }
+        if let Some(under) = self.under {
+            under.draw();
+        }
     }
 
     fn soft(&self) -> bool {
@@ -558,8 +591,9 @@ impl Canvas {
         outer: Option<&'a Clip<'a>>,
         budget: &mut Budget,
     ) -> Result<Clip<'a>, ImageError> {
-        let (frame, under) = match outer.and_then(|outer| outer.run_in(space)) {
-            Some(run) => (shared(run.frame, frame), run.under),
+        let run = outer.and_then(|outer| Some((outer.run_in(space)?, outer.under)));
+        let (frame, under) = match run {
+            Some((run, under)) => (shared(run.frame, frame), under),
             None => (Some(frame), outer),
         };
         let Some(frame) = frame else {
@@ -572,12 +606,8 @@ impl Canvas {
             Some(edge) => self.edge_window(frame, edge, budget)?,
             None => self.window(frame, space, under, budget)?,
         };
-        let run = Some(Run {
-            frame,
-            space,
-            under,
-        });
-        Ok(Clip { run, ..clip })
+        let run = Some(Run { frame, space });
+        Ok(Clip { run, under, ..clip })
     }
 
     fn edge_window<'a>(
@@ -612,7 +642,7 @@ impl Canvas {
         clip: Clip<'a>,
         frame: Rect,
         space: Transform,
-        outer: Option<&Clip>,
+        outer: Option<&'a Clip<'a>>,
         budget: &mut Budget,
     ) -> Result<Clip<'a>, ImageError> {
         let sides = rect_path(frame).transform(space);
@@ -623,12 +653,13 @@ impl Canvas {
             within.shared(&clip.region) == clip.region
         });
         if holds && outer.is_none_or(|outer| outer.run_in(space).is_none()) {
-            return clip.within(outer, budget);
+            return clip.apart_in(outer, budget);
         }
         let window = self.joined_window(frame, space, outer, budget)?;
+        let under = window.under;
         let clip = clip.within(Some(&window), budget)?;
         budget.free(window);
-        Ok(clip)
+        Ok(Clip { under, ..clip })
     }
 
     pub fn frame(
@@ -741,8 +772,7 @@ impl Canvas {
         budget: &mut Budget,
     ) -> Result<(), ImageError> {
         let solid = src.solid().map(lanes);
-        let whole = self.whole();
-        let shown = clip.map_or(whole, |clip| clip.region.shared(&whole));
+        let shown = self.shown(clip).shared(&self.whole());
         let window = hair::Window {
             sides: shown.sides(),
             step_work: solid.map_or(SHADED_STEP_WORK, |_| STEP_WORK),
@@ -769,6 +799,14 @@ impl Canvas {
         }
     }
 
+    pub fn shown(&self, clip: Option<&Clip>) -> Region {
+        let Some(clip) = clip else {
+            return self.whole();
+        };
+        clip.draw();
+        clip.region
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn blend(
         &mut self,
@@ -779,7 +817,7 @@ impl Canvas {
         src: &dyn Source,
     ) {
         let solid = src.solid().map(lanes);
-        let shown = clip.map_or(self.whole(), |clip| clip.region).shared(r);
+        let shown = self.shown(clip).shared(r);
         for py in shown.rows() {
             let row = (py - r.top) * i64::from(r.w) + shown.left - r.left;
             let row = &cov[row as usize..][..shown.w as usize];
@@ -808,7 +846,7 @@ impl Canvas {
 
     pub fn stamp(&mut self, sprite: &Sprite, alpha: u32, clip: Option<&Clip>) {
         let r = Region::of(sprite);
-        let shown = clip.map_or(self.whole(), |clip| clip.region).shared(&r);
+        let shown = self.shown(clip).shared(&r);
         for py in shown.rows() {
             let row = (py - r.top) * i64::from(r.w) + shown.left - r.left;
             let row = &sprite.data[row as usize * 4..][..shown.w as usize * 4];

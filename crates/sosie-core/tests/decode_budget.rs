@@ -1,6 +1,10 @@
+mod common;
+
+use base64::{prelude::BASE64_STANDARD as BASE64, Engine as _};
+use common::read;
 use sosie_core::github::markdown::Options;
 use sosie_core::github::media::{Fetched, Media};
-use sosie_core::github::render_markdown;
+use sosie_core::github::{render_markdown, WarningCode};
 use sosie_core::limits::Limits;
 use sosie_core::paint::decode_image;
 use sosie_core::{Fonts, Theme};
@@ -188,11 +192,6 @@ fn a_png_decode_never_allocates_past_its_budget() {
 
 #[test]
 fn an_oversized_svg_is_rejected_before_its_shapes_are_built() {
-    use sosie_core::github::markdown::Options;
-    use sosie_core::github::media::{Fetched, Media};
-    use sosie_core::github::{render_markdown, WarningCode};
-    use sosie_core::{Fonts, Theme};
-
     let fonts = Fonts::new();
     let svg = format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" width="20000" height="20">{}</svg>"#,
@@ -214,6 +213,82 @@ fn an_oversized_svg_is_rejected_before_its_shapes_are_built() {
         .iter()
         .any(|w| w.code == WarningCode::MissingMedia));
     assert!(peak < 3 << 19, "peak {peak} bytes");
+}
+
+fn peak_of_a_text(fonts: &Fonts, text: &str) -> (bool, i64) {
+    let swarm = BASE64.encode(read("tests/fixtures/svg/swarm.ttf"));
+    let svg = format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><style>@font-face{{font-family:Swarm;src:url(data:font/ttf;base64,{swarm})}}</style><path id="p" d="M0 9H40"/>{text}</svg>"#
+    );
+    let url = "https://camo.githubusercontent.com/text";
+    let html = format!(r#"<p dir="auto"><img src="{url}" alt=""></p>"#);
+    let opts = Options {
+        media: Media::new([(url.to_string(), Fetched::Loaded(svg.into_bytes().into()))]),
+        ..Options::new(800.0, Theme::Light)
+    };
+    LIVE.with(|l| l.set(0));
+    PEAK.with(|p| p.set(0));
+    let out = render_markdown(fonts, &html, &opts).unwrap();
+    let peak = PEAK.with(Cell::get);
+    let mut warnings = out.report.warnings.iter();
+    (!warnings.any(|w| w.code == WarningCode::MissingMedia), peak)
+}
+
+type Texts = fn(usize) -> String;
+
+#[test]
+fn a_text_in_an_svg_counts_its_letters_before_it_keeps_them() {
+    let fonts = Fonts::new();
+    let texts: [(&str, Texts, usize); 7] = [
+        (
+            "letters",
+            |n| format!("<text>{}</text>", "ab".repeat(n / 2)),
+            200_000,
+        ),
+        (
+            "words",
+            |n| format!("<text>{}</text>", "a ".repeat(n / 2)),
+            200_000,
+        ),
+        (
+            "spans",
+            |n| format!("<text>{}</text>", "<tspan>a</tspan>".repeat(n)),
+            40_000,
+        ),
+        (
+            "empty spans",
+            |n| format!("<text>a{}</text>", "<tspan/>".repeat(n)),
+            50_000,
+        ),
+        (
+            "a path",
+            |n| {
+                format!(
+                    r##"<text><textPath href="#p">{}</textPath></text>"##,
+                    "a".repeat(n)
+                )
+            },
+            200_000,
+        ),
+        (
+            "a list of places",
+            |n| format!(r#"<text x="{}">{}</text>"#, "1 ".repeat(n), "a".repeat(n)),
+            190_000,
+        ),
+        (
+            "a font with 256 glyphs for a letter",
+            |n| format!(r#"<text font-family="Swarm">{}</text>"#, "a".repeat(n)),
+            1_600,
+        ),
+    ];
+    for (name, text, most) in texts {
+        for (letters, fits) in [(most, true), (most * 3 / 2, false), (most * 10, false)] {
+            let (drawn, peak) = peak_of_a_text(&fonts, &text(letters));
+            println!("{name}, {letters}: {} KiB", peak >> 10);
+            assert_eq!(drawn, fits, "{name}, {letters}");
+            assert!(peak < 96 << 20, "{name}, {letters}: {peak} bytes");
+        }
+    }
 }
 
 const SCREENSHOT: (u32, u32) = (2880, 1800);

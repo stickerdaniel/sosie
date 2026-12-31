@@ -722,7 +722,7 @@ fn the_table_and_alert_fixtures_draw_every_element_without_loss() {
         .list
         .items
         .iter()
-        .any(|i| matches!(i, Item::Polygons { .. })));
+        .any(|i| matches!(i, Item::Icon { .. })));
 }
 
 #[test]

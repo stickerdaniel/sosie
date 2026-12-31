@@ -1,5 +1,5 @@
 use super::super::walk::{self, Pairs};
-use super::super::{coverage, curve, glyph};
+use super::super::{curve, glyph};
 use super::draw::premul;
 use super::hair;
 use super::mix::Tone;
@@ -1325,6 +1325,8 @@ fn pixel_snapped(path: &Path) -> Option<Figure> {
 }
 
 pub(super) const WIDEST: f32 = 532.0;
+const EDGE_WORK: f32 = 16.0;
+const CURVE_WORK: u64 = 256;
 
 pub(super) fn scan_cost(path: &Path, rows: u32) -> u64 {
     let spans: f32 = path
@@ -1338,8 +1340,7 @@ pub(super) fn scan_cost(path: &Path, rows: u32) -> u64 {
         .count() as u64;
     let in_a_row = (spans / rows.max(1) as f32) as u64;
     let to_sort = 1 + u64::from(in_a_row.max(1).ilog2() / 4);
-    (spans * coverage::SMALL_SUBSAMPLES as f32) as u64 * to_sort
-        + curves * (1 << coverage::MAX_DEPTH)
+    (spans * EDGE_WORK) as u64 * to_sort + curves * CURVE_WORK
 }
 
 struct Side {

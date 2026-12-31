@@ -141,10 +141,8 @@ fn draw(fonts: &Fonts, case: &Value, page: &Value, edited: bool) -> Drawn {
 
 fn caret_ink(list: &DisplayList, within: Rect) -> Option<(f32, f32, Rgba)> {
     list.items.iter().find_map(|item| match item {
-        Item::Polygons { polygons, color } => {
-            let points: Vec<&[f32; 2]> = polygons.iter().flatten().collect();
-            let x = points.iter().map(|p| p[0]).fold(f32::INFINITY, f32::min);
-            let y = points.iter().map(|p| p[1]).fold(f32::INFINITY, f32::min);
+        Item::Icon { place, color, .. } => {
+            let (x, y) = (place.tx + CARET_INK.0, place.ty + CARET_INK.1);
             inside(within, x, y).then_some((x, y, *color))
         }
         _ => None,
@@ -229,17 +227,17 @@ fn the_edited_marker_sits_and_looks_where_github_draws_it() {
 fn a_comment_without_edits_draws_no_marker() {
     let fonts = all_fonts();
     let page: Value = json(FIXTURE);
-    let polygons = |d: &Drawn| {
+    let icons = |d: &Drawn| {
         d.list
             .items
             .iter()
-            .filter(|i| matches!(i, Item::Polygons { .. }))
+            .filter(|i| matches!(i, Item::Icon { .. }))
             .count()
     };
     for case in page["cases"].as_array().unwrap() {
         let plain = draw(&fonts, case, &page, false);
         let edited = draw(&fonts, case, &page, true);
         assert!(plain.parts.iter().all(|p| p.role != Role::Edited));
-        assert_eq!(polygons(&plain) + 1, polygons(&edited));
+        assert_eq!(icons(&plain) + 1, icons(&edited));
     }
 }

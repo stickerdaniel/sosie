@@ -1,4 +1,5 @@
-use crate::paint::icon;
+use crate::color::Rgba;
+use crate::display::Item;
 use tiny_skia::Transform;
 
 pub(crate) const CHEVRON_RIGHT: &str = "M6.22 3.22a.75.75 0 0 1 1.06 0l4.25 4.25a.75.75 0 0 1 0 1.06l-4.25 4.25a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L9.94 8 6.22 4.28a.75.75 0 0 1 0-1.06Z";
@@ -59,49 +60,45 @@ pub(crate) const IN_BODIES: [&str; 21] = [
     COMMENT_DISCUSSION,
 ];
 
-pub(crate) fn polygons(d: &str, scale: f32, x: f32, y: f32, dpr: f32) -> Vec<Vec<[f32; 2]>> {
-    icon(d, Transform::from_row(scale, 0.0, 0.0, scale, x, y), dpr)
+pub(crate) fn item(path: &'static str, scale: f32, x: f32, y: f32, color: Rgba) -> Item {
+    Item::Icon {
+        path,
+        place: Transform::from_row(scale, 0.0, 0.0, scale, x, y),
+        color,
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::display::DisplayList;
+    use crate::fonts::Fonts;
+    use crate::limits::Limits;
+    use crate::paint::rasterize;
 
     #[test]
-    fn every_icon_parses_into_closed_shapes_inside_its_box() {
-        for d in [CHEVRON_RIGHT, EYE, CHECK, FILE_DIFF]
+    fn every_icon_has_ink_and_only_inside_its_box() {
+        for path in [CHEVRON_RIGHT, EYE, CHECK, FILE_DIFF]
             .into_iter()
             .chain(IN_BODIES)
         {
-            let polys = polygons(d, 1.0, 0.0, 0.0, 2.0);
-            assert!(!polys.is_empty());
-            for p in polys.iter().flatten() {
-                assert!(
-                    (-0.01..=16.01).contains(&p[0]) && (-0.01..=16.01).contains(&p[1]),
-                    "{p:?} in {d}"
-                );
-            }
+            let list = DisplayList {
+                width: 20.0,
+                height: 20.0,
+                background: Rgba::WHITE,
+                items: vec![item(path, 1.0, 2.0, 2.0, Rgba::BLACK)],
+            };
+            let drawn = rasterize(&Fonts::new(), &list, 1.0, &Limits::default()).unwrap();
+            let inside = 2..18;
+            let mut ink = (0..400)
+                .map(|i| (i % 20, i / 20))
+                .filter(|&(x, y)| drawn.pixel(x, y) != Some(Rgba::WHITE))
+                .peekable();
+            assert!(ink.peek().is_some(), "{path}");
+            assert!(
+                ink.all(|(x, y)| inside.contains(&x) && inside.contains(&y)),
+                "{path}"
+            );
         }
-    }
-
-    #[test]
-    fn arcs_split_into_the_same_point_counts_on_every_platform() {
-        let counts = [EYE, CHECK, FILE_DIFF, INFO, LIGHT_BULB, REPORT, ALERT, STOP].map(|d| {
-            let polys = polygons(d, 1.0, 0.0, 0.0, 2.0);
-            polys.iter().map(Vec::len).collect::<Vec<_>>()
-        });
-        assert_eq!(
-            counts,
-            [
-                vec![57, 57, 33],
-                vec![34],
-                vec![31, 24, 45, 19],
-                vec![49, 49, 36, 17],
-                vec![130, 19, 19],
-                vec![41, 29, 19, 17],
-                vec![31, 19, 19, 17],
-                vec![39, 8, 19, 17],
-            ]
-        );
     }
 }

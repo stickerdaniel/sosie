@@ -526,13 +526,7 @@ fn icon_at(items: &[Item]) -> Vec<(f32, f32)> {
     items
         .iter()
         .filter_map(|item| match item {
-            Item::Polygons { polygons, .. } => {
-                let low = |axis: usize| {
-                    let points = polygons.iter().flatten();
-                    points.map(|p| p[axis]).fold(f32::MAX, f32::min)
-                };
-                Some((low(0), low(1) - 2.0))
-            }
+            Item::Icon { place, .. } => Some((place.tx, place.ty)),
             _ => None,
         })
         .collect()

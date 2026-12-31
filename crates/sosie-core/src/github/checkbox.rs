@@ -13,7 +13,6 @@ pub(crate) fn primer(
     snap: impl Fn(f32) -> f32,
     checked: bool,
     pal: &Palette,
-    dpr: f32,
 ) -> Vec<Item> {
     let shape = Shape {
         rect,
@@ -51,8 +50,9 @@ pub(crate) fn primer(
             shape,
             color: pal.task_checked,
         },
-        Item::Polygons {
-            polygons: crate::paint::icon(PRIMER_CHECK, place, dpr),
+        Item::Icon {
+            path: PRIMER_CHECK,
+            place,
             color: pal.task_check,
         },
     ]

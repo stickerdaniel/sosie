@@ -3675,14 +3675,12 @@ fn sits_where_github_draws_it(file: &str) {
             }
             for icon in &page.icons {
                 let (left, top) = (icon.x.round(), (icon.y + page.page_y + 0.5).floor() - lift);
-                let inside = |[x, y]: [f32; 2]| {
-                    (-0.01..=16.01).contains(&(x - left)) && (-0.01..=16.01).contains(&(y - top))
-                };
-                let drawn = out.list.items.iter().any(|item| match item {
-                    Item::Polygons { polygons, color } => {
-                        *color == icon.rgba() && polygons.iter().flatten().all(|&p| inside(p))
-                    }
-                    _ => false,
+                let drawn = out.list.items.iter().any(|item| {
+                    matches!(item, Item::Icon { place, color, .. } if *color == icon.rgba()
+                        && near(place.tx, left)
+                        && near(place.ty, top)
+                        && place.sx == 1.0
+                        && place.sy == 1.0)
                 });
                 assert!(
                     drawn,

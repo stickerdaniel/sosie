@@ -84,6 +84,13 @@ fn near(a: Rect, b: impl Into<Rect>) -> bool {
         .all(|(x, y)| (x - y).abs() <= TOLERANCE)
 }
 
+const CARET_INK: Rect = Rect {
+    x: 4.427,
+    y: 7.0,
+    w: 7.146,
+    h: 3.896,
+};
+
 #[test]
 fn an_issue_comment_draws_last_edited_by_where_github_draws_it() {
     let fixture: Fixture = json(FIXTURE);
@@ -173,40 +180,37 @@ fn an_issue_comment_draws_last_edited_by_where_github_draws_it() {
                         .all(|(a, b)| a.0 == b.text && near(a.1, b.rect)),
             );
             let muted = hex(&rgb(css));
+            let mut clip = None;
             let carets: Vec<Rect> = out
                 .list
                 .items
                 .iter()
                 .filter_map(|item| match item {
-                    Item::Polygons { polygons, color } if *color == muted => {
-                        let points = polygons.iter().flatten();
-                        let xs = points.clone().map(|p| p[0]);
-                        let ys = points.map(|p| p[1]);
-                        let (x0, x1) = (
-                            xs.clone().fold(f32::MAX, f32::min),
-                            xs.fold(f32::MIN, f32::max),
-                        );
-                        let (y0, y1) = (
-                            ys.clone().fold(f32::MAX, f32::min),
-                            ys.fold(f32::MIN, f32::max),
-                        );
-                        Some(to(Rect {
-                            x: x0,
-                            y: y0,
-                            w: x1 - x0,
-                            h: y1 - y0,
+                    Item::ClipText { rect } => {
+                        clip = *rect;
+                        None
+                    }
+                    Item::Icon { place, color, .. } if *color == muted => {
+                        let ink = (place.tx + CARET_INK.x, place.tx + CARET_INK.x + CARET_INK.w);
+                        let shown = clip.map_or(ink, |c| (ink.0.max(c.x), ink.1.min(c.x + c.w)));
+                        (shown.1 > shown.0).then_some(to(Rect {
+                            x: shown.0,
+                            y: place.ty + CARET_INK.y,
+                            w: shown.1 - shown.0,
+                            h: CARET_INK.h,
                         }))
                     }
                     _ => None,
                 })
                 .collect();
-            let ink_x = (case.caret.x + 4.427).max(case.edits.x);
-            let ink_right = (case.caret.x + 4.427 + 7.146).min(case.edits.x + case.edits.w);
+            let ink_left = case.caret.x + CARET_INK.x;
+            let ink_x = ink_left.max(case.edits.x);
+            let ink_right = (ink_left + CARET_INK.w).min(case.edits.x + case.edits.w);
             let ink = (ink_right > ink_x).then_some(Rect {
                 x: ink_x,
-                y: case.caret.y + 7.0,
+                y: case.caret.y + CARET_INK.y,
                 w: ink_right - ink_x,
-                h: 3.896,
+                h: CARET_INK.h,
             });
             check(
                 "caret",

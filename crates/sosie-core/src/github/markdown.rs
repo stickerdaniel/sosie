@@ -1918,17 +1918,10 @@ impl<'a> Engine<'a> {
         let top = self.resolve(flow);
         let index = self.open_box("p", x, w, top);
         let height = laid.height.max(icon);
-        let polygons = octicon::polygons(
-            alert.icon,
-            icon / OCTICON_BOX,
-            x,
-            self.snap(top + (height - icon) / 2.0),
-            self.dpr,
-        );
-        self.items.push(Item::Polygons {
-            polygons,
-            color: alert.title,
-        });
+        let y = self.snap(top + (height - icon) / 2.0);
+        let scale = icon / OCTICON_BOX;
+        self.items
+            .push(octicon::item(alert.icon, scale, x, y, alert.title));
         let text_top = top + (height - laid.height) / 2.0;
         self.marker_at(&laid, text_top, &ctx);
         self.paint(&laid, &para, x + text_x, text_top);
@@ -2495,10 +2488,9 @@ impl<'a> Engine<'a> {
             w: FILE_COPY_ICON.w * s,
             h: FILE_COPY_ICON.h * s,
         });
-        self.items.push(Item::Polygons {
-            polygons: octicon::polygons(octicon::COPY, s, icon.x, icon.y, self.dpr),
-            color: self.pal.muted,
-        });
+        let color = self.pal.muted;
+        self.items
+            .push(octicon::item(octicon::COPY, s, icon.x, icon.y, color));
     }
 
     fn copy_button(&mut self, block: Rect) -> Rect {
@@ -2536,10 +2528,9 @@ impl<'a> Engine<'a> {
             color: self.pal.button_border,
         });
         let inset = COPY_BUTTON_ICON_INSET * s;
-        self.items.push(Item::Polygons {
-            polygons: octicon::polygons(octicon::COPY, s, rect.x + inset, rect.y + inset, self.dpr),
-            color: self.pal.muted,
-        });
+        let (x, y) = (rect.x + inset, rect.y + inset);
+        self.items
+            .push(octicon::item(octicon::COPY, s, x, y, self.pal.muted));
         self.items.push(Item::ClipText { rect: None });
         shown
     }
@@ -4714,10 +4705,9 @@ impl<'a> Engine<'a> {
                 color: *color,
             }),
             Ornament::Icon(paths, color) => {
-                self.items.extend(paths.iter().map(|d| Item::Polygons {
-                    polygons: octicon::polygons(d, rect.w / OCTICON_BOX, rect.x, rect.y, self.dpr),
-                    color: *color,
-                }));
+                let scale = rect.w / OCTICON_BOX;
+                let icon = |path: &&'static str| octicon::item(path, scale, rect.x, rect.y, *color);
+                self.items.extend(paths.iter().map(icon));
             }
             Ornament::Dot(color) => {
                 let shape = Shape {
@@ -6297,7 +6287,7 @@ impl<'a> Engine<'a> {
         };
         let checked = self.tree.attr(input, "checked").is_some();
         let snap = |v| self.snap(v);
-        let drawn = checkbox::primer(rect, at, snap, checked, self.pal, self.dpr);
+        let drawn = checkbox::primer(rect, at, snap, checked, self.pal);
         self.items.extend(drawn);
         self.geometry.checkboxes.push(Checkbox { rect, checked });
         self.task_nested(&nested, ctx, inner, (base, edge), outer)

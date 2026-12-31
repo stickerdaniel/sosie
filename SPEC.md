@@ -330,8 +330,7 @@ Both are lossless and decode to the pixmap byte for byte, checked by `encoded_im
 - Glyph curves: a quadratic or cubic curve is cut at its y extrema, and each part becomes 2 to 64 lines from its top to its bottom, stepped in 16.16 fixed point as in Skia's `SkAnalyticQuadraticEdge` and `SkAnalyticCubicEdge`.
   A line of a quadratic curve that falls 2 device px or more ends on a whole device row.
   In an outline that is not convex, each line starts where the line before it ended after the rounding.
-- Coverage of a glyph and of a shape in an SVG image: that of Skia's `SkScan_AAAPath.cpp` in integers, in `paint/walk.rs`.
-- Coverage of any other shape: analytic area coverage with 16 y-subsamples per pixel.
+- Coverage of a glyph and of a shape: that of Skia's `SkScan_AAAPath.cpp` in integers, in `paint/walk.rs`.
 - Glyphs: x quantized to 1/4 device px, baseline y rounded to the device pixel.
 - Mask gamma: Skia's preblend with contrast 0.2 and gamma 76/64, which is 1.2 rounded down to 1/64 as in Skia's `SkScalerContextRec::setDeviceGamma`.
   The table is chosen by the top 3 bits of the luminance `(r*54 + g*183 + b*19) >> 8`.
@@ -352,10 +351,11 @@ Both are lossless and decode to the pixmap byte for byte, checked by `encoded_im
 - Rounded rects: each corner has a horizontal and a vertical radius, as CSS `border-radius` does.
   When the radii along a side sum past its length, every radius shrinks by the smallest ratio of length to sum over the four sides, as CSS does.
   A corner with a zero radius is square.
-  Each round corner is one conic of weight √2/2 as in Skia, cut into halves until quadratic curves are within 1/4 device px of it, and `paint/curve.rs` turns those curves into lines.
-  A border's inner radii are the fitted outer radii minus `width`, each at least 0.
+  Each round corner is one conic of weight √2/2 as in Skia, cut into halves until quadratic curves are within 1/4 device px of it.
+  A border with a round corner is a stroke of `width` along its middle line when each corner is square or has one radius of at least `width`, as in Blink's `GraphicsContext::FillDRRect`.
+  Any other border is the area between two rounded rects, and its inner radii are the fitted outer radii minus `width`, each at least 0.
   Under an opaque border, the fill of a round box ends in the middle of the border, as Blink's `kBackgroundBleedShrinkBackground` does.
-- Icons: the path of an octicon becomes lines at its device size, with the same steps as a glyph.
+- Icons: the path of an octicon is a fill at its device size, as a `path` in an SVG image.
   An arc in it is one conic for each 120°, as in Skia's `SkPathBuilder::arcTo`.
 - Clipped fills: the fill's mask and the clip's mask cover the fill's device bounds, and each pixel takes `(a*b + 127) / 255` of both.
 - Open-left borders: one contour along the top, right and bottom of the rect, `width` thick, with the outer right radii fitted as for fills and the inner right radii reduced by `width`.
@@ -1045,7 +1045,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
 | Glyph row `floor(y × dpr + 0.5)`, glyph x in 1/4 device px | source | Skia `5eefbe51`, `src/core/SkGlyph.cpp:690` to 715, `src/core/SkGlyphRunPainter.cpp:125` to 150 |
 | Glyph curves become lines in Skia's steps, from top to bottom | source, captured | Skia `5eefbe51`, `src/core/SkAnalyticEdge.cpp`, `src/core/SkEdge.cpp`; `crates/sosie-core/tests/glyph-coverage.json`: 22 glyphs at 14 px in regular and in italic text, every pixel equal |
 | A round corner is a conic, cut into quadratic curves within 1/4 device px. A border of one width is a stroked rounded rect. | source, captured | Skia `5eefbe51`, `src/core/SkGeometry.cpp` (`SkConic::computeQuadPOW2`); Blink `GraphicsContext::FillDRRect`, `platform/graphics/graphics_context.cc`; the `borders-fills` pools of `tests/golden/synthetic/paint` |
-| The coverage of a shape in an SVG image, from row to row between its edges | source, captured | Skia `5eefbe51`, `src/core/SkScan_AAAPath.cpp`, `src/core/SkAnalyticEdge.cpp`, `src/core/SkEdgeBuilder.cpp`; `fills.svg`, `edges.svg` and `cuts.svg` in `tests/fixtures/svg` |
+| The coverage of a shape, from row to row between its edges | source, captured | Skia `5eefbe51`, `src/core/SkScan_AAAPath.cpp`, `src/core/SkAnalyticEdge.cpp`, `src/core/SkEdgeBuilder.cpp`; `fills.svg`, `edges.svg` and `cuts.svg` in `tests/fixtures/svg` |
 | Glyph edge y snapped to 1/4 device px with halves rounded down the page | source, captured | Skia `5eefbe51`, `src/core/SkAnalyticEdge.h:52`; `tests/golden/synthetic/rows`: 1,248 of 1,248 first rows |
 | A glyph whose outline is one upright rectangle covers its pixels exactly when its pixel box is 3 to 32 px wide and, with rows padded to 4 bytes, holds at most 1,024 bytes. Coverage below 8 of 255 is 0 and above 247 is 255. Other glyphs snap as in the row above. | source, captured | Skia `try_blit_fat_anti_rect` in `src/core/SkScan_AAAPath.cpp`; `crates/sosie-core/tests/glyph-coverage.json`: 180 cases of `−`, `-`, `_`, `|`, `l` and `.` within 1 of 255 levels, captured by `tools/oracle/capture-glyph-coverage.sh` |
 | A bold or italic glyph of a regular face: its outline on the grid of 1/64 device px leans by 1/4. The bold stroke runs along it at the CSS size and joins it under the nonzero rule. | source, captured | Skia `useStrokeForFakeBold` in `src/core/SkScalerContext.cpp` and `SkStroke::strokePath` in `src/core/SkStroke.cpp`; `crates/sosie-core/tests/glyph-coverage.json`: 19 glyphs at 14 px within 7 of 255 levels, except `►` in bold italic and `あ` in bold within 25 |

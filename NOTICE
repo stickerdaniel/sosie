@@ -27,9 +27,6 @@ Adapted
                         in Chromium 141
   color.rs              from color.rs, Rgba::rgba constructor removed,
                         parse_hex builds the struct directly
-  paint/coverage.rs     from paint/coverage.rs, mask_transformed removed,
-                        mask and SUBSAMPLES limited to tests, each row
-                        handed out in runs of one coverage
   paint/encode.rs       from paint/encode.rs, encode_png_best removed,
                         PNG compressed by paint/png_stream.rs, a fast PNG
                         mode with Paeth filters and a checked encode entry
@@ -50,7 +47,8 @@ Adapted
                         mask with its clip's coverage mask, written for sosie
   paint/glyph.rs        from paint/glyph.rs, coverage from paint/walk.rs,
                         embedded Skia mask gamma tables
-  paint/shapes.rs       from paint/shapes.rs, squircles removed
+  paint/shapes.rs       from paint/shapes.rs, squircles removed, corners
+                        from conics as in Skia, and round borders as strokes
 
 html5ever
 

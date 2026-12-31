@@ -1,7 +1,6 @@
 // Adapted from xeet (github.com/rauchg/xeet) at 095ba15, Apache-2.0; changes are listed in NOTICE.
 
 mod arrived;
-mod coverage;
 mod curve;
 mod emoji;
 mod encode;
@@ -30,7 +29,6 @@ pub(crate) use glyph::intercept;
 pub use images::{decode as decode_image, decode_media, media_cost, mip, Bitmap, ImageError};
 pub(crate) use images::{decode_scaled, media_info, mip_size, MediaInfo};
 use sampler::{Tap, Upright};
-pub(crate) use shapes::icon;
 use std::fmt;
 use std::ops::Range;
 pub(crate) use svg::{
@@ -414,6 +412,11 @@ impl Renderer<'_> {
                 width,
                 color,
             } => self.open_left_border(*rect, *right_radius, clip, *width, *color),
+            Item::Icon { path, place, color } => {
+                if let Some(p) = svg::icon(path, place.post_scale(self.dpr, self.dpr)) {
+                    self.fill(&p, *color, FillRule::Winding);
+                }
+            }
             Item::Polygons { polygons, color } => {
                 if let Some(p) = shapes::polygons(polygons, self.dpr) {
                     self.fill(&p, *color, FillRule::Winding);
@@ -780,4 +783,48 @@ fn visible(origin: i64, len: u32, extent: i64) -> std::ops::Range<i64> {
     let start = origin.saturating_neg().clamp(0, len as i64);
     let end = extent.saturating_sub(origin).clamp(0, len as i64);
     start..end.max(start)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::display::Notdef;
+    use crate::fonts::FamilyList;
+    use skrifa::MetadataProvider;
+
+    #[test]
+    fn a_missing_character_shows_only_where_its_ink_is_in_the_clip() {
+        let fonts = Fonts::new();
+        let face = fonts.primary(&FamilyList::parse("Noto Sans"), 400, false);
+        let ring = fonts.expect(face).font_ref().charmap().map('O').unwrap();
+        let shown = |x: f32| {
+            let clip = Rect {
+                x,
+                y: 24.0,
+                w: 4.0,
+                h: 4.0,
+            };
+            let letter = Item::Glyphs {
+                face,
+                size: 40.0,
+                color: Rgba::BLACK,
+                x: 10.0,
+                baseline: 40.0,
+                glyphs: vec![GlyphPos {
+                    id: ring.to_u32(),
+                    x: 0.0,
+                    y: 0.0,
+                }],
+                notdef: vec![Notdef {
+                    ch: 'O',
+                    glyph: 0,
+                    advance: 31.0,
+                }],
+            };
+            let items = [Item::ClipText { rect: Some(clip) }, letter];
+            visible_notdef(&fonts, &items, 1.0, (60, 60))
+        };
+        assert_eq!(shown(12.0), ['O']);
+        assert!(shown(24.0).is_empty());
+    }
 }

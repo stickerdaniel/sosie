@@ -2,6 +2,7 @@ use crate::color::Rgba;
 use crate::fonts::FaceId;
 use crate::paint::{floor64, Bitmap};
 use std::sync::Arc;
+use tiny_skia::Transform;
 
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
 pub struct Rect {
@@ -125,6 +126,11 @@ pub enum Item {
         right_radius: f32,
         clip: Shape,
         width: f32,
+        color: Rgba,
+    },
+    Icon {
+        path: &'static str,
+        place: Transform,
         color: Rgba,
     },
     Polygons {
@@ -283,6 +289,7 @@ impl Item {
                 *rect = rect.moved(dx, dy);
                 *clip = clip.moved(dx, dy);
             }
+            Item::Icon { place, .. } => *place = place.post_translate(dx, dy),
             Item::Polygons { polygons, .. } => {
                 for p in polygons.iter_mut().flatten() {
                     p[0] += dx;

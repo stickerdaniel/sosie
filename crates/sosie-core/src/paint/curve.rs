@@ -26,48 +26,6 @@ pub(super) fn shift(dx: i64, dy: i64) -> u32 {
     (u64::BITS - (((distance + 16) >> 5) as u64).leading_zeros()) >> 1
 }
 
-fn slope(from: Fixed, to: Fixed) -> Option<i64> {
-    let dy = dot6(to[1] - from[1]);
-    (dy != 0).then(|| (dot6(to[0] - from[0]) << 16) / dy)
-}
-
-fn row(y: f32) -> f32 {
-    (y * 4.0 + 0.5).floor() / 4.0
-}
-
-pub(super) fn flatten(figure: &Figure) -> Option<Path> {
-    let carry = !figure.convex;
-    let mut out = PathBuilder::new();
-    let mut last = (0.0, 0.0);
-    for segment in figure.segments() {
-        let at = |p: tiny_skia::Point| (p.x, p.y);
-        match segment {
-            PathSegment::MoveTo(p) => {
-                out.move_to(p.x, row(p.y));
-                last = at(p);
-            }
-            PathSegment::LineTo(p) => {
-                out.line_to(p.x, row(p.y));
-                last = at(p);
-            }
-            PathSegment::QuadTo(c, p) => {
-                for part in chop_quad([last, at(c), at(p)]) {
-                    lines(&mut out, part, |p| quad_steps(p, carry));
-                }
-                last = at(p);
-            }
-            PathSegment::CubicTo(a, b, p) => {
-                for part in chop_cubic([last, at(a), at(b), at(p)]) {
-                    lines(&mut out, part, |p| cubic_steps(p, carry));
-                }
-                last = at(p);
-            }
-            PathSegment::Close => out.close(),
-        }
-    }
-    out.finish()
-}
-
 pub(super) enum Part {
     Line([Point; 2]),
     Quad([Point; 3]),
@@ -386,95 +344,10 @@ pub(super) fn convex(points: &[tiny_skia::Point]) -> bool {
     true
 }
 
-fn quad_steps(p: [Point; 3], carry: bool) -> Vec<Fixed> {
-    let [a, b, c] = p.map(dot8);
-    let bend = [0, 1].map(|k| (2 * b[k] - a[k] - c[k]) >> 2);
-    let shift = shift(bend[0], bend[1]).clamp(1, MAX_SHIFT);
-    let second = [0, 1].map(|k| (a[k] - 2 * b[k] + c[k]) << 9);
-    let mut d = [0, 1].map(|k| (((b[k] - a[k]) << 10) + (second[k] >> shift)) >> 2);
-    let dd = second.map(|v| (v >> (shift - 1)) >> 2);
-    let last = [c[0] << 8, snap(c[1] << 8)];
-    let mut at = [a[0] << 8, snap(a[1] << 8)];
-    let mut end = at;
-    let mut out = vec![end];
-    for left in (0..1 << shift).rev() {
-        let mut next = last;
-        let snapped = if left == 0 {
-            last
-        } else {
-            let step = d.map(|v| v >> (shift - 1));
-            next = [at[0] + step[0], at[1] + step[1]];
-            let steep = step[1].abs() >= 2 * ONE && d[1].abs() << 6 > d[0].abs();
-            d = [d[0] + dd[0], d[1] + dd[1]];
-            if steep {
-                let y = last[1].min((next[1] + ONE / 2) >> 16 << 16);
-                let along = slope(end, next).map_or(0, |s| (s * (next[1] - y)) >> 16);
-                [next[0] - along, y]
-            } else {
-                [next[0], last[1].min(snap(next[1]))]
-            }
-        };
-        if let Some(s) = slope(end, snapped) {
-            end = if carry {
-                [end[0] + ((s * (snapped[1] - end[1])) >> 16), snapped[1]]
-            } else {
-                snapped
-            };
-            out.push(end);
-        }
-        at = next;
-    }
-    out.push(last);
-    out
-}
-
 pub(super) fn from_line(a: i64, b: i64, c: i64, d: i64) -> i64 {
     let one = ((a * 8 - b * 15 + 6 * c + d) * 19) >> 9;
     let two = ((a + 6 * b - c * 15 + d * 8) * 19) >> 9;
     one.abs().max(two.abs())
-}
-
-fn cubic_steps(p: [Point; 4], carry: bool) -> Vec<Fixed> {
-    let [a, b, c, e] = p.map(dot8);
-    let bend = [0, 1].map(|k| from_line(a[k], b[k], c[k], e[k]));
-    let shift = (shift(bend[0], bend[1]) + 1).min(MAX_SHIFT);
-    let (up, down) = if shift < 4 {
-        (10 - shift, 0)
-    } else {
-        (6, shift - 4)
-    };
-    let first = [0, 1].map(|k| (3 * (b[k] - a[k])) << up);
-    let second = [0, 1].map(|k| (3 * (a[k] - 2 * b[k] + c[k])) << up);
-    let third = [0, 1].map(|k| (e[k] + 3 * (b[k] - c[k]) - a[k]) << up);
-    let mut d = [0, 1].map(|k| (first[k] + (second[k] >> shift) + (third[k] >> (2 * shift))) >> 2);
-    let mut dd = [0, 1].map(|k| (2 * second[k] + ((3 * third[k]) >> (shift - 1))) >> 2);
-    let ddd = third.map(|v| ((3 * v) >> (shift - 1)) >> 2);
-    let last = [e[0] << 8, snap(e[1] << 8)];
-    let mut at = [a[0] << 8, snap(a[1] << 8)];
-    let mut row = at[1];
-    let mut out = vec![at];
-    for left in (0..1 << shift).rev() {
-        let mut next = last;
-        if left > 0 {
-            next = [0, 1].map(|k| at[k] + (d[k] >> down));
-            d = [0, 1].map(|k| d[k] + (dd[k] >> shift));
-            dd = [0, 1].map(|k| dd[k] + ddd[k]);
-        }
-        next[1] = next[1].max(at[1]);
-        let y = snap(next[1]);
-        let line = [next[0], y.min(last[1])];
-        if let Some(s) = slope([at[0], row], line).filter(|_| carry) {
-            next[0] = at[0] + ((s * (line[1] - row)) >> 16);
-        }
-        row = line[1];
-        out.push([next[0], row]);
-        if y > last[1] {
-            break;
-        }
-        at = next;
-    }
-    out.push(last);
-    out
 }
 
 fn mix(a: Point, b: Point, t: f32) -> Point {

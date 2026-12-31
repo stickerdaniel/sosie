@@ -294,8 +294,11 @@ fn arrow(p: &mut Painter<'_>, collapsed: bool, x: f32, y: f32, color: Rgba) {
     } else {
         Transform::from_row(0.0, 1.0, -1.0, 0.0, x + ICON, y)
     };
-    let polygons = crate::paint::icon(octicon::CHEVRON_RIGHT, place, p.dpr);
-    p.items.push(Item::Polygons { polygons, color });
+    p.items.push(Item::Icon {
+        path: octicon::CHEVRON_RIGHT,
+        place,
+        color,
+    });
 }
 
 fn avatar_image(

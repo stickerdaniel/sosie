@@ -1,10 +1,10 @@
 // Adapted from xeet (github.com/rauchg/xeet) at 095ba15, Apache-2.0; changes are listed in NOTICE.
 
-use super::curve::{self, Figure};
+use super::curve::Figure;
 use super::svg;
 use crate::display::{Corner, Radii, Rect, Shape};
 use std::f32::consts::FRAC_1_SQRT_2;
-use tiny_skia::{Path, PathBuilder, PathSegment, Rect as SkRect, Transform};
+use tiny_skia::{PathBuilder, Rect as SkRect};
 
 const CONIC_TOLERANCE: f32 = 0.25;
 const MAX_LEVEL: u32 = 5;
@@ -23,23 +23,12 @@ pub(crate) fn scale_radii(w: f32, h: f32, r: Radii) -> Radii {
     r.map(|v| v * f)
 }
 
-#[derive(Clone, Copy, PartialEq)]
-enum Contour {
-    Filled,
-    Ring,
-    Stroked,
-}
-
 pub(super) fn path(shape: &Shape) -> Option<Figure> {
-    contour(shape, Contour::Filled)
-}
-
-fn contour(shape: &Shape, kind: Contour) -> Option<Figure> {
     let rect = shape.rect;
     if !rect.w.is_finite() || !rect.h.is_finite() || rect.w <= 0.0 || rect.h <= 0.0 {
         return None;
     }
-    round_rect(rect, scale_radii(rect.w, rect.h, shape.radii), kind)
+    round_rect(rect, scale_radii(rect.w, rect.h, shape.radii))
 }
 
 pub(super) fn ring(outer: &Shape, inner: &Shape) -> Option<Figure> {
@@ -48,11 +37,6 @@ pub(super) fn ring(outer: &Shape, inner: &Shape) -> Option<Figure> {
     let stroked = [tl, tr, br, bl]
         .iter()
         .all(|c| c.x == c.y && (c.x == 0.0 || c.x >= width));
-    let kind = if stroked {
-        Contour::Stroked
-    } else {
-        Contour::Ring
-    };
     if stroked && outer.radii != Radii::default() && outer.rect.w > width && outer.rect.h > width {
         let r = outer.rect;
         let half = width * 0.5;
@@ -62,9 +46,9 @@ pub(super) fn ring(outer: &Shape, inner: &Shape) -> Option<Figure> {
         return svg::border(sides, radii, width);
     }
     let mut p = PathBuilder::new();
-    let outer = contour(outer, kind)?;
+    let outer = path(outer)?;
     p.push_path(&outer);
-    if let Some(inner) = contour(inner, kind) {
+    if let Some(inner) = path(inner) {
         p.push_path(&inner);
     }
     p.finish().map(Figure::from)
@@ -139,17 +123,6 @@ impl Conic {
             p.quad_to(bend.0, bend.1, end.0, end.1);
         }
     }
-
-    fn stroke(self, p: &mut PathBuilder, level: u32) {
-        if level == 0 || self.miss() <= CONIC_TOLERANCE {
-            let [_, bend, end] = self.points;
-            p.quad_to(bend.0, bend.1, end.0, end.1);
-        } else {
-            for half in self.halves() {
-                half.stroke(p, level - 1);
-            }
-        }
-    }
 }
 
 fn between(from: f32, at: f32, to: f32) -> bool {
@@ -163,25 +136,6 @@ pub(crate) fn scale_rect(r: Rect, dpr: f32) -> Rect {
         w: r.w * dpr,
         h: r.h * dpr,
     }
-}
-
-pub(crate) fn icon(d: &str, place: Transform, dpr: f32) -> Vec<Vec<[f32; 2]>> {
-    let mut out: Vec<Vec<[f32; 2]>> = Vec::new();
-    let place = place.post_scale(dpr, dpr);
-    let path = svg::icon(d, place);
-    let lines = path.and_then(|p| curve::flatten(&p));
-    for segment in lines.iter().flat_map(Path::segments) {
-        match segment {
-            PathSegment::MoveTo(p) => out.push(vec![[p.x / dpr, p.y / dpr]]),
-            PathSegment::LineTo(p) => {
-                if let Some(contour) = out.last_mut() {
-                    contour.push([p.x / dpr, p.y / dpr]);
-                }
-            }
-            _ => {}
-        }
-    }
-    out
 }
 
 pub(super) fn polygons(polygons: &[Vec<[f32; 2]>], dpr: f32) -> Option<Figure> {
@@ -202,7 +156,7 @@ pub(super) fn rect_path(r: Rect) -> Option<Figure> {
     SkRect::from_xywh(r.x, r.y, r.w, r.h).map(|r| PathBuilder::from_rect(r).into())
 }
 
-fn round_rect(r: Rect, radii: Radii, kind: Contour) -> Option<Figure> {
+fn round_rect(r: Rect, radii: Radii) -> Option<Figure> {
     let radii = Radii {
         tl: square(radii.tl),
         tr: square(radii.tr),
@@ -228,12 +182,9 @@ fn round_rect(r: Rect, radii: Radii, kind: Contour) -> Option<Figure> {
                 points: [from, corner, to],
                 weight: FRAC_1_SQRT_2,
             };
-            match kind {
-                Contour::Stroked => arc.stroke(&mut p, MAX_LEVEL),
-                _ => arc.fill(&mut p),
-            }
+            arc.fill(&mut p);
         }
     }
     p.close();
-    Some(Figure::new(p.finish()?, kind == Contour::Filled))
+    Some(Figure::new(p.finish()?, true))
 }

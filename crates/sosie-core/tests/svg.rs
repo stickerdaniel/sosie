@@ -3996,6 +3996,15 @@ fn a_shape_with_a_fallback_is_a_part_of_its_faded_group() {
 }
 
 #[test]
+fn gradients_have_the_dither_pattern_of_chromium() {
+    off_from_chromium("gradient-dither", |name, _, _, off| {
+        let differ = off.iter().filter(|off| **off > 0).count();
+        assert!(differ * 3000 <= off.len(), "{name}: {differ} px");
+        assert!(off.iter().all(|off| *off <= 1), "{name}");
+    });
+}
+
+#[test]
 fn rules_and_declarations_end_where_they_do_in_chromium() {
     every_channel_is_within(2, "rule-ends");
 }

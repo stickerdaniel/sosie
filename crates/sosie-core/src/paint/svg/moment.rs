@@ -125,7 +125,7 @@ pub(super) fn keyframes(
         let plain: Vec<&str> = plain.collect();
         let body = &plain.join(";");
         let start = decls.len();
-        style::declarations(body, style::Origin::Sheet, decls);
+        style::declarations(syntax::items(body, true), style::Origin::Sheet, decls);
         let own = start..decls.len();
         out.lost |= decls[own.clone()].iter().any(|d| d.missing) || unknown(body);
         for prop in decls[own.clone()].iter().map(|d| d.prop) {

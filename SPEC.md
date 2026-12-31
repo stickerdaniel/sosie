@@ -400,7 +400,7 @@ sosie reads the colors of `sRGB`, Display P3 and BT.2020 with the curves of `sRG
 A `gAMA` within 5 % of 1/2.2 without `cHRM` counts as sRGB, as in Chromium.
 A profile with tables, with PQ or HLG, over 1 MiB, or of a CMYK image is not applied and adds `unsupported-element` with `img[color-profile]`.
 A GIF's profile has no effect in Chromium either.
-An SVG may hold at most 100,000 elements, match its elements against its style rules at most 1,048,576 times, with `g > rect` as two rules, nest at most 128 deep, also through its `use` references and masks, and visit at most 131,072 elements with its `use` references followed 8 deep.
+An SVG may hold at most 100,000 elements, match its elements against its style rules at most 1,048,576 times, with `g > rect` as two rules and `&` as one more for each selector around it, nest at most 128 deep, also through its `use` references and masks, and visit at most 131,072 elements with its `use` references followed 8 deep.
 Its coverage work, the covered area plus 16 units for each pixel row an edge crosses, once more for each factor of 16 in the mean number of edges in a row, the area of a turned image or an image in a pattern once more, its layer and blur work, 8 units for each pixel of a turned blur, 4 units for each pixel column or row of a line at most 1 device px wide, or 16 with a gradient or a pattern, 16 units for each attribute, style value and text byte of every visited element, 16 units for each byte it parses, 200 units for each step of a gradient in Oklab, for each emoji 16,384 units and 8 to 16 for each device pixel of its em square, 1,024 units for each dash, 1 for each number in the dash list of a shape, 128 units for each chord that measures a shape with dashes, 128 units for each part sosie tries for the outline of a stroked curve, and the decoded size of its embedded images stay within 268,435,456 units and within what is left of the 256 MiB work budget, which all SVGs of one render share, and its layers, clips, masks and embedded images share the 256 MiB decode budget.
 The search for the boxes of its layers has one eighth of both limits on top, and past that a layer has the box of the clip around it.
 The natural size lookup reads the whole SVG and charges 16 units per input byte before it.
@@ -678,6 +678,10 @@ The result holds the display list, a report (width, height, warnings, clipped li
   `a_letter_size_without_a_unit_counts_where_chromium_reads_it` checks 13 of 67 measured values.
   A selector has a type, classes, an id and `:root`, or several of these with a space, `>`, `+` or `~` between them.
   `a_selector_with_several_parts_has_the_elements_of_chromium` checks 28 selectors.
+  A rule may be in another rule, at most 8 deep, also with a condition such as `@media` around it or in it.
+  There `&` is the selector list around it with the highest specificity of that list, and a selector without `&` starts below it.
+  A declaration after a nested rule comes after that rule, and `&` outside of a rule is the root.
+  `rules_in_rules_have_the_elements_of_chromium` compares 160 style sheets of `nested-rules.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is equal.
   `font` in a rule or a `style` sets `font-style`, `font-weight`, `font-size` and `font-family` and resets the other font properties, and a later one of them wins.
   `the_short_form_font_has_the_parts_of_chromium` checks 26 valid values and 22 without an effect.
   A system font such as `caption` adds `svg[font]`.

@@ -100,17 +100,29 @@ pub(super) fn rules(css: &str) -> impl Iterator<Item = (&str, &str)> {
 }
 
 pub(super) fn items(css: &str, nested: bool) -> impl Iterator<Item = &str> {
+    parts(css, nested).filter_map(|(item, body)| body.is_none().then_some(item))
+}
+
+fn is_custom(item: &str) -> bool {
+    let in_name = |c: char| !c.is_ascii() || in_word(&(c as u8)) || c == '\\';
+    let name = item.strip_prefix("--");
+    name.is_some_and(|rest| {
+        rest.trim_start_matches(in_name)
+            .trim_start()
+            .starts_with(':')
+    })
+}
+
+pub(super) fn parts(css: &str, nested: bool) -> impl Iterator<Item = (&str, Option<&str>)> {
     let mut rest = css;
-    std::iter::from_fn(move || loop {
+    std::iter::from_fn(move || {
         rest = rest.trim_start_matches(|c: char| c == ';' || c.is_ascii_whitespace());
         (!rest.is_empty()).then_some(())?;
-        let blocks = rest.starts_with('@') || nested && !rest.starts_with("--");
+        let blocks = rest.starts_with('@') || nested && !is_custom(rest);
         let ends: &[u8] = if blocks { b"{;" } else { b";" };
         let (item, after) = rest.split_at(until(rest, ends));
-        let skipped = block(after);
-        rest = skipped.map_or(after, |(_, after)| after);
-        if skipped.is_none() {
-            return Some(item);
-        }
+        let block = block(after);
+        rest = block.map_or(after, |(_, after)| after);
+        Some((item.trim_end(), block.map(|(body, _)| body)))
     })
 }

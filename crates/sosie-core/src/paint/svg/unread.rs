@@ -98,11 +98,12 @@ const IDLE: [&str; 10] = [
     "transparent",
     "unset",
 ];
-pub(super) const LENGTHS: [&str; 24] = [
+pub(super) const LENGTHS: [&str; 25] = [
     "cx",
     "cy",
     "dx",
     "dy",
+    "fr",
     "fx",
     "fy",
     "height",

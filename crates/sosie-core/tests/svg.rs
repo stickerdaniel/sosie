@@ -250,6 +250,11 @@ fn an_invalid_or_a_negative_radius_is_that_of_chromium() {
 }
 
 #[test]
+fn gradients_with_two_circles_or_no_length_are_those_of_chromium() {
+    every_channel_is_within(3, "cones");
+}
+
+#[test]
 fn a_transform_between_unlike_lists_is_that_of_chromium() {
     every_channel_is_within(3, "mixes");
 }

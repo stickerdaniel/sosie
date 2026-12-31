@@ -754,6 +754,12 @@ The result holds the display list, a report (width, height, warnings, clipped li
   Colors are hex values, names, `rgb()`, `hsl()`, `hwb()`, `lab()`, `lch()`, `oklab()`, `oklch()` and `color()` with `srgb`, `srgb-linear`, `display-p3` or `rec2020`.
   sosie converts each to sRGB and clips each channel, as Chromium 141 does on an sRGB page.
   When a gradient has a stop in `lab()`, `lch()`, `oklab()`, `oklch()` or `color()`, its stops mix in Oklab, in 256 steps per pair of stops, and otherwise in sRGB.
+  A `radialGradient` goes from a circle at `fx` and `fy` with the radius `fr` to the one at `cx` and `cy` with the radius `r`, as Skia's two-point conical gradient.
+  When neither circle is inside the other, the pixels outside the cone around both have no color.
+  When the start and the end of a gradient are less than 1/32768 apart, `pad` is the color of the last stop, and `reflect` and `repeat` are the mean of all stops.
+  When `fr` is also equal to `r`, `pad` has the first color inside the circle and the last one outside.
+  A gradient has its fallback color, or none without one, on a shape with no width or no height when its units are those of the box, and everywhere when its `gradientTransform` has no area.
+  `gradients_with_two_circles_or_no_length_are_those_of_chromium` compares 83 shapes of `cones.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 3 levels.
   A declaration with an invalid color, such as `stop-color: none`, counts as absent, so the one before it or the attribute applies.
   The same holds for a valid color sosie cannot read, and it adds `unsupported-element` with `svg[fill]`, `svg[stroke]`, `svg[stop-color]`, `svg[flood-color]` or `svg[color]`, as `a_color_sosie_cannot_read_adds_a_warning` checks.
   `svg_colors_match_chromium` keeps every channel of 218 swatches and 6 gradients within 6 levels of Chromium.

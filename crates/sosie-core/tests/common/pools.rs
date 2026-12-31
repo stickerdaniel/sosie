@@ -46,7 +46,7 @@ pub fn count_off(ours: &[u8], theirs: &[u8], mask: &[bool], tolerance: u8) -> (u
 }
 
 struct Pool {
-    limit: f64,
+    limits: [f64; 2],
     captures: usize,
     off: Off,
     worst: (f64, String),
@@ -60,16 +60,15 @@ pub struct Pools {
 
 impl Pools {
     pub fn add(&mut self, kind: &str, pool: &str, capture: &str, off: Off) {
-        let limit = POOL_LIMITS
+        let (_, gate, strict) = *POOL_LIMITS
             .iter()
-            .find(|(k, _)| *k == kind)
-            .unwrap_or_else(|| panic!("no limit for {kind}"))
-            .1;
+            .find(|(k, ..)| *k == kind)
+            .unwrap_or_else(|| panic!("no limit for {kind}"));
         let pool = self.pools.entry(pool.to_string()).or_insert(Pool {
-            limit,
+            limits: [gate, strict],
             captures: 0,
             off: Off::default(),
-            worst: (0.0, String::new()),
+            worst: (0.0, "none".to_string()),
         });
         pool.captures += 1;
         pool.off.gate += off.gate;
@@ -94,15 +93,16 @@ impl Pools {
         super::write_report(name, &json!({ "captures": captures, "more": more }));
         for (name, pool) in &self.pools {
             let Pool {
-                limit, off, worst, ..
+                limits, off, worst, ..
             } = pool;
             println!(
-                "{name:44} gate {:.4} % strict {:.4} % worst {:.4} % ({}) limit {:.4} %",
+                "{name:44} gate {:.4} % strict {:.4} % worst {:.4} % ({}) limits {:.4} / {:.4} %",
                 100.0 * off.ratio(),
                 100.0 * off.strict_ratio(),
                 100.0 * worst.0,
                 worst.1,
-                100.0 * limit
+                100.0 * limits[0],
+                100.0 * limits[1]
             );
         }
         let mut sorted: Vec<_> = self.captures.iter().collect();
@@ -152,10 +152,13 @@ impl Pools {
     }
 
     pub fn above(&self) -> Vec<String> {
-        let pools = self
-            .pools
-            .iter()
-            .map(|(name, p)| (name, p.off.ratio(), p.limit));
+        let pools = self.pools.iter().flat_map(|(name, p)| {
+            let ratios = [p.off.ratio(), p.off.strict_ratio()];
+            ratios
+                .into_iter()
+                .zip(p.limits)
+                .map(move |(ratio, limit)| (name, ratio, limit))
+        });
         let captures = self.captures.iter().map(|(c, r)| (c, *r, CAPTURE_LIMIT));
         pools
             .chain(captures)

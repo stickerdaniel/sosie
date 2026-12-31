@@ -1222,21 +1222,33 @@ fn review_pages_within_the_gates() {
 
 #[test]
 fn a_pool_above_its_limit_fails_whatever_the_other_pools_hold() {
-    let limit = POOL_LIMITS.iter().find(|(k, _)| *k == "review").unwrap().1;
-    let off = |share: f64| Off {
-        gate: (limit * share * 1e9) as u64,
-        strict: 0,
+    let (_, gate, strict) = *POOL_LIMITS.iter().find(|(k, ..)| *k == "review").unwrap();
+    let off = |share: [f64; 2]| Off {
+        gate: (gate * share[0] * 1e9) as u64,
+        strict: (strict * share[1] * 1e9) as u64,
         pixels: 1_000_000_000,
     };
     let mut pools = Pools::default();
-    pools.add("review", "review/posted/review/dark", "a", off(1.01));
+    pools.add("review", "review/posted/review/dark", "a", off([1.01, 0.0]));
+    pools.add(
+        "review",
+        "review/posted/review/light",
+        "d",
+        off([0.0, 1.01]),
+    );
     for key in ["b", "c"] {
-        pools.add("review", "review-tasks/posted/review/dark", key, off(0.5));
+        pools.add(
+            "review",
+            "review-tasks/posted/review/dark",
+            key,
+            off([0.5, 0.5]),
+        );
     }
     let above = pools.above();
-    assert_eq!(above.len(), 1, "{above:?}");
-    assert!(
-        above[0].starts_with("review/posted/review/dark"),
+    let names: Vec<_> = above.iter().filter_map(|a| a.split(':').next()).collect();
+    assert_eq!(
+        names,
+        ["review/posted/review/dark", "review/posted/review/light"],
         "{above:?}"
     );
 }

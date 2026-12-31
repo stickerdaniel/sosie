@@ -1,6 +1,7 @@
 // Adapted from xeet (github.com/rauchg/xeet) at 095ba15, Apache-2.0; changes are listed in NOTICE.
 
-use super::{coverage, curve};
+use super::curve::Figure;
+use super::walk;
 use crate::color::Rgba;
 use crate::fonts::{Face, FaceId, Fonts, Synthetic};
 use skrifa::instance::{LocationRef, Size};
@@ -123,11 +124,8 @@ pub(crate) fn drawn_or_box(face: &Face, glyph: u32, size: f32) -> Option<Path> {
 }
 
 fn outline(face: &Face, style: Synthetic, glyph: u32, size: f32, scale: f32) -> Option<Path> {
-    match contours(face, style, glyph, size, scale) {
-        Some(path) => curve::flatten(&path.into()),
-        None if glyph == 0 => synthetic_notdef(&face.font_ref(), size),
-        None => None,
-    }
+    let empty = || (glyph == 0).then(|| synthetic_notdef(&face.font_ref(), size))?;
+    contours(face, style, glyph, size, scale).or_else(empty)
 }
 
 fn drawn(face: &Face, glyph: u32, size: f32) -> Option<Path> {
@@ -564,10 +562,10 @@ fn rasterize(
     } else {
         path.transform(Transform::from_scale(stretch, 1.0))?
     };
-    cover(&path, fx)
+    cover(path, fx)
 }
 
-fn cover(path: &Path, fx: f32) -> Option<Bitmap> {
+fn cover(path: Path, fx: f32) -> Option<Bitmap> {
     let bounds = path.bounds();
     let left = (bounds.left() + fx).floor();
     let top = bounds.top().floor();
@@ -576,7 +574,15 @@ fn cover(path: &Path, fx: f32) -> Option<Bitmap> {
     if w == 0 || h == 0 || w > 4096 || h > 4096 {
         return None;
     }
-    let data = coverage::mask_small(path, w, h, FillRule::Winding, left - fx, top)?;
+    let figure = Figure::from(path).moved(fx - left, -top)?;
+    let area = walk::Area {
+        left: 0,
+        top: 0,
+        w,
+        h,
+    };
+    let sides = [0.0, 0.0, w as f32, h as f32];
+    let (data, _) = walk::cover(&figure, FillRule::Winding, &area, sides, false, false);
     Some(Bitmap {
         w,
         h,

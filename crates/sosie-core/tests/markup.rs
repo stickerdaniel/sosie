@@ -9,9 +9,7 @@ use sosie_core::github::{
     body_text, render_markdown, render_thread, Dispatch, Impact, Instant, Origin, Person, Thread,
     Warning, WarningCode,
 };
-use sosie_core::{
-    rasterize, DisplayList, FaceId, Fonts, Item, Limits, Pixmap, Rect, Rgba, Shape, Theme,
-};
+use sosie_core::{rasterize, DisplayList, FaceId, Fonts, Item, Limits, Pixmap, Rect, Theme};
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -619,31 +617,27 @@ fn each_line_moves_the_skip_band_with_its_subpixel_top() {
             ..Options::new(800.0, Theme::Light)
         };
         let list = render_markdown(&fonts, &html, &opts).unwrap().list;
-        let mut rows: Vec<(Rect, Rgba)> = Vec::new();
+        let mut rows: Vec<(Rect, usize)> = Vec::new();
         let mut full = list.clone();
-        full.items.retain(|i| match i {
-            Item::Fill { shape, color } if shape.rect.h == 1.0 => {
-                let r = shape.rect;
-                match rows.iter_mut().find(|(row, _)| row.y == r.y) {
-                    Some((row, _)) => {
-                        let right = (row.x + row.w).max(r.x + r.w);
-                        row.x = row.x.min(r.x);
-                        row.w = right - row.x;
+        full.items.clear();
+        for item in &list.items {
+            match item {
+                Item::Fill { shape, .. } if shape.rect.h == 1.0 => {
+                    let r = shape.rect;
+                    let Some((row, at)) = rows.iter_mut().find(|(row, _)| row.y == r.y) else {
+                        rows.push((r, full.items.len()));
+                        full.items.push(item.clone());
+                        continue;
+                    };
+                    let right = (row.x + row.w).max(r.x + r.w);
+                    row.x = row.x.min(r.x);
+                    row.w = right - row.x;
+                    if let Item::Fill { shape, .. } = &mut full.items[*at] {
+                        shape.rect = *row;
                     }
-                    None => rows.push((r, *color)),
                 }
-                false
+                _ => full.items.push(item.clone()),
             }
-            _ => true,
-        });
-        for &(rect, color) in &rows {
-            full.items.push(Item::Fill {
-                shape: Shape {
-                    rect,
-                    radii: Default::default(),
-                },
-                color,
-            });
         }
         let limits = Limits::default();
         let on = rasterize(&fonts, &list, dpr, &limits).unwrap();

@@ -1,12 +1,12 @@
-pub const POOL_LIMITS: [(&str, f64); 8] = [
-    ("sans-prose", 0.000084),
-    ("mono-code", 0.00005),
-    ("emoji", 0.000039),
-    ("borders-fills", 0.00025),
-    ("markdown", 0.000048),
-    ("comment", 0.000083),
-    ("thread", 0.000042),
-    ("review", 0.000056),
+pub const POOL_LIMITS: [(&str, f64, f64); 8] = [
+    ("sans-prose", 0.000017, 0.00002),
+    ("mono-code", 0.000005, 0.000033),
+    ("emoji", 0.0, 0.0),
+    ("borders-fills", 0.00025, 0.001),
+    ("markdown", 0.000011, 0.000075),
+    ("comment", 0.000056, 0.00033),
+    ("thread", 0.000029, 0.00037),
+    ("review", 0.000045, 0.00033),
 ];
 pub const CAPTURE_LIMIT: f64 = 0.003;
 pub const TOLERANCE: u8 = 8;

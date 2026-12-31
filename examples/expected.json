@@ -1,14 +1,14 @@
 {
-  "chart-dark.png": "db6eec4a1702239d1f062f2095c802f3f0e9f7ba1d610e7468d0e8d0943ff0d2",
-  "chart-dark.webp": "cebb198c290c7562c59c03aa67effe2249ac0540f8ffac4adf9c86709dfc926f",
-  "chart-light.png": "769e20fe82197f662bb46025fd36df0d5f21449f4233c0a9c67e5070078cc265",
-  "chart-light.webp": "8cb876fba7cafe7071bbbeadd793e6c7264dd7b68c303a07a4e8d9e4bb08cae4",
-  "comment-dark.png": "f5561ff0edc46add8897e9068278e38d714195b5b56113bf6c3d669a4dfd951c",
-  "comment-dark.webp": "47f7c1586c70ef1366ef244cbad852768fa3846ab4785073473f79dde0adb0c0",
-  "comment-light.png": "a01aaadf08562f78679481a038b2fee314ea1e9f4dc8516943e31bb4a9c5cc9e",
-  "comment-light.webp": "24ade6bd4449e09003a95eb7630a2185b3a3d207ee212c08d0a99ff89c7c43b8",
-  "review-dark.png": "20ae78bb534086e8f8320d1302a76ccff5d68df3e8bd2b78b5a09624d6a2a422",
-  "review-dark.webp": "a042d6810e0e4300d38597343d666e4935640b5a82b257d0dbb2ec1471d76b22",
-  "review-light.png": "d4dc7b0dd34a5900d28900f663068bd8e48856ef58452c543f3cda73c4335ebb",
-  "review-light.webp": "a8c26e008b150602eb87af40b2ee140a0b2d1144e724abaa84c12284bfa6bb05"
+  "chart-dark.png": "63b90d35921b043db1044e3aa00d1ae80e70c45d1e083d3df8c0daf4a471030e",
+  "chart-dark.webp": "d1ca3582271c50142ab88e98e2ffd4c76db91aa40f1be78331c07d82ab122a19",
+  "chart-light.png": "49e24aa33a5054e07067231b5d40a36849dd8de9aeeeb09ce6b8fad97aa50b7e",
+  "chart-light.webp": "9d8edd378a3f5223518c9e990b7409b73c4a27814d09d3b5eb20abf5dbbf0865",
+  "comment-dark.png": "3d42744d7cd12703db4a407a7e3f7fd8ed70b66f90d7548a43c04985783bac4d",
+  "comment-dark.webp": "6cb5136fa1fed1e494683a5d7ce30a6881387a44833df1f4e6126afd45eb9ea9",
+  "comment-light.png": "918a8dc1b81c8507e103687ccbef1ecef57006e6ef65725d1dbcca38d274567a",
+  "comment-light.webp": "c5b2145d5de6856278ba907473471730d8f96f2d7dc1cc0e4a9788191d6bfa74",
+  "review-dark.png": "3574b93952abdd15eb3395019861e87e312bbad9a2e4cce75ddea6c8ca31928d",
+  "review-dark.webp": "7bbe328dce19a22e99b9095fed596621c101bd70b5bd36210f4754d6a01be4f0",
+  "review-light.png": "e63066af7c0fb7b44915249d64cc25f631b0d3119883c1bb630f513b1914f7c1",
+  "review-light.webp": "cc90966e0911bca83791798ae1fd6b2fcc792d3ef736e206d24ee3e4506eb70a"
 }

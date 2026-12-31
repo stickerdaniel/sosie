@@ -48,8 +48,8 @@ Adapted
                         device size checked against Limits before allocation,
                         and a clipped fill that multiplies the fill's coverage
                         mask with its clip's coverage mask, written for sosie
-  paint/glyph.rs        from paint/glyph.rs, outlines flattened by
-                        paint/curve.rs, embedded Skia mask gamma tables
+  paint/glyph.rs        from paint/glyph.rs, coverage from paint/walk.rs,
+                        embedded Skia mask gamma tables
   paint/shapes.rs       from paint/shapes.rs, squircles removed
 
 html5ever
@@ -171,7 +171,8 @@ paint/sampler.rs weighs four texels in sixteenths as
 S32_alpha_D32_filter_DX in src/opts/SkBitmapProcState_opts.h does.
 paint/svg/picture.rs takes an image at its own size as
 SkBitmapProcState::init in src/core/SkBitmapProcState.cpp does.
-paint/mod.rs blends an image as SkBlendARGB32 in src/core/SkColorData.h does.
+paint/mod.rs blends an image as SkBlendARGB32 in src/core/SkColorData.h does
+and a glyph as blit_mask_d32_a8 in src/opts/SkBlitMask_opts.h does.
 All are read at Skia revision 5eefbe51.
 
 The 8 mask gamma tables in paint/glyph.rs follow Skia's preblend gamma,

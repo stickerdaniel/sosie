@@ -1192,6 +1192,65 @@ fn a_cut_jpeg_has_the_rows_of_chromium() {
 }
 
 #[test]
+fn a_jpeg_cut_in_a_later_scan_has_the_pixels_of_chromium() {
+    let fonts = all_fonts();
+    let chromium = decode_png(&read("tests/fixtures/images/late-chromium.png"));
+    let cuts = [
+        ("late", 389),
+        ("late", 1066),
+        ("late-restarts", 1886),
+        ("late", 450),
+        ("late", 600),
+        ("late", 792),
+        ("late", 905),
+        ("late", 1000),
+        ("late", 1300),
+        ("late-restarts", 600),
+        ("late-restarts", 1250),
+        ("late-restarts", 1400),
+        ("late-restarts", 1900),
+        ("late-planes", 1450),
+        ("late-planes", 1600),
+    ];
+    let mut off = Vec::new();
+    for (cell, (name, end)) in cuts.into_iter().enumerate() {
+        let photo = read(&format!("tests/fixtures/images/{name}.jpg"));
+        let (left, top) = (cell as u32 % 3 * 160, cell as u32 / 3 * 80);
+        for (width, height, right) in [(48, 32, 0), (24, 16, 100)] {
+            let size = format!(r#"width="{width}" height="{height}""#);
+            let image = shown(&fonts, &size, photo[..end].to_vec());
+            let most = levels_off(&fonts, &image, &chromium, (left + right, top));
+            if most > 1 {
+                off.push((name, end, width, most));
+            }
+        }
+    }
+    assert_eq!(off, []);
+}
+
+#[test]
+fn a_comment_with_a_broken_later_scan_of_a_jpeg_is_drawn() {
+    let fonts = all_fonts();
+    for name in ["late", "late-planes"] {
+        let photo = read(&format!("tests/fixtures/images/{name}.jpg"));
+        let scan = |m: &[u8]| m == [0xff, 0xda];
+        let at = photo.windows(2).rposition(scan).unwrap();
+        for header in [&[0, 2][..], &[0, 3, 1], &[0, 4, 1, 1], &[0, 5, 9, 1, 0]] {
+            let broken = [&photo[..at + 2], header, &[0x55; 40]].concat();
+            let url = "https://raw.githubusercontent.com/a/b/c/photo";
+            let opts = Options {
+                media: Media::new([(url.to_string(), Fetched::Loaded(broken.into()))]),
+                ..Options::new(454.0, Theme::Light)
+            };
+            let html = format!(r#"<p>before <img src="{url}" alt="photo"></p>"#);
+            let out = render_markdown(&fonts, &html, &opts).unwrap();
+            let drawn = rasterize(&fonts, &out.list, 1.0, &Limits::default()).unwrap();
+            assert!(drawn.rgba.chunks(4).any(|pixel| pixel[0] < 128));
+        }
+    }
+}
+
+#[test]
 fn a_jpeg_with_three_samples_has_the_pixels_of_chromium() {
     let fonts = all_fonts();
     let chromium = decode_png(&read("tests/fixtures/images/thirds-chromium.png"));

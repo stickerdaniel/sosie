@@ -576,11 +576,11 @@ fn jpeg_at(
     let arrived = Arrived::of(bytes, whole);
     let read = arrived
         .as_ref()
-        .map_or(bytes, |arrived| arrived.read(bytes));
-    if read.len() < bytes.len() {
-        (decoder, _, _) = jpeg_header(read, thirds.as_ref(), limits)?;
+        .map_or(bytes.into(), |arrived| arrived.read(bytes));
+    if read.as_ref() != bytes {
+        (decoder, _, _) = jpeg_header(&read, thirds.as_ref(), limits)?;
     }
-    let bytes = thirds.as_ref().map_or(read, |thirds| &thirds.jpeg);
+    let bytes = thirds.as_ref().map_or(&*read, |thirds| &thirds.jpeg);
     let smaller = level(whole).and_then(|to| {
         let (whole, level) = match thirds {
             Some(_) => (Thirds::turned(whole)?, Thirds::turned(to)?),

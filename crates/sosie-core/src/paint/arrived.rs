@@ -1,13 +1,18 @@
-const BLOCK: u32 = 8;
+use super::suspended::{ending, Scan, MOST_SCANS};
+use std::borrow::Cow;
+
+pub(super) const BLOCK: u32 = 8;
 const LOOKAHEAD: u32 = 8;
 const REFILLED: u32 = 57;
 const SMOOTHED_AHEAD: u32 = 2;
 const UNREAD: usize = 4;
+pub(super) const END_OF_IMAGE: [u8; 2] = [0xff, 0xd9];
 
 pub(super) struct Arrived {
     frame: Frame,
     stripes: u32,
     bytes: usize,
+    tail: Vec<u8>,
 }
 
 impl Arrived {
@@ -16,7 +21,8 @@ impl Arrived {
         let mut tables = Tables::default();
         let (mut frame, mut stripes) = (None::<Frame>, None);
         let (mut restart, mut seen) = (0, 0u8);
-        let (mut end, mut unread) = (None, 0);
+        let mut scans = Vec::new();
+        let (mut end, mut later) = (None, false);
         while let Some((kind, after)) = marker(rest) {
             if kind == 0xd9 {
                 return None;
@@ -40,9 +46,17 @@ impl Arrived {
                 0xda => {
                     end = None;
                     let frame = frame.as_ref()?;
+                    if scans.len() <= MOST_SCANS {
+                        scans.push(Scan {
+                            segment,
+                            tables,
+                            restart,
+                            data: rest,
+                        });
+                    }
                     if stripes.is_some() {
                         stripes = Some(frame.stripes());
-                        unread = UNREAD;
+                        later = true;
                         continue;
                     }
                     let scan = frame.scan(segment, &tables)?;
@@ -59,15 +73,29 @@ impl Arrived {
                 _ => {}
             }
         }
+        let frame = frame?;
+        let ending = match end {
+            Some(end) => (end, END_OF_IMAGE.to_vec()),
+            None if later => {
+                ending(&frame, &scans, jpeg).unwrap_or((jpeg.len() - UNREAD, Vec::new()))
+            }
+            None => (jpeg.len(), Vec::new()),
+        };
+        let (bytes, tail) = ending;
         Some(Arrived {
-            frame: frame?,
+            frame,
             stripes: stripes.unwrap_or(0),
-            bytes: end.unwrap_or(jpeg.len() - unread),
+            bytes,
+            tail,
         })
     }
 
-    pub fn read<'a>(&self, jpeg: &'a [u8]) -> &'a [u8] {
-        &jpeg[..self.bytes]
+    pub fn read<'a>(&self, jpeg: &'a [u8]) -> Cow<'a, [u8]> {
+        let read = &jpeg[..self.bytes];
+        if self.tail.is_empty() {
+            return read.into();
+        }
+        [read, &self.tail].concat().into()
     }
 
     pub fn rows(&self, block: u32) -> u32 {
@@ -79,8 +107,8 @@ impl Arrived {
     }
 }
 
-struct Frame {
-    progressive: bool,
+pub(super) struct Frame {
+    pub progressive: bool,
     width: u32,
     height: u32,
     across: u32,
@@ -120,6 +148,26 @@ impl Frame {
             down: planes.iter().map(|p| p.down).max()?,
             planes,
         })
+    }
+
+    pub fn plane(&self, id: u8) -> Option<usize> {
+        self.planes.iter().position(|plane| plane.id == id)
+    }
+
+    pub fn coded(&self, plane: usize) -> u32 {
+        self.planes[plane].across * self.planes[plane].down
+    }
+
+    pub fn units(&self) -> (u32, u32) {
+        let (across, down) = (BLOCK * self.across, BLOCK * self.down);
+        (self.width.div_ceil(across), self.height.div_ceil(down))
+    }
+
+    pub fn blocks(&self, plane: usize) -> (u32, u32) {
+        let plane = &self.planes[plane];
+        let width = (self.width * plane.across).div_ceil(self.across);
+        let height = (self.height * plane.down).div_ceil(self.down);
+        (width.div_ceil(BLOCK), height.div_ceil(BLOCK))
     }
 
     fn stripes(&self) -> u32 {
@@ -222,14 +270,14 @@ struct Length {
 }
 
 #[derive(Default)]
-struct Codes<'a> {
+pub(super) struct Codes<'a> {
     lengths: [Length; 16],
     symbols: &'a [u8],
     short: Vec<(u8, u8)>,
 }
 
 impl<'a> Codes<'a> {
-    fn of(table: &'a [u8]) -> Codes<'a> {
+    pub fn of(table: &'a [u8]) -> Codes<'a> {
         let Some((counts, symbols)) = table.split_first_chunk::<16>() else {
             return Codes::default();
         };
@@ -262,7 +310,7 @@ impl<'a> Codes<'a> {
     }
 }
 
-type Tables<'a> = [[&'a [u8]; 4]; 2];
+pub(super) type Tables<'a> = [[&'a [u8]; 4]; 2];
 
 fn define<'a>(tables: &mut Tables<'a>, mut segment: &'a [u8]) -> Option<()> {
     while let Some((&place, rest)) = segment.split_first() {
@@ -276,7 +324,8 @@ fn define<'a>(tables: &mut Tables<'a>, mut segment: &'a [u8]) -> Option<()> {
     Some(())
 }
 
-struct Bits<'a> {
+#[derive(Clone, Copy)]
+pub(super) struct Bits<'a> {
     data: &'a [u8],
     held: u64,
     count: u32,
@@ -285,7 +334,7 @@ struct Bits<'a> {
 }
 
 impl<'a> Bits<'a> {
-    fn new(data: &'a [u8]) -> Bits<'a> {
+    pub fn new(data: &'a [u8]) -> Bits<'a> {
         Bits {
             data,
             held: 0,
@@ -299,20 +348,22 @@ impl<'a> Bits<'a> {
         if self.count >= count {
             return Some(());
         }
-        while self.count < REFILLED && !self.at_marker {
-            let (&byte, rest) = self.data.split_first()?;
-            self.data = rest;
+        let mut next = *self;
+        while next.count < REFILLED && !next.at_marker {
+            let (&byte, rest) = next.data.split_first()?;
+            next.data = rest;
             if byte == 0xff {
-                let after = self.data.iter().position(|&b| b != 0xff)?;
-                self.at_marker = self.data[after] != 0;
-                self.data = &self.data[after + 1..];
-                if self.at_marker {
+                let after = next.data.iter().position(|&b| b != 0xff)?;
+                next.at_marker = next.data[after] != 0;
+                next.data = &next.data[after + 1..];
+                if next.at_marker {
                     break;
                 }
             }
-            self.held = self.held << 8 | u64::from(byte);
-            self.count += 8;
+            next.held = next.held << 8 | u64::from(byte);
+            next.count += 8;
         }
+        *self = next;
         if self.count < count {
             self.dry = true;
             self.held <<= REFILLED - self.count;
@@ -321,13 +372,25 @@ impl<'a> Bits<'a> {
         Some(())
     }
 
-    fn take(&mut self, count: u32) -> Option<u32> {
+    pub fn is_dry(&self) -> bool {
+        self.dry
+    }
+
+    pub fn held(&self) -> u32 {
+        self.count
+    }
+
+    pub fn unread(&self) -> usize {
+        self.data.len()
+    }
+
+    pub fn take(&mut self, count: u32) -> Option<u32> {
         self.need(count)?;
         self.count -= count;
         Some((self.held >> self.count) as u32 & ((1 << count) - 1))
     }
 
-    fn symbol(&mut self, codes: &Codes) -> Option<u8> {
+    pub fn symbol(&mut self, codes: &Codes) -> Option<u8> {
         self.need(LOOKAHEAD)?;
         let ahead = (self.held >> (self.count - LOOKAHEAD)) as u8;
         let &(bits, symbol) = codes.short.get(usize::from(ahead))?;
@@ -367,7 +430,7 @@ impl<'a> Bits<'a> {
         Some(())
     }
 
-    fn restart(&mut self) -> Option<()> {
+    pub fn restart(&mut self) -> Option<()> {
         if !self.at_marker {
             let ends = |m: &[u8]| m[0] == 0xff && !matches!(m[1], 0 | 0xff);
             let at = self.data.windows(2).position(ends)?;

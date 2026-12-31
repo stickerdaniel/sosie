@@ -324,6 +324,11 @@ impl Region {
         Region::within(left, top, r.right().ceil() as i64, r.bottom().ceil() as i64)
     }
 
+    pub fn rect(&self) -> Option<Rect> {
+        let [left, top, right, bottom] = self.sides();
+        Rect::from_ltrb(left, top, right, bottom).filter(|_| self.area() > 0)
+    }
+
     pub fn area(&self) -> u64 {
         u64::from(self.w) * u64::from(self.h)
     }

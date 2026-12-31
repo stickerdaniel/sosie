@@ -108,9 +108,24 @@ pub(super) fn linear(pixel: [u8; 4]) -> [u8; 4] {
 
 pub(super) fn encoded(pixel: [u8; 4]) -> [u8; 4] {
     static CELLS: Cells = [const { AtomicU16::new(0) }; 1 << 16];
-    let curve = |v: f32| match v <= 0.003_130_8 {
+    through(&CELLS, exact_curve, pixel)
+}
+
+fn exact_curve(v: f32) -> f32 {
+    match v <= 0.003_130_8 {
         true => 12.92 * v,
         false => 1.055 * libm::powf(v, 1.0 / 2.4) - 0.055,
-    };
-    through(&CELLS, curve, pixel)
+    }
+}
+
+pub(super) fn curve(v: f32) -> f32 {
+    const STEPS: usize = 4_096;
+    static POINTS: OnceLock<Vec<f32>> = OnceLock::new();
+    let points = POINTS.get_or_init(|| {
+        let share = |i: usize| i as f32 / STEPS as f32;
+        (0..=STEPS).map(|i| exact_curve(share(i))).collect()
+    });
+    let at = v.clamp(0.0, 1.0) * STEPS as f32;
+    let i = (at as usize).min(STEPS - 1);
+    points[i] + (points[i + 1] - points[i]) * (at - i as f32)
 }

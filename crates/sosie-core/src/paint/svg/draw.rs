@@ -4,6 +4,7 @@ use super::canvas::{
 };
 use super::color::{self, Color};
 use super::combine;
+use super::length::{self, Scale};
 use super::outline::Outline;
 use super::picture::Place;
 use super::sight::Sight;
@@ -11,7 +12,7 @@ use super::style::{self, Overflow, Paint, Style};
 use super::text::{self, Letters};
 use super::track::{self, Track};
 use super::transform::{Length, Matrix, Operation, Origin, Space};
-use super::{layer, motion, path, pen, transform, unread, Svg, MAX_IMAGE_DEPTH};
+use super::{layer, motion, path, pen, transform, Svg, MAX_IMAGE_DEPTH};
 use crate::color::Rgba;
 use crate::fonts::{FaceId, Fonts};
 use crate::github::html::NodeId;
@@ -718,7 +719,8 @@ impl<'a> Renderer<'a> {
             return Ok(None);
         };
         let track = Track::new(&line, 1.0, self.budget)?;
-        let distance = read("offset-distance").and_then(|v| transform::distance(v).ok());
+        let distance =
+            read("offset-distance").and_then(|v| transform::distance(v, &Scale::FIXED).ok());
         let distance = distance.unwrap_or_default().of(track.length);
         let distance = if line.closed() && track.length > 0.0 {
             distance.rem_euclid(track.length)
@@ -766,7 +768,7 @@ impl<'a> Renderer<'a> {
         let origin = transform::point(origin.unwrap_or_default(), area);
         if let Some((point, degrees)) = track {
             let anchor = svg.declared(id, "offset-anchor");
-            let anchor = anchor.and_then(|v| motion::anchor(v).ok().flatten());
+            let anchor = anchor.and_then(|v| motion::anchor(v, &Scale::FIXED).ok().flatten());
             let anchor = anchor.map_or(origin, |anchor| transform::point(anchor, area));
             let by = |x: f32, y: f32| {
                 let [x, y] = [x, y].map(|v| Length::new(v.into(), false));
@@ -1554,13 +1556,12 @@ impl<'a> Renderer<'a> {
         }
         let (vw, vh) = self.viewport;
         let coord = |name: &str, default: &str, base: f32| -> f32 {
-            let v = self.inherited(id, name).unwrap_or(default);
-            if user {
-                style::length(v, 16.0, base)
-            } else {
-                fraction(v)
-            }
-            .unwrap_or(0.0)
+            let read = |v: &str| match user {
+                true => style::length(v, 16.0, base),
+                false => fraction(v),
+            };
+            let own = self.inherited(id, name).and_then(read);
+            own.or_else(|| read(default)).unwrap_or(0.0)
         };
         let mut space = ctm;
         if !user {
@@ -2317,11 +2318,6 @@ impl<'a> Renderer<'a> {
         if !is_absolute(href) {
             return Ok(());
         }
-        let computed = |name| self.attr(id, name).is_some_and(unread::function);
-        if ["width", "height"].into_iter().any(computed) {
-            self.missing.insert("image");
-            return Ok(());
-        }
         let payload = self.payload(id);
         let (x, y) = self.corner(id, style.size);
         let sides = self.picture_sides(id, style);
@@ -2365,10 +2361,12 @@ impl<'a> Renderer<'a> {
     fn picture_sides(&self, id: NodeId, style: &Style) -> [Option<f32>; 2] {
         [("width", 0), ("height", 1)].map(|(name, axis)| {
             let side = self.len(id, name, axis, style.size);
-            let styled = self.svg.declared(id, name).is_some();
-            if side.is_none() && !styled && self.attr(id, name).is_some() {
+            let styled = self.svg.declared(id, name);
+            if side.is_none() && styled.is_none() && self.attr(id, name).is_some() {
                 return Some(0.0);
             }
+            let computed = styled.is_some_and(length::is_function);
+            let side = side.map(|side| if computed { side.max(0.0) } else { side });
             side.filter(|side| *side >= 0.0)
         })
     }
@@ -2379,7 +2377,7 @@ impl<'a> Renderer<'a> {
         }
         let media = self.limits.media();
         let ((nw, nh), in_ratio) = if super::is_svg(bytes) {
-            let own = Svg::measure(bytes, &media, &mut self.budget.work).ok()?;
+            let own = Svg::measure(self.fonts, bytes, &media, &mut self.budget.work).ok()?;
             (own.size_in(super::DEFAULT_SIZE), own.ratio.is_some())
         } else {
             let (w, h) = images::media_info(bytes, &media).ok()?.natural;
@@ -2439,7 +2437,7 @@ impl<'a> Renderer<'a> {
             let weight = bytes.len() as u64;
             self.budget.spend(weight * super::BYTE_WORK)?;
             self.budget.hold(weight)?;
-            let inner =
+            let mut inner =
                 match Svg::parse(bytes, &media, &mut self.budget.work, 0.0, &self.svg.scheme) {
                     Ok(inner) => inner,
                     Err(error) => {
@@ -2456,6 +2454,7 @@ impl<'a> Renderer<'a> {
                 return Ok(Found::Drawn);
             }
             let (iw, ih) = transform::laid_out(size);
+            inner.settle(self.fonts, size, &mut self.budget.work)?;
             let (vb, par) = inner.frame((iw, ih));
             let Some(around) = whole_units(frame) else {
                 self.budget.release(weight);
@@ -2537,11 +2536,7 @@ fn is_absolute(url: &str) -> bool {
 }
 
 fn fraction(s: &str) -> Option<f32> {
-    let s = s.trim();
-    match s.strip_suffix('%') {
-        Some(p) => style::number(p).map(|v| v / 100.0),
-        None => style::number(s),
-    }
+    style::length(s, 16.0, 1.0)
 }
 
 fn in_url(url: &str) -> Option<&str> {

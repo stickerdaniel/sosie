@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="384" font-size="12">
+<style>
+.rule{width:calc(1rem + 2ch);height:7px}
+.wide{letter-spacing:.1rem}
+.tall{line-height:2}
+.mono{font-family:monospace}
+.big{font:20px/1.5 monospace}
+.line{stroke-width:min(3px,1ex);stroke-dasharray:1ch calc(1em - 4px),.5rem;stroke-dashoffset:1cap}
+</style>
+<rect x="4" y="4" height="7" fill="#0969da" style="width:calc(9px)"/>
+<rect x="4" y="13" height="7" fill="#0969da" width="min(9px,14px)"/>
+<rect x="4" y="22" height="7" fill="#0969da" style="width:clamp(4px,9px,14px)"/>
+<rect x="4" y="31" height="7" fill="#0969da" width="abs(-9px)"/>
+<rect x="4" y="40" height="7" fill="#0969da" style="width:calc(1em - 2px)"/>
+<rect x="4" y="49" height="7" fill="#0969da" width="calc(4*3)"/>
+<rect x="4" y="58" height="7" fill="#0969da" style="width:.9rem"/>
+<rect x="4" y="67" height="7" fill="#0969da" width="2ch"/>
+<rect x="4" y="76" height="7" fill="#0969da" style="width:2ex"/>
+<rect x="4" y="85" height="7" fill="#0969da" width="1cap"/>
+<rect x="4" y="94" height="7" fill="#0969da" style="width:1ic"/>
+<rect x="4" y="103" height="7" fill="#0969da" width="1lh"/>
+<rect x="4" y="112" height="7" fill="#0969da" style="width:1rlh"/>
+<rect x="4" y="121" height="7" fill="#0969da" width="5vw"/>
+<rect x="4" y="130" height="7" fill="#0969da" style="width:5vi"/>
+<rect x="4" y="139" height="7" fill="#0969da" width="5vmax"/>
+<rect x="60" y="4" height="7" fill="#0969da" style="width:5svw"/>
+<rect x="60" y="13" height="7" fill="#0969da" width="5vh"/>
+<rect x="60" y="22" height="7" fill="#0969da" style="width:5vb"/>
+<rect x="60" y="31" height="7" fill="#0969da" width="5vmin"/>
+<rect x="60" y="40" height="7" fill="#0969da" style="width:5dvh"/>
+<rect x="60" y="49" height="7" fill="#0969da" width="9q"/>
+<rect x="60" y="58" height="7" fill="#0969da" style="width:9cqw"/>
+<rect x="60" y="67" height="7" fill="#0969da" width="9cqh"/>
+<rect x="60" y="76" height="7" fill="#0969da" style="width:max(2ch,3%)"/>
+<rect x="60" y="85" height="7" fill="#0969da" width="min(50%,3rem)"/>
+<rect x="60" y="94" height="7" fill="#0969da" style="width:calc(10% - 2lh)"/>
+<rect x="60" y="103" height="7" fill="#0969da" width="calc((1px + 2ex)*3)"/>
+<rect x="60" y="112" height="7" fill="#0969da" style="width:2rex"/>
+<rect x="60" y="121" height="7" fill="#0969da" width="2rch"/>
+<rect x="60" y="130" height="7" fill="#0969da" style="width:2rcap"/>
+<rect x="60" y="139" height="7" fill="#0969da" width="2ric"/>
+<g class="mono"><rect x="124" y="4" width="2ch" height="7" fill="#8250df"/></g>
+<g class="mono"><rect x="124" y="13" width="2ex" height="7" fill="#8250df"/></g>
+<g class="mono"><rect x="124" y="22" width="1lh" height="7" fill="#8250df"/></g>
+<g class="big"><rect x="124" y="31" width="1ch" height="7" fill="#8250df"/></g>
+<g class="big"><rect x="124" y="40" width="1lh" height="7" fill="#8250df"/></g>
+<g class="big"><rect x="124" y="49" width="2rem" height="7" fill="#8250df"/></g>
+<g class="tall"><rect x="124" y="58" width="1lh" height="7" fill="#8250df"/></g>
+<g class="tall"><rect x="124" y="67" width="1rlh" height="7" fill="#8250df"/></g>
+<g class="wide"><rect x="124" y="76" width="2cap" height="7" fill="#8250df"/></g>
+<g font-size="1ch"><rect x="124" y="88" width="2em" height="7" fill="#bf3989"/></g>
+<g font-size="2ch"><rect x="124" y="97" width="2em" height="7" fill="#bf3989"/></g>
+<g font-size="1lh"><rect x="124" y="106" width="2em" height="7" fill="#bf3989"/></g>
+<g font-size="1.5rem"><rect x="124" y="115" width="2em" height="7" fill="#bf3989"/></g>
+<g font-size="2vw"><rect x="124" y="124" width="2em" height="7" fill="#bf3989"/></g>
+<g font-size="calc(1em + 4px)"><rect x="124" y="133" width="2em" height="7" fill="#bf3989"/></g>
+<g font-size="max(1rem,120%)"><rect x="124" y="142" width="2em" height="7" fill="#bf3989"/></g>
+<rect class="rule" x="calc(4px + 180px)" y="4" fill="#1a7f37"/>
+<path d="M184 20h80" stroke="#cf222e" class="line"/>
+<path d="M184 30h80" stroke="#cf222e" stroke-width="calc(1px + .25ex)"/>
+<path d="M184 40h80" stroke="#cf222e" stroke-width=".5cap" stroke-dasharray="1rem .5lh"/>
+<path d="M184 50h80" stroke="#cf222e" style="stroke-width:calc(.2em);stroke-dasharray:calc(1vw),2px"/>
+<circle cx="calc(196px + 1ch)" cy="4.5rem" r="max(1ex,6px)" fill="#9a6700"/><ellipse cx="19.5em" cy="72" style="rx:1rem;ry:calc(1ex + 1px)" fill="#9a6700"/>
+<line x1="184" y1="calc(50% - 6rem)" x2="calc(184px + 5lh)" y2="6rem" stroke="#1a7f37" stroke-width="2"/>
+<rect x="184" y="104" width="30" height="20" rx="1ch" ry=".5rem" fill="#0969da"/>
+<rect width="12" height="12" fill="#cf222e" style="transform:translate(calc(210px + 1rem),104px) rotate(20deg);transform-origin:1ch calc(50% + 2px)"/>
+<rect x="244" y="104" width="14" height="14" fill="#8250df" style="transform:translate(1em,.5rem)"/>
+<linearGradient id="a" gradientUnits="userSpaceOnUse" x1="calc(1rem - 12px)" x2="10rem"><stop stop-color="#0969da"/><stop offset="1" stop-color="#cf222e"/></linearGradient>
+<linearGradient id="b" x1="calc(10% + .1px)" x2="min(80%,.9)"><stop stop-color="#0969da"/><stop offset="1" stop-color="#cf222e"/></linearGradient>
+<radialGradient id="c" gradientUnits="userSpaceOnUse" cx="50" cy="17rem" r="3rem" fx="calc(50px - 1ch)"><stop stop-color="#fff"/><stop offset="1" stop-color="#1a7f37"/></radialGradient>
+<pattern id="d" patternUnits="userSpaceOnUse" width="1ch" height="calc(1em - 4px)" x="4" y="1ex"><rect width=".5ch" height="4" fill="#8250df"/></pattern>
+<mask id="e" maskUnits="userSpaceOnUse" x="104" y="15.7rem" width="2rem" height="calc(1lh + 4px)"><rect width="480" height="384" fill="#fff"/></mask>
+<clipPath id="f"><rect x="160" y="15.7rem" width="3ch" height="1.5lh"/></clipPath>
+<rect x="4" y="156" width="170" height="12" fill="url(#a)"/><rect x="4" y="172" width="170" height="12" fill="url(#b)"/><rect x="4" y="188" width="92" height="40" fill="url(#c)"/><rect x="184" y="156" width="80" height="28" fill="url(#d)"/><rect x="100" y="188" width="50" height="40" fill="#bf3989" mask="url(#e)"/><rect x="156" y="188" width="50" height="40" fill="#0969da" clip-path="url(#f)"/>
+<g id="s"><rect x="1rem" y="244" width="2ch" height="1lh" fill="#9a6700"/></g><use href="#s" x="2rem" y="calc(1px + 1ex)"/>
+<svg x="6rem" y="calc(240px + 1ch)" width="5rem" height="1.5lh"><rect width="100%" height="100%" fill="#1a7f37"/><rect width="5vw" height="1ex" fill="#fff"/></svg>
+<image x="calc(200px - 1rem)" y="196" width="5rem" height="4lh" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI2MCIgaGVpZ2h0PSI0MCIgZm9udC1zaXplPSI4Ij48cmVjdCB3aWR0aD0iNTB2dyIgaGVpZ2h0PSIyNXZoIiBmaWxsPSIjMDk2OWRhIi8+PHJlY3QgeT0iMTIiIHdpZHRoPSIycmVtIiBoZWlnaHQ9IjFsaCIgZmlsbD0iI2NmMjIyZSIvPjxyZWN0IHk9IjI2IiB3aWR0aD0iY2FsYygxMDAlIC0gMmNoKSIgaGVpZ2h0PSI1MHZtaW4iIGZpbGw9IiM4MjUwZGYiLz48L3N2Zz4="/>
+<g font-family="sans-serif" fill="#59636e"><text x="1rem" y="25.4rem" letter-spacing=".1rem">units</text><text x="calc(6rem)" y="304" class="wide">rule</text><text x="150" y="304" dx="1ch" dy="calc(1px - 1ex)">moved</text><text x="15rem" y="304" font-size="1.5rem">size</text><text x="4" y="330" textLength="6rem">stretched</text><text x="130 9rem 10rem" y="330">abc</text></g>
+<rect x="290" y="4" width="calc(1em -2px)" height="7" fill="#0969da"/>
+<rect x="290" y="13" width="calc(1em-2px)" height="7" fill="#0969da"/>
+<rect x="290" y="22" width="calc(5px - 9px)" height="7" fill="#0969da"/>
+<rect x="290" y="31" width="calc(9" height="7" fill="#0969da"/>
+<rect x="290" y="40" width="clamp(2ch,1rem)" height="7" fill="#0969da"/>
+<rect x="290" y="49" width="calc((3px + 1ch) / 2)" height="7" fill="#0969da"/>
+<linearGradient id="g" gradientUnits="userSpaceOnUse" font-size="4" x1="290" x2="calc(290px + 10em)"><stop stop-color="#0969da"/><stop offset="1" stop-color="#cf222e"/></linearGradient><rect x="290" y="64" width="80" height="12" fill="url(#g)"/>
+<g style="font-size:calc(2px - 9px)"><rect x="290" y="80" width="calc(4px + 1em)" height="7" fill="#8250df"/></g>
+<image x="290" y="96" width="80" height="40" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI4MCIgaGVpZ2h0PSI0MCI+PGcgc3R5bGU9ImZvbnQtc2l6ZToyY2g7Zm9udC1mYW1pbHk6bW9ub3NwYWNlIj48cmVjdCB3aWR0aD0iMmVtIiBoZWlnaHQ9IjgiIGZpbGw9IiMwOTY5ZGEiLz48L2c+PGcgc3R5bGU9ImZvbnQtc2l6ZTpjYWxjKDJjaCk7Zm9udC1mYW1pbHk6bW9ub3NwYWNlIj48cmVjdCB5PSIxMCIgd2lkdGg9IjJlbSIgaGVpZ2h0PSI4IiBmaWxsPSIjY2YyMjJlIi8+PC9nPjxnIHN0eWxlPSJmb250LXNpemU6MXJlbTtmb250LWZhbWlseTptb25vc3BhY2UiPjxyZWN0IHk9IjIwIiB3aWR0aD0iMmVtIiBoZWlnaHQ9IjgiIGZpbGw9IiM4MjUwZGYiLz48L2c+PGcgc3R5bGU9ImZvbnQtc2l6ZToxbGg7Zm9udC1mYW1pbHk6bW9ub3NwYWNlIj48cmVjdCB5PSIyOSIgd2lkdGg9IjJlbSIgaGVpZ2h0PSI1IiBmaWxsPSIjOWE2NzAwIi8+PC9nPjxnIHN0eWxlPSJmb250LXNpemU6MnJjaDtmb250LWZhbWlseTptb25vc3BhY2UiPjxyZWN0IHk9IjM1IiB3aWR0aD0iMmVtIiBoZWlnaHQ9IjUiIGZpbGw9IiMxYTdmMzciLz48L2c+PC9zdmc+"/>
+<image x="400" y="104" width="70" height="40" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI3MCIgaGVpZ2h0PSI0MCI+PGcgc3R5bGU9ImZvbnQtc2l6ZToycmV4O2ZvbnQtZmFtaWx5Om1vbm9zcGFjZSI+PHJlY3QgeT0iMCIgd2lkdGg9IjJlbSIgaGVpZ2h0PSI4IiBmaWxsPSIjMWE3ZjM3Ii8+PC9nPjxnIHN0eWxlPSJmb250LXNpemU6MnJjYXA7Zm9udC1mYW1pbHk6bW9ub3NwYWNlIj48cmVjdCB5PSIxMCIgd2lkdGg9IjJlbSIgaGVpZ2h0PSI4IiBmaWxsPSIjMWE3ZjM3Ii8+PC9nPjxnIHN0eWxlPSJmb250LXNpemU6MXJpYztmb250LWZhbWlseTptb25vc3BhY2UiPjxyZWN0IHk9IjIwIiB3aWR0aD0iMmVtIiBoZWlnaHQ9IjgiIGZpbGw9IiMxYTdmMzciLz48L2c+PGcgc3R5bGU9ImZvbnQtc2l6ZToxcmxoO2ZvbnQtZmFtaWx5Om1vbm9zcGFjZSI+PHJlY3QgeT0iMzAiIHdpZHRoPSIyZW0iIGhlaWdodD0iOCIgZmlsbD0iIzFhN2YzNyIvPjwvZz48L3N2Zz4="/>
+<text x="290" y="160" fill="#59636e" letter-spacing="calc(9px)">plain</text>
+<path id="t" d="M4 356H260" fill="none"/><text fill="#59636e"><textPath href="#t" startOffset="2lh">on a path</textPath></text>
+<rect width="14" height="8" fill="#1a7f37" style="offset-path:path('M400 20H470');offset-distance:calc(1rem + 10%);offset-anchor:1ch .5rem;transform-box:fill-box"/>
+<rect width="14" height="8" fill="#1a7f37" style="offset-path:path('M400 44H470');offset-distance:2em;offset-anchor:0 0;transform-box:fill-box"/>
+<rect width="14" height="8" fill="#1a7f37" style="offset-path:path('M400 68H470');offset-distance:min(3ch,50%);offset-anchor:calc(50% + 1em) 0;transform-box:fill-box"/>
+<rect width="14" height="8" fill="#1a7f37" style="offset-path:path('M400 92H470');offset-distance:max(1lh,30%);offset-anchor:left 1ex;transform-box:fill-box"/>
+<image x="300" y="176" width="calc(1rem + 20px)" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCAyMCIgZm9udC1zaXplPSIxMiIgPjxyZWN0IHdpZHRoPSI0MCIgaGVpZ2h0PSIyMCIgZmlsbD0iIzA5NjlkYSIvPjxyZWN0IHg9IjQiIHk9IjQiIHdpZHRoPSIxMiIgaGVpZ2h0PSIxMiIgZmlsbD0iI2ZmZiIvPjwvc3ZnPg=="/><image x="300" y="210" height="2rem" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCAyMCIgZm9udC1zaXplPSIxMiIgPjxyZWN0IHdpZHRoPSI0MCIgaGVpZ2h0PSIyMCIgZmlsbD0iIzA5NjlkYSIvPjxyZWN0IHg9IjQiIHk9IjQiIHdpZHRoPSIxMiIgaGVpZ2h0PSIxMiIgZmlsbD0iI2ZmZiIvPjwvc3ZnPg=="/><image x="390" y="176" width="calc(5px - 9px)" height="20" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCAyMCIgZm9udC1zaXplPSIxMiIgPjxyZWN0IHdpZHRoPSI0MCIgaGVpZ2h0PSIyMCIgZmlsbD0iIzA5NjlkYSIvPjxyZWN0IHg9IjQiIHk9IjQiIHdpZHRoPSIxMiIgaGVpZ2h0PSIxMiIgZmlsbD0iI2ZmZiIvPjwvc3ZnPg=="/><image x="390" y="210" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCAyMCIgZm9udC1zaXplPSIxMiIgd2lkdGg9IjNyZW0iIGhlaWdodD0iMmNoIj48cmVjdCB3aWR0aD0iNDAiIGhlaWdodD0iMjAiIGZpbGw9IiMwOTY5ZGEiLz48cmVjdCB4PSI0IiB5PSI0IiB3aWR0aD0iMTIiIGhlaWdodD0iMTIiIGZpbGw9IiNmZmYiLz48L3N2Zz4="/><image x="440" y="176" style="width:calc(5px - 9px)" height="20" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCAyMCIgZm9udC1zaXplPSIxMiIgPjxyZWN0IHdpZHRoPSI0MCIgaGVpZ2h0PSIyMCIgZmlsbD0iIzA5NjlkYSIvPjxyZWN0IHg9IjQiIHk9IjQiIHdpZHRoPSIxMiIgaGVpZ2h0PSIxMiIgZmlsbD0iI2ZmZiIvPjwvc3ZnPg=="/><image x="300" y="244" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0MCAyMCIgZm9udC1zaXplPSIxMiIgd2lkdGg9IjVsaCI+PHJlY3Qgd2lkdGg9IjQwIiBoZWlnaHQ9IjIwIiBmaWxsPSIjMDk2OWRhIi8+PHJlY3QgeD0iNCIgeT0iNCIgd2lkdGg9IjEyIiBoZWlnaHQ9IjEyIiBmaWxsPSIjZmZmIi8+PC9zdmc+"/>
+</svg>

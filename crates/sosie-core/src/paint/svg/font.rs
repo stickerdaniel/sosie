@@ -1,5 +1,7 @@
-use super::style::{length, number};
-use super::{path, unread};
+use super::length::{self, Scale};
+use super::path;
+use super::style::number;
+use super::transform::Unusable;
 
 const SYSTEM: [&str; 9] = [
     "-webkit-control",
@@ -45,9 +47,19 @@ const STRETCHES: [&str; 8] = [
     "ultra-expanded",
 ];
 
+pub(super) const PARTS: [&str; 7] = [
+    "font-family",
+    "font-size",
+    "font-stretch",
+    "font-style",
+    "font-variant",
+    "font-weight",
+    "line-height",
+];
+
 pub(super) enum Font<'v> {
     System,
-    Parts([(&'static str, &'v str); 6]),
+    Parts([&'v str; PARTS.len()]),
 }
 
 fn word(s: &str) -> (&str, &str) {
@@ -78,16 +90,16 @@ fn angle(word: &str) -> bool {
     end > 0 && known(&units, &word[end..]).is_some()
 }
 
-fn measure(word: &str) -> bool {
-    let known = length(word, 1.0, 1.0).is_some_and(|v| v >= 0.0);
-    let positive = !word.starts_with('-');
-    unread::function(&word.to_ascii_lowercase()) || known || positive && unread::unit(word)
+fn measure(word: &str) -> Option<bool> {
+    let own = length::read(word, &Scale::SIDE);
+    match own.and_then(|own| own.size().map(|_| own.is_number)) {
+        Err(Unusable::Unsupported) => Some(false),
+        own => own.ok(),
+    }
 }
 
 fn size(word: &str) -> bool {
-    let unit = path::number_end(word.as_bytes()) < word.len();
-    let zero = number(word) == Some(0.0);
-    known(&SIZES, word).is_some() || (unit || zero) && measure(word)
+    known(&SIZES, word).is_some() || number(word) == Some(0.0) || measure(word) == Some(false)
 }
 
 fn names(list: &str) -> bool {
@@ -121,15 +133,12 @@ fn names(list: &str) -> bool {
 
 pub(super) fn read(value: &str) -> Option<Font<'_>> {
     if let Some(wide) = known(&WIDE, value) {
-        let part = |name, first| (name, if wide == "initial" { first } else { "unset" });
-        return Some(Font::Parts([
-            part("font-family", "initial"),
-            part("font-size", "medium"),
-            part("font-stretch", "normal"),
-            part("font-style", "normal"),
-            part("font-variant", "normal"),
-            part("font-weight", "normal"),
-        ]));
+        return Some(Font::Parts(match wide {
+            "initial" => [
+                "initial", "medium", "normal", "normal", "normal", "normal", "normal",
+            ],
+            _ => ["unset"; PARTS.len()],
+        }));
     }
     if known(&SYSTEM, value).is_some() {
         return Some(Font::System);
@@ -161,17 +170,20 @@ pub(super) fn read(value: &str) -> Option<Font<'_>> {
         rest = after;
     }
     let (own_size, mut family) = word(rest);
+    let mut line = "normal";
     if let Some(after) = family.strip_prefix('/') {
-        let (line, behind) = word(after.trim_start());
-        (known(&["normal"], line).is_some() || measure(line)).then_some(())?;
+        let (own, behind) = word(after.trim_start());
+        line = own;
+        (known(&["normal"], line).is_some() || measure(line).is_some()).then_some(())?;
         family = behind;
     }
     (size(own_size) && names(family)).then_some(Font::Parts([
-        ("font-family", family),
-        ("font-size", own_size),
-        ("font-stretch", stretch.unwrap_or("normal")),
-        ("font-style", style.unwrap_or("normal")),
-        ("font-variant", variant.unwrap_or("normal")),
-        ("font-weight", weight.unwrap_or("normal")),
+        family,
+        own_size,
+        stretch.unwrap_or("normal"),
+        style.unwrap_or("normal"),
+        variant.unwrap_or("normal"),
+        weight.unwrap_or("normal"),
+        line,
     ]))
 }

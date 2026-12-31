@@ -10,6 +10,7 @@ mod font;
 mod foreign;
 mod hair;
 mod layer;
+mod length;
 mod moment;
 mod motion;
 mod noise;
@@ -28,6 +29,7 @@ mod text;
 mod timed;
 mod track;
 mod transform;
+mod units;
 mod unread;
 mod vars;
 mod webfont;
@@ -35,6 +37,7 @@ mod xml;
 
 pub(crate) use color::css as css_color;
 
+use self::length::Scale;
 use self::scheme::Scheme;
 use self::selector::{Element, Matcher};
 use self::transform::Space;
@@ -132,11 +135,14 @@ fn view_box(tree: &Tree, id: NodeId) -> Option<[f32; 4]> {
 
 fn side(tree: &Tree, root: NodeId, name: &str, frame: Option<f32>) -> Option<f32> {
     let own = tree.attr(root, name)?;
-    let percent_of = match own.trim().ends_with('%') {
-        true => frame?,
-        false => 0.0,
+    let length = length::read(own, &Scale::of(16.0)).ok()?.size().ok()?;
+    let share = length.is_share() || own.trim().ends_with('%');
+    let side = match frame {
+        Some(frame) => length.of(frame),
+        None if share => return None,
+        None => length.of(length.of(0.0)),
     };
-    style::length(own, 16.0, percent_of).filter(|v| *v >= 0.0)
+    Some(side).filter(|side| side.is_finite())
 }
 
 fn intrinsic(tree: &Tree, root: NodeId) -> Intrinsic {
@@ -161,9 +167,21 @@ fn intrinsic(tree: &Tree, root: NodeId) -> Intrinsic {
 }
 
 impl Svg {
-    pub fn measure(bytes: &[u8], limits: &Limits, work: &mut u64) -> Result<Intrinsic, ImageError> {
+    pub fn measure(
+        fonts: &Fonts,
+        bytes: &[u8],
+        limits: &Limits,
+        work: &mut u64,
+    ) -> Result<Intrinsic, ImageError> {
         let tag = xml::parse(bytes, limits, work, |document| Ok(xml::tag(document)))?;
-        Ok(intrinsic(&tag, Tree::ROOT))
+        let mut sides = ["width", "height"].into_iter();
+        if !sides.any(|side| tag.attr(Tree::ROOT, side).is_some_and(length::has_relative)) {
+            return Ok(intrinsic(&tag, Tree::ROOT));
+        }
+        let scheme = Rc::new(Scheme::new(false));
+        let mut svg = Svg::parse(bytes, limits, work, moment::MOMENT, &scheme)?;
+        svg.settle(fonts, (0.0, 0.0), work)?;
+        Ok(svg.intrinsic())
     }
 
     pub fn parse(
@@ -526,7 +544,11 @@ impl Svg {
         debug_assert!(key.is_some(), "{prop} is missing from style::PROPERTIES");
         key.and_then(|k| self.styles.get(&id)?.iter().find(|(p, _)| *p == k))
             .map(|&(_, i)| self.decls[i as usize].value.as_str())
-            .or_else(|| self.tree.attr(id, prop))
+            .or_else(|| {
+                self.tree
+                    .attr(id, prop)
+                    .filter(|v| style::presents(prop, v))
+            })
             .map(str::trim)
     }
 
@@ -607,9 +629,10 @@ fn bitmap(
     *work = work
         .checked_sub(parse)
         .ok_or(ImageError::Limit(LimitError::SvgWork))?;
-    let svg = Svg::parse(bytes, limits, work, moment::MOMENT, scheme)?;
+    let mut svg = Svg::parse(bytes, limits, work, moment::MOMENT, scheme)?;
     let (width, height) = place.target;
     limits.image_size(width, height)?;
+    svg.settle(fonts, place.size, work)?;
     let allowance = (*work).min(MAX_WORK);
     let mut budget = canvas::Budget {
         work: allowance,

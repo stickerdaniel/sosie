@@ -12,6 +12,7 @@ mod profile;
 mod rows;
 mod sampler;
 mod shapes;
+mod suspended;
 mod svg;
 mod thirds;
 mod turn;

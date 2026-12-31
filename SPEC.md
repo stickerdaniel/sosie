@@ -384,8 +384,10 @@ A baseline JPEG with the sampling factors 3x1, 1x1 and 1x1 in one scan has the p
 A JPEG without its last bytes has its whole decoded rows and is transparent below them, as in Chromium, in an SVG too.
   A row of blocks counts when its last code is at least one refill of libjpeg's bit buffer before the end of the file.
   A 4:2:0 or 4:4:0 image loses one more pair of rows, and the first scan of a progressive image two more rows of blocks.
-  A file cut in a later scan has all rows, and up to 3 rows of blocks beside the cut have other colors than in Chromium.
+  A file cut in a later scan has all rows, and that scan ends at the block where libjpeg-turbo waits for more bytes (`paint/suspended.rs`).
+  The last block of a row can be a few levels off when a refining scan ends in it.
   `a_cut_jpeg_has_the_rows_of_chromium` keeps cut files, baseline and progressive, at four sizes within 1 level of Chromium 141, and those cut in a later scan within 10 levels.
+  `a_jpeg_cut_in_a_later_scan_has_the_pixels_of_chromium` keeps small files with restarts, or with one scan per color, within 1 level.
 A JPEG or PNG is turned by its EXIF orientation in a comment, a review and an SVG, and its box has the turned size; a WebP stays as it is stored, as in Chromium.
 A JPEG has the size of its EXIF resolution, as in Chromium: `PixelXDimension` × `PixelYDimension` counts as its size when the unit is inches and both sides are `round(pixels × 72 / resolution)`.
 The orientation is that of the first `Exif` block before the pixels, from its first directory or the EXIF directory inside, as one short from 1 to 8; any other block leaves the image as it is stored.

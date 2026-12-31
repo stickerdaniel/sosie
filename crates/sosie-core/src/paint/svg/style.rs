@@ -889,7 +889,7 @@ pub(super) fn items(s: &str) -> impl Iterator<Item = &str> {
         .filter(|p| !p.is_empty())
 }
 
-fn rule(s: &str) -> Option<FillRule> {
+pub(super) fn rule(s: &str) -> Option<FillRule> {
     match s {
         "nonzero" => Some(FillRule::Winding),
         "evenodd" => Some(FillRule::EvenOdd),

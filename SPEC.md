@@ -809,6 +809,14 @@ The result holds the display list, a report (width, height, warnings, clipped li
   The box is around the shape before its `transform` and that of the `clipPath`, and each of them has the box around the turned box, as in Blink's `ResourceBoundingBox`.
   A lone round shape, a shape with a stroke and text have no such box.
   `a_clip_path_is_cut_at_its_own_box_as_in_chromium` compares `clip-frames.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
+  A `clip-path` with `inset()`, `circle()`, `ellipse()`, `polygon()` or `path()` is a clip with this one shape.
+  Its percentages and its origin are those of the box around the element with its stroke, or without the stroke after `fill-box`, `padding-box` or `content-box`.
+  The stroke of a line, a polygon or a path counts with its joins and caps and without its dashes, and the stroke of a text with its whole width on each side.
+  The box around a `tspan`, an `a` or a `textPath` in a text is without a stroke.
+  An attribute takes a length without a unit, such as `inset(5)`, and a `style` does not.
+  Corners that are too large for a side of `inset()` all shrink by the same factor, as in Blink's `ConstrainRadii`.
+  `rect()`, `xywh()`, `view-box`, `closest-corner`, `farthest-corner`, units other than `em` and absolute ones, a shape on the outer `svg`, and one on a `clipPath` or in it add `svg[clip-path]`.
+  `a_basic_shape_cuts_an_element_as_in_chromium` compares the 77 clips of `basic-shapes.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
   A shape or an `image` is absent when its box has no part inside the box of its clip, as in Blink's `PaintChunksToCcLayer`, so one that starts exactly at the edge of the clip has no pixel.
   The box is at whole units around the shape and its stroke, with room for the corners of a stroke with `miter`.
   The shapes of a group with `opacity`, a `mask` or a `filter` are drawn also without such a part.

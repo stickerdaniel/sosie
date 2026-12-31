@@ -284,7 +284,7 @@ impl Sheet<'_> {
         }
         let name = style::name(slot);
         let read = match name {
-            "line-height" | "transform" => true,
+            "clip-path" | "line-height" | "transform" => true,
             "transform-origin" => !lost(transform::place(value, true, &Scale::ANY)),
             _ if name.starts_with("offset-") => true,
             _ if style::SIDES.contains(&name) || style::COLORS.contains(&name) => true,

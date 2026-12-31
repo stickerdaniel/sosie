@@ -377,13 +377,45 @@ pub(super) fn rect((x, y, w, h): (f32, f32, f32, f32), (rx, ry): (f32, f32)) -> 
     if rx >= (r - x) / 2.0 && ry >= (b - y) / 2.0 {
         return oval([x, y, r, b], 3);
     }
+    corners([x, y, r, b], [[rx, ry]; 4])
+}
+
+pub(super) fn rounded(
+    (x, y): (f32, f32),
+    (w, h): (f32, f32),
+    radii: [[f32; 2]; 4],
+) -> Option<Outline> {
+    if !(w > 0.0 && h > 0.0) {
+        return None;
+    }
+    let [a, b, c, d] = radii;
+    let sums = [
+        (w, a[0] + b[0]),
+        (w, d[0] + c[0]),
+        (h, a[1] + d[1]),
+        (h, b[1] + c[1]),
+    ];
+    let share = |share: f32, (side, sum): (f32, f32)| match sum > side {
+        true => share.min(side / sum),
+        false => share,
+    };
+    let share = sums.into_iter().fold(1.0, share);
+    let radii = radii.map(|own| own.map(|radius| radius * share));
+    match radii.iter().all(|own| *own == radii[0]) {
+        true => rect((x, y, w, h), radii[0].into()),
+        false => corners([x, y, x + w, y + h], radii),
+    }
+}
+
+fn corners([x, y, r, b]: [f32; 4], radii: [[f32; 2]; 4]) -> Option<Outline> {
+    let [[ax, ay], [bx, by], [cx, cy], [dx, dy]] = radii;
     let mut out = Outline::default();
-    out.move_to((x + rx, y).into());
+    out.move_to((x + ax, y).into());
     for [from, corner, to] in [
-        [(r - rx, y), (r, y), (r, y + ry)],
-        [(r, b - ry), (r, b), (r - rx, b)],
-        [(x + rx, b), (x, b), (x, b - ry)],
-        [(x, y + ry), (x, y), (x + rx, y)],
+        [(r - bx, y), (r, y), (r, y + by)],
+        [(r, b - cy), (r, b), (r - cx, b)],
+        [(x + dx, b), (x, b), (x, b - dy)],
+        [(x, y + ay), (x, y), (x + ax, y)],
     ] {
         out.line_to(from.into());
         out.add(quarter(corner, to));

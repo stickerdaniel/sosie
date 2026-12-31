@@ -1,3 +1,4 @@
+mod basic;
 mod blend;
 mod bounds;
 mod canvas;

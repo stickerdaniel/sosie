@@ -52,7 +52,7 @@ Both are lossless and decode to the pixmap byte for byte, checked by `encoded_im
 
 | Pack | Faces | Loading |
 | --- | --- | --- |
-| core | Noto Sans regular, bold; Liberation Mono regular, bold; Noto Sans Symbols2 regular for `⌖`, `◷`, `❯`, `➜`, `✗` and 181 more symbols; Noto Sans Math regular for `⊞`, `⋮`, `⨯`, `𝕏`, `⟹` and 14 more symbols; Noto Sans CJK JP regular for `−`, `→`, `≥`, `●`, `├` and 188 more symbols | embedded in the binary |
+| core | Noto Sans regular, bold; Liberation Mono regular, bold; Noto Sans Symbols2 regular for `⌖`, `◷`, `❯`, `➜`, `✗` and 182 more symbols; Noto Sans Math regular for `⊞`, `⋮`, `⨯`, `𝕏`, `⟹` and 14 more symbols; Noto Sans CJK JP regular for `−`, `→`, `≥`, `●`, `├` and 188 more symbols | embedded in the binary |
 | emoji | Noto Color Emoji (CBDT) | host registers the bytes |
 | cjk | Noto Sans CJK regular | host registers the bytes |
 | arabic | Noto Sans Arabic regular | host registers the bytes |
@@ -69,7 +69,7 @@ Both are lossless and decode to the pixmap byte for byte, checked by `encoded_im
 
 - `assets/fonts.lock.json` pins each file by SHA-256, size and Ubuntu package version.
   `Fonts::register` accepts only bytes with a pinned hash and returns the pack they complete.
-  `NotoSansSymbols2-Subset.ttf` holds the glyphs, metrics and names of `NotoSansSymbols2-Regular.ttf` from `fonts-noto-core` for 186 symbols that no other pinned face covers: `⬡` (U+2B21), `⬢` (U+2B22) and those of U+2300 to U+23FF, U+25A0 to U+25FF and U+2700 to U+27BF, such as `⌖`, `◷`, `▸`, `❯`, `➜` and `✗`.
+  `NotoSansSymbols2-Subset.ttf` holds the glyphs, metrics and names of `NotoSansSymbols2-Regular.ttf` from `fonts-noto-core` for 187 symbols that no other pinned face covers: `⬡` (U+2B21), `⬢` (U+2B22), the mark U+102E0 and those of U+2300 to U+23FF, U+25A0 to U+25FF and U+2700 to U+27BF, such as `⌖`, `◷`, `▸`, `❯`, `➜` and `✗`.
   Its lock row names the source hash and the subset command.
   Chromium 141 draws them in Noto Sans Symbols2 in GitHub's sans and mono stacks.
   `NotoSansMath-Subset.ttf` holds the same of `NotoSansMath-Regular.ttf` for `⇤ ⇥ ⊞ ⊟ ⊡ ⋮ ⋰ ⋱ ⟨ ⟩ ⟵ ⟶ ⟷ ⟸ ⟹ ⟺ ⨉ ⨯ 𝕏`.

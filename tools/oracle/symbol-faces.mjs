@@ -16,7 +16,8 @@ const RARE =
 const SYMBOLS2 =
   "⌖⌤⌥⌦⌧⌫⍻⍽⍾⍿⎔⏴⏵⏶⏷⏻⏼⏽⏾⏿▭▮▯▰▴▵▸▹▻▾▿◂◃◅◈◍◚◛◜◝◞◟◠◡◧◨◩◪◫◬◭◮◰◱◲◳◴◵◶◷◸◹◺◿✀✁✃✄✆✇✎✐✑✕✗✘✙✛✜✢✣✤✥✦✧✩✪✫✬✭✮✯✰✱✲✵✶✷✸✹✺✻✼✾❁❂❃❅❆❈❉❊❋❍❏❐❑❒❘❙❚❛❜❝❞❟❠❡❢❥❦❧❨❩❪❫❬❭❮❯❰❱❲❳❴❵➔➘➙➚➛➜➝➞➟➠➢➣➤➥➦➧➨➩➪➫➬➭➮➯➱➲➳➴➵➶➷➸➹➺➻➼➽➾";
 const BOXES = "⇤⇥⊞⊟⊡⋮⋰⋱⟨⟩⟵⟶⟷⟸⟹⟺⨉⨯𝕏";
-const TEXTS = [...SYMBOLS, ...MIXED, ..."►◄∙⌂▬↨☺☻☼‽₿漢あ한אبঅก⬡✔😀", ...(COMMON + RARE).match(/.{1,24}/gu), ...SYMBOLS2.match(/.{1,24}/gu), ...BOXES];
+const MARKS = ["\u{102e0}", "a\u{102e0}", "\u{102e0}漢", "\u{102e0}عربي"];
+const TEXTS = [...SYMBOLS, ...MIXED, ..."►◄∙⌂▬↨☺☻☼‽₿漢あ한אبঅก⬡✔😀", ...(COMMON + RARE).match(/.{1,24}/gu), ...SYMBOLS2.match(/.{1,24}/gu), ...MARKS, ...BOXES];
 
 const [output] = process.argv.slice(2);
 if (!output) {

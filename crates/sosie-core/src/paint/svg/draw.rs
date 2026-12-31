@@ -474,6 +474,17 @@ impl<'a> Renderer<'a> {
         style::length(own.or_else(|| self.attr(id, name))?, em, base)
     }
 
+    fn stated(&self, id: NodeId, name: &str, axis: u8, em: f32) -> Option<f32> {
+        let side = self.len(id, name, axis, em);
+        let styled = self.svg.declared(id, name);
+        if side.is_none() && styled.is_none() && self.attr(id, name).is_some() {
+            return Some(0.0);
+        }
+        let computed = styled.is_some_and(length::is_function);
+        let side = side.map(|side| if computed { side.max(0.0) } else { side });
+        side.filter(|side| *side >= 0.0)
+    }
+
     pub fn document(&mut self, base: Space, size: (f32, f32), canvas: &mut Canvas) -> Done {
         let root = self.svg.root;
         let (vb, par) = self.svg.frame(size);
@@ -1330,15 +1341,15 @@ impl<'a> Renderer<'a> {
     }
 
     fn radii(&self, id: NodeId, tag: &str, style: &Style) -> Option<(f32, f32)> {
-        let l = |name: &str, axis: u8| self.len(id, name, axis, style.size);
+        let radius = |name: &str, axis: u8| self.stated(id, name, axis, style.size);
         match tag {
-            "ellipse" | "rect" => Some(match (l("rx", 0), l("ry", 1)) {
+            "ellipse" | "rect" => Some(match (radius("rx", 0), radius("ry", 1)) {
                 (Some(x), Some(y)) => (x, y),
                 (Some(x), None) => (x, x),
                 (None, Some(y)) => (y, y),
                 (None, None) => (0.0, 0.0),
             }),
-            "circle" => l("r", 2).map(|r| (r, r)),
+            "circle" => self.len(id, "r", 2, style.size).map(|r| (r, r)),
             _ => None,
         }
     }
@@ -2359,16 +2370,7 @@ impl<'a> Renderer<'a> {
     }
 
     fn picture_sides(&self, id: NodeId, style: &Style) -> [Option<f32>; 2] {
-        [("width", 0), ("height", 1)].map(|(name, axis)| {
-            let side = self.len(id, name, axis, style.size);
-            let styled = self.svg.declared(id, name);
-            if side.is_none() && styled.is_none() && self.attr(id, name).is_some() {
-                return Some(0.0);
-            }
-            let computed = styled.is_some_and(length::is_function);
-            let side = side.map(|side| if computed { side.max(0.0) } else { side });
-            side.filter(|side| *side >= 0.0)
-        })
+        [("width", 0), ("height", 1)].map(|(name, axis)| self.stated(id, name, axis, style.size))
     }
 
     fn sized(&mut self, sides: [Option<f32>; 2], bytes: &[u8]) -> Option<(f32, f32)> {

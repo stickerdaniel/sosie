@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="384" height="224">
+<g transform="translate(0 0)"><ellipse cx="16" cy="16" rx="12" fill="#0969da"/></g>
+<g transform="translate(32 0)"><ellipse cx="16" cy="16" rx="12" ry="auto" fill="#0969da"/></g>
+<g transform="translate(64 0)"><ellipse cx="16" cy="16" rx="12" ry="zz" fill="#0969da"/></g>
+<g transform="translate(96 0)"><ellipse cx="16" cy="16" rx="12" ry="" fill="#0969da"/></g>
+<g transform="translate(128 0)"><ellipse cx="16" cy="16" rx="12" ry="inherit" fill="#0969da"/></g>
+<g transform="translate(160 0)"><ellipse cx="16" cy="16" rx="12" ry="9zz" fill="#0969da"/></g>
+<g transform="translate(192 0)"><ellipse cx="16" cy="16" rx="12" ry="-5" fill="#0969da"/></g>
+<g transform="translate(224 0)"><ellipse cx="16" cy="16" rx="12" ry="-1%" fill="#0969da"/></g>
+<g transform="translate(256 0)"><ellipse cx="16" cy="16" rx="12" ry="calc(5px - 9px)" fill="#0969da"/></g>
+<g transform="translate(288 0)"><ellipse cx="16" cy="16" rx="12" ry="calc(5px + 1px)" fill="#0969da"/></g>
+<g transform="translate(320 0)"><ellipse cx="16" cy="16" rx="12" ry="0" fill="#0969da"/></g>
+<g transform="translate(352 0)"><ellipse cx="16" cy="16" rx="12" ry="6" fill="#0969da"/></g>
+<g transform="translate(0 32)"><ellipse cx="16" cy="16" ry="12" fill="#0969da"/></g>
+<g transform="translate(32 32)"><ellipse cx="16" cy="16" ry="12" rx="auto" fill="#0969da"/></g>
+<g transform="translate(64 32)"><ellipse cx="16" cy="16" ry="12" rx="zz" fill="#0969da"/></g>
+<g transform="translate(96 32)"><ellipse cx="16" cy="16" ry="12" rx="" fill="#0969da"/></g>
+<g transform="translate(128 32)"><ellipse cx="16" cy="16" ry="12" rx="inherit" fill="#0969da"/></g>
+<g transform="translate(160 32)"><ellipse cx="16" cy="16" ry="12" rx="9zz" fill="#0969da"/></g>
+<g transform="translate(192 32)"><ellipse cx="16" cy="16" ry="12" rx="-5" fill="#0969da"/></g>
+<g transform="translate(224 32)"><ellipse cx="16" cy="16" ry="12" rx="-1%" fill="#0969da"/></g>
+<g transform="translate(256 32)"><ellipse cx="16" cy="16" ry="12" rx="calc(5px - 9px)" fill="#0969da"/></g>
+<g transform="translate(288 32)"><ellipse cx="16" cy="16" ry="12" rx="calc(5px + 1px)" fill="#0969da"/></g>
+<g transform="translate(320 32)"><ellipse cx="16" cy="16" ry="12" rx="0" fill="#0969da"/></g>
+<g transform="translate(352 32)"><ellipse cx="16" cy="16" ry="12" rx="6" fill="#0969da"/></g>
+<g transform="translate(0 64)"><rect x="4" y="4" width="24" height="24" rx="10" fill="#8250df"/></g>
+<g transform="translate(32 64)"><rect x="4" y="4" width="24" height="24" rx="10" ry="auto" fill="#8250df"/></g>
+<g transform="translate(64 64)"><rect x="4" y="4" width="24" height="24" rx="10" ry="zz" fill="#8250df"/></g>
+<g transform="translate(96 64)"><rect x="4" y="4" width="24" height="24" rx="10" ry="" fill="#8250df"/></g>
+<g transform="translate(128 64)"><rect x="4" y="4" width="24" height="24" rx="10" ry="inherit" fill="#8250df"/></g>
+<g transform="translate(160 64)"><rect x="4" y="4" width="24" height="24" rx="10" ry="9zz" fill="#8250df"/></g>
+<g transform="translate(192 64)"><rect x="4" y="4" width="24" height="24" rx="10" ry="-5" fill="#8250df"/></g>
+<g transform="translate(224 64)"><rect x="4" y="4" width="24" height="24" rx="10" ry="-1%" fill="#8250df"/></g>
+<g transform="translate(256 64)"><rect x="4" y="4" width="24" height="24" rx="10" ry="calc(5px - 9px)" fill="#8250df"/></g>
+<g transform="translate(288 64)"><rect x="4" y="4" width="24" height="24" rx="10" ry="calc(5px + 1px)" fill="#8250df"/></g>
+<g transform="translate(320 64)"><rect x="4" y="4" width="24" height="24" rx="10" ry="0" fill="#8250df"/></g>
+<g transform="translate(352 64)"><rect x="4" y="4" width="24" height="24" rx="10" ry="6" fill="#8250df"/></g>
+<g transform="translate(0 96)"><rect x="4" y="4" width="24" height="24" ry="10" fill="#8250df"/></g>
+<g transform="translate(32 96)"><rect x="4" y="4" width="24" height="24" ry="10" rx="auto" fill="#8250df"/></g>
+<g transform="translate(64 96)"><rect x="4" y="4" width="24" height="24" ry="10" rx="zz" fill="#8250df"/></g>
+<g transform="translate(96 96)"><rect x="4" y="4" width="24" height="24" ry="10" rx="" fill="#8250df"/></g>
+<g transform="translate(128 96)"><rect x="4" y="4" width="24" height="24" ry="10" rx="inherit" fill="#8250df"/></g>
+<g transform="translate(160 96)"><rect x="4" y="4" width="24" height="24" ry="10" rx="9zz" fill="#8250df"/></g>
+<g transform="translate(192 96)"><rect x="4" y="4" width="24" height="24" ry="10" rx="-5" fill="#8250df"/></g>
+<g transform="translate(224 96)"><rect x="4" y="4" width="24" height="24" ry="10" rx="-1%" fill="#8250df"/></g>
+<g transform="translate(256 96)"><rect x="4" y="4" width="24" height="24" ry="10" rx="calc(5px - 9px)" fill="#8250df"/></g>
+<g transform="translate(288 96)"><rect x="4" y="4" width="24" height="24" ry="10" rx="calc(5px + 1px)" fill="#8250df"/></g>
+<g transform="translate(320 96)"><rect x="4" y="4" width="24" height="24" ry="10" rx="0" fill="#8250df"/></g>
+<g transform="translate(352 96)"><rect x="4" y="4" width="24" height="24" ry="10" rx="6" fill="#8250df"/></g>
+<g transform="translate(0 128)"><ellipse cx="16" cy="16" rx="12" ry="zz" style="ry:auto" fill="#0969da"/></g>
+<g transform="translate(32 128)"><ellipse cx="16" cy="16" rx="12" ry="zz" style="ry:zz" fill="#0969da"/></g>
+<g transform="translate(64 128)"><ellipse cx="16" cy="16" rx="12" ry="zz" style="ry:initial" fill="#0969da"/></g>
+<g transform="translate(96 128)"><ellipse cx="16" cy="16" rx="12" ry="zz" style="ry:9zz" fill="#0969da"/></g>
+<g transform="translate(128 128)"><ellipse cx="16" cy="16" rx="12" ry="zz" style="ry:-5" fill="#0969da"/></g>
+<g transform="translate(160 128)"><ellipse cx="16" cy="16" rx="12" ry="zz" style="ry:-1%" fill="#0969da"/></g>
+<g transform="translate(192 128)"><ellipse cx="16" cy="16" rx="12" ry="zz" style="ry:calc(5px - 9px)" fill="#0969da"/></g>
+<g transform="translate(224 128)"><ellipse cx="16" cy="16" rx="12" ry="zz" style="ry:calc(5px + 1px)" fill="#0969da"/></g>
+<g transform="translate(256 128)"><ellipse cx="16" cy="16" rx="12" ry="zz" style="ry:0" fill="#0969da"/></g>
+<g transform="translate(288 128)"><ellipse cx="16" cy="16" rx="12" ry="zz" style="ry:6" fill="#0969da"/></g>
+<g transform="translate(0 160)"><rect x="4" y="4" width="24" height="24" style="rx:10px" fill="#8250df"/></g>
+<g transform="translate(32 160)"><rect x="4" y="4" width="24" height="24" style="rx:10px" ry="auto" fill="#8250df"/></g>
+<g transform="translate(64 160)"><rect x="4" y="4" width="24" height="24" style="rx:10px" ry="zz" fill="#8250df"/></g>
+<g transform="translate(96 160)"><rect x="4" y="4" width="24" height="24" style="rx:10px" ry="" fill="#8250df"/></g>
+<g transform="translate(128 160)"><rect x="4" y="4" width="24" height="24" style="rx:10px" ry="inherit" fill="#8250df"/></g>
+<g transform="translate(160 160)"><rect x="4" y="4" width="24" height="24" style="rx:10px" ry="9zz" fill="#8250df"/></g>
+<g transform="translate(192 160)"><rect x="4" y="4" width="24" height="24" style="rx:10px" ry="-5" fill="#8250df"/></g>
+<g transform="translate(224 160)"><rect x="4" y="4" width="24" height="24" style="rx:10px" ry="-1%" fill="#8250df"/></g>
+<g transform="translate(256 160)"><rect x="4" y="4" width="24" height="24" style="rx:10px" ry="calc(5px - 9px)" fill="#8250df"/></g>
+<g transform="translate(288 160)"><rect x="4" y="4" width="24" height="24" style="rx:10px" ry="calc(5px + 1px)" fill="#8250df"/></g>
+<g transform="translate(320 160)"><rect x="4" y="4" width="24" height="24" style="rx:10px" ry="0" fill="#8250df"/></g>
+<g transform="translate(352 160)"><rect x="4" y="4" width="24" height="24" style="rx:10px" ry="6" fill="#8250df"/></g>
+<g transform="translate(0 192)"><ellipse cx="16" cy="16" rx="12" style="ry:auto" fill="#0969da"/></g>
+<g transform="translate(32 192)"><ellipse cx="16" cy="16" rx="12" ry="auto" style="ry:auto" fill="#0969da"/></g>
+<g transform="translate(64 192)"><ellipse cx="16" cy="16" rx="12" ry="zz" style="ry:auto" fill="#0969da"/></g>
+<g transform="translate(96 192)"><ellipse cx="16" cy="16" rx="12" ry="" style="ry:auto" fill="#0969da"/></g>
+<g transform="translate(128 192)"><ellipse cx="16" cy="16" rx="12" ry="inherit" style="ry:auto" fill="#0969da"/></g>
+<g transform="translate(160 192)"><ellipse cx="16" cy="16" rx="12" ry="9zz" style="ry:auto" fill="#0969da"/></g>
+<g transform="translate(192 192)"><ellipse cx="16" cy="16" rx="12" ry="-5" style="ry:auto" fill="#0969da"/></g>
+<g transform="translate(224 192)"><ellipse cx="16" cy="16" rx="12" ry="-1%" style="ry:auto" fill="#0969da"/></g>
+<g transform="translate(256 192)"><ellipse cx="16" cy="16" rx="12" ry="calc(5px - 9px)" style="ry:auto" fill="#0969da"/></g>
+<g transform="translate(288 192)"><ellipse cx="16" cy="16" rx="12" ry="calc(5px + 1px)" style="ry:auto" fill="#0969da"/></g>
+<g transform="translate(320 192)"><ellipse cx="16" cy="16" rx="12" ry="0" style="ry:auto" fill="#0969da"/></g>
+<g transform="translate(352 192)"><ellipse cx="16" cy="16" rx="12" ry="6" style="ry:auto" fill="#0969da"/></g>
+</svg>

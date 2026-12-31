@@ -306,6 +306,15 @@ impl Figure {
         self.convex
     }
 
+    pub fn corners(&self) -> Option<Vec<[f64; 2]>> {
+        let curved = |s| matches!(s, PathSegment::QuadTo(..) | PathSegment::CubicTo(..));
+        let straight = self.convex && !self.path.segments().any(curved);
+        straight.then(|| {
+            let points = self.path.points().iter();
+            points.map(|p| [p.x.into(), p.y.into()]).collect()
+        })
+    }
+
     pub fn is_dense(&self, rows: i64) -> bool {
         self.points as i64 > rows * 2
     }
@@ -344,6 +353,47 @@ impl Deref for Figure {
     fn deref(&self) -> &Path {
         &self.path
     }
+}
+
+pub(super) fn polygon(corners: &[[f64; 2]]) -> Option<Figure> {
+    let mut path = PathBuilder::new();
+    let mut points = corners.iter().map(|p| p.map(|v| v as f32));
+    let [x, y] = points.next()?;
+    path.move_to(x, y);
+    points.for_each(|[x, y]| path.line_to(x, y));
+    path.close();
+    path.finish().map(Figure::from)
+}
+
+pub(super) fn cut(mut all: Vec<[f64; 2]>, by: &[[f64; 2]]) -> Vec<[f64; 2]> {
+    let cross = |[a, b]: [[f64; 2]; 2], p: [f64; 2]| {
+        (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0])
+    };
+    let next = by.iter().cycle().skip(1);
+    let sides = || by.iter().zip(next.clone()).map(|(&a, &b)| [a, b]);
+    let area: f64 = sides().map(|[a, b]| cross([by[0], a], b)).sum();
+    let mut kept = Vec::new();
+    for side in sides() {
+        let inside = |p| cross(side, p) * area.signum();
+        let Some(mut p) = all.last().copied() else {
+            break;
+        };
+        let mut from = inside(p);
+        for &q in &all {
+            let to = inside(q);
+            if from * to < 0.0 {
+                let share = from / (from - to);
+                kept.push([0, 1].map(|i| p[i] + (q[i] - p[i]) * share));
+            }
+            if to >= 0.0 {
+                kept.push(q);
+            }
+            (p, from) = (q, to);
+        }
+        std::mem::swap(&mut all, &mut kept);
+        kept.clear();
+    }
+    all
 }
 
 pub(super) fn convex(points: &[tiny_skia::Point]) -> bool {

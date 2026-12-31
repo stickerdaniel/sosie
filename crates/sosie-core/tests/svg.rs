@@ -262,6 +262,11 @@ fn an_inner_svg_with_a_clip_has_the_cuts_of_chromium() {
 }
 
 #[test]
+fn a_clip_is_cut_by_the_clips_on_it_and_on_its_shapes() {
+    every_channel_is_within(3, "nested-clips");
+}
+
+#[test]
 fn clips_in_shares_of_a_shape_move_like_those_of_chromium() {
     every_channel_is_within(8, "shares");
 }

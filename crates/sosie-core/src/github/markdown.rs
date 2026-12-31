@@ -3858,6 +3858,7 @@ impl<'a> Engine<'a> {
             tab_size: ctx.tab,
             background: ctx.background,
             vertical_align: ctx.offset.aligned,
+            inline_block: ctx.font == Font::Emoji,
         }
     }
 

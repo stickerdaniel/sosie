@@ -127,6 +127,7 @@ fn style(font: Font, white_space: Ws, background: bool) -> TextStyle {
             color: hex("#0000ff"),
         }),
         vertical_align: 0.0,
+        inline_block: false,
     }
 }
 

@@ -71,6 +71,7 @@ pub struct TextStyle {
     pub tab_size: u32,
     pub background: Option<InlineBackground>,
     pub vertical_align: f32,
+    pub inline_block: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -397,6 +398,7 @@ struct Style {
     tab: u32,
     background: Option<InlineBackground>,
     vertical_align: f32,
+    inline_block: bool,
     atom: Option<(usize, InlineBox)>,
 }
 
@@ -565,6 +567,7 @@ fn resolve(fonts: &Fonts, s: &TextStyle) -> Style {
         tab: s.tab_size,
         background: s.background,
         vertical_align: s.vertical_align,
+        inline_block: s.inline_block,
         atom: None,
     }
 }

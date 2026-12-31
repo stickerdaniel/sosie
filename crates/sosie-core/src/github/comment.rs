@@ -298,6 +298,7 @@ impl Painter<'_> {
             tab_size: 8,
             background: None,
             vertical_align: 0.0,
+            inline_block: false,
         }
     }
 

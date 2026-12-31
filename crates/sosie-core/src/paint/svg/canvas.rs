@@ -264,6 +264,20 @@ pub(super) fn levels(pixel: [u8; 4]) -> [f32; 4] {
     pixel.map(f32::from)
 }
 
+pub(super) fn over_dithered(dst: &mut [u8; 4], s: [f32; 4], (x, y): (u32, u32), c: u32) {
+    let mixed = x ^ y;
+    let bits = [mixed, x, mixed >> 1, x >> 1, mixed >> 2, x >> 2];
+    let level = bits.iter().fold(0, |level, bit| level << 1 | bit & 1);
+    let shift = (level as f32 * 2.0 - 63.0) / 128.0;
+    let [r, g, b, a] = s;
+    let [r, g, b] = [r, g, b].map(|v| (v + shift / 255.0).min(a).max(0.0));
+    let share = c as f32 / 255.0;
+    let left = 1.0 - a * share;
+    for (d, s) in dst.iter_mut().zip([r, g, b, a]) {
+        *d = ((s * share + *d as f32 / 255.0 * left) * 255.0).round_ties_even() as u8;
+    }
+}
+
 fn over_float(dst: &mut [u8; 4], s: [f32; 4], c: u32) {
     let k = c as f32 / 255.0;
     let inv = 1.0 - s[3] * k / 255.0;

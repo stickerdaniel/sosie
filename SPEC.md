@@ -741,6 +741,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A declaration with an invalid color, such as `stop-color: none`, counts as absent, so the one before it or the attribute applies.
   The same holds for a valid color sosie cannot read, and it adds `unsupported-element` with `svg[fill]`, `svg[stroke]`, `svg[stop-color]` or `svg[color]`, as `a_color_sosie_cannot_read_adds_a_warning` checks.
   `svg_colors_match_chromium` keeps every channel of 218 swatches and 6 gradients within 6 levels of Chromium.
+  A gradient has the 8 x 8 dither pattern of Skia, from the corner of its image, layer, mask or `pattern`.
+  `gradients_have_the_dither_pattern_of_chromium` compares 20 gradients of `gradient-dither.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: at most 1 of 3,000 pixels differs, by 1 level.
   A `pattern` draws its tile once, at the device size rounded up to whole pixels as in Skia, and repeats it with bilinear sampling.
   The device size has the lengths of the two axes of the tile, which `skewed_patterns_are_those_of_chromium` checks for 9 tiles.
   A tile moved by whole device pixels repeats without bilinear sampling.

@@ -1,6 +1,7 @@
 use super::bounds::Bounds;
 use super::canvas::{
-    self, levels, rect_path, Budget, Canvas, Clip, Cover, Frame, Region, Solid, Source,
+    self, levels, over_dithered, rect_path, Budget, Canvas, Clip, Cover, Frame, Region, Solid,
+    Source,
 };
 use super::color::{self, Color};
 use super::combine;
@@ -265,8 +266,8 @@ struct Gradient {
     opacity: f32,
 }
 
-impl Source for Gradient {
-    fn at(&self, x: f32, y: f32) -> [f32; 4] {
+impl Gradient {
+    fn shade(&self, x: f32, y: f32) -> [f32; 4] {
         let mut p = tiny_skia::Point::from_xy(x, y);
         self.inv.map_point(&mut p);
         let t = match self.radial {
@@ -319,8 +320,18 @@ impl Source for Gradient {
             let f = if o1 > o0 { (t - o0) / (o1 - o0) } else { 1.0 };
             std::array::from_fn(|k| c0[k] + (c1[k] - c0[k]) * f)
         };
-        let a = (c[3] * self.opacity).clamp(0.0, 1.0) * 255.0;
+        let a = (c[3] * self.opacity).clamp(0.0, 1.0);
         [c[0] * a, c[1] * a, c[2] * a, a]
+    }
+}
+
+impl Source for Gradient {
+    fn at(&self, x: f32, y: f32) -> [f32; 4] {
+        self.shade(x, y).map(|v| v * 255.0)
+    }
+
+    fn over(&self, dst: &mut [u8; 4], x: f32, y: f32, c: u32) {
+        over_dithered(dst, self.shade(x, y), (x as u32, y as u32), c);
     }
 }
 
@@ -1618,7 +1629,7 @@ impl<'a> Renderer<'a> {
             line,
             stops: ramp(&stops),
             spread,
-            opacity,
+            opacity: (opacity * 255.0).round() / 255.0,
         }))
     }
 

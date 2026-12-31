@@ -27,11 +27,14 @@ use unicode_bidi::{BidiInfo, Level as BidiLevel};
 
 const NAME_WORK: u64 = 1 << 3;
 const MARK_WORK: u64 = 1 << 6;
+const LETTER_WORK: u64 = 1 << 10;
+const SPAN_WORK: u64 = 1 << 12;
 const RUN_WORK: u64 = 1 << 16;
 const CHAR_WORK: u64 = 1 << 12;
+const LONGEST_RUN: usize = 1 << 10;
 const RULE_WORK: u64 = 1 << 6;
 const GLYPH_WORK: u64 = 1 << 18;
-const PLACE_WORK: u64 = 1 << 8;
+const PLACE_WORK: u64 = 1 << 9;
 const POINT_WORK: u64 = 1 << 6;
 const EMOJI_WORK: u64 = 1 << 14;
 const EMOJI_PIXEL_WORK: u64 = 4;
@@ -297,7 +300,7 @@ impl<'a> Renderer<'a> {
         }
     }
 
-    fn gather(&self, id: NodeId, level: Level, text: &mut Gathered) {
+    fn gather(&mut self, id: NodeId, level: Level, text: &mut Gathered) -> Done {
         let svg = self.svg;
         let start = text.chars.len();
         let tag = svg.tree.name(id).unwrap_or_default();
@@ -316,6 +319,7 @@ impl<'a> Renderer<'a> {
                         if c == ' ' && !kept && text.chars.last().is_none_or(joins) {
                             continue;
                         }
+                        self.budget.spend(LETTER_WORK)?;
                         text.chars.push(Ch {
                             c,
                             kept,
@@ -342,6 +346,7 @@ impl<'a> Renderer<'a> {
                             _ => false,
                         } =>
                 {
+                    self.budget.spend(SPAN_WORK)?;
                     let style = text.styles[level.style].cascade(|p| svg.value(k, p));
                     text.styles.push(style);
                     text.spans.push(Span {
@@ -358,16 +363,17 @@ impl<'a> Renderer<'a> {
                         inner.path = Some(text.paths.len());
                         text.paths.push((k, inner.style));
                     }
-                    self.gather(k, inner, text);
+                    self.gather(k, inner, text)?;
                     text.spans[inner.style].end = text.styles.len();
                 }
                 _ => {}
             }
         }
         if matches!(tag, "a" | "textPath") {
-            return;
+            return Ok(());
         }
         let size = text.styles[level.style].size;
+        let count = text.chars.len() - start;
         let list = |name: &str, axis: u8| -> Vec<f32> {
             let (w, h) = self.viewport;
             let base = if axis == 0 { w } else { h };
@@ -375,6 +381,7 @@ impl<'a> Renderer<'a> {
                 .map(|v| {
                     v.split(|c: char| c == ',' || c.is_ascii_whitespace())
                         .filter(|p| !p.is_empty())
+                        .take(count)
                         .map_while(|p| style::length(p, size, base))
                         .collect()
                 })
@@ -397,6 +404,7 @@ impl<'a> Renderer<'a> {
         for (ch, v) in slots.iter_mut().zip(list("dy", 1)) {
             ch.dy.get_or_insert(v);
         }
+        Ok(())
     }
 
     fn rise(&self, face: FaceId, style: &Style, line: Option<Baseline>, zoom: f32) -> Rise {
@@ -536,7 +544,7 @@ impl<'a> Renderer<'a> {
             }],
             ..Gathered::default()
         };
-        self.gather(id, Level::default(), &mut text);
+        self.gather(id, Level::default(), &mut text)?;
         text.spans[0].end = text.styles.len();
         let Gathered {
             styles,
@@ -660,8 +668,13 @@ impl<'a> Renderer<'a> {
             } else {
                 st.spacing * zoom
             };
+            let most = if face >= EMBEDDED {
+                i + LONGEST_RUN
+            } else {
+                chars.len()
+            };
             let mut j = i + 1;
-            while j < chars.len() {
+            while j < chars.len().min(most) {
                 let n = &chars[j];
                 let next = &styles[n.style];
                 let same = next.size == st.size && next.spacing == st.spacing;

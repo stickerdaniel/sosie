@@ -288,6 +288,11 @@ fn clips_in_an_svg_are_those_of_chromium() {
 }
 
 #[test]
+fn a_clip_path_is_cut_at_its_own_box_as_in_chromium() {
+    every_channel_is_within(2, "clip-frames");
+}
+
+#[test]
 fn an_inner_svg_with_a_clip_has_the_cuts_of_chromium() {
     every_channel_is_within(3, "viewports");
 }

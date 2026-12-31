@@ -117,7 +117,7 @@ impl Renderer<'_> {
             return Some(());
         }
         self.enter().ok()?;
-        let style = parent.cascade(|p| svg.value(id, p));
+        let style = self.styled(id, parent).ok()?;
         let own = self.own_transform(id, &style).ok()?.0;
         let mut own = own.pre_concat(self.offset(id, &style));
         let saved = (self.viewport, self.space);
@@ -203,7 +203,10 @@ impl Renderer<'_> {
             "use" => {
                 if let Some(target) = self.used(id) {
                     self.uses.push(target);
-                    self.part_of(target, style, at, extent)?;
+                    let outer = self.lend(style);
+                    let part = self.part_of(target, style, at, extent);
+                    self.lent = outer;
+                    part?;
                     self.uses.pop();
                 }
             }
@@ -214,6 +217,7 @@ impl Renderer<'_> {
                     extent.draw(at, area, 1);
                 }
             }
+            _ if self.marks(tag, style).iter().any(Option::is_some) => return None,
             _ => {
                 let line = self.geometry(id, tag, style, false);
                 let Some(area) = line.and_then(|line| line.tight_box()) else {

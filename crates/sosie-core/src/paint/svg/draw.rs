@@ -7,6 +7,7 @@ use super::canvas::{
 use super::color::{self, Color};
 use super::combine;
 use super::length::{self, Scale};
+use super::marker::{self, Orient, Vertex};
 use super::outline::Outline;
 use super::picture::Place;
 use super::scheme::Scheme;
@@ -88,6 +89,8 @@ pub(super) struct Renderer<'a> {
     joined: HashMap<NodeId, JoinedClip>,
     styles: HashMap<NodeId, Rc<Style>>,
     boxes: HashMap<NodeId, Option<Sight>>,
+    pub lent: Option<[Paint; 2]>,
+    marking: Vec<NodeId>,
 }
 
 type Home = ((f32, f32), Matrix);
@@ -200,6 +203,7 @@ impl Found {
     }
 }
 
+#[derive(Clone, Copy)]
 pub(super) struct Shape<'p> {
     line: &'p Outline,
     tag: &'p str,
@@ -401,6 +405,8 @@ impl<'a> Renderer<'a> {
             joined: HashMap::new(),
             styles: HashMap::new(),
             boxes: HashMap::new(),
+            lent: None,
+            marking: Vec::new(),
         }
     }
 
@@ -595,7 +601,7 @@ impl<'a> Renderer<'a> {
             return Ok(());
         }
         self.enter()?;
-        let style = parent.cascade(|p| svg.value(id, p));
+        let style = self.styled(id, parent)?;
         let own = self.own_transform(id, &style)?.0;
         let own = own.pre_concat(self.offset(id, &style));
         let mut ctm = ctm.pre_concat(own);
@@ -853,7 +859,8 @@ impl<'a> Renderer<'a> {
                 Some(Overflow::Whole) => return Ok(false),
                 Some(Overflow::Inherited) => {}
                 Some(Overflow::Native) | None => {
-                    return Ok(at != svg.root && svg.tree.name(at) == Some("svg"));
+                    let native = matches!(svg.tree.name(at), Some("marker" | "svg"));
+                    return Ok(at != svg.root && native);
                 }
             }
             let Some(above) = svg.tree.parent(at) else {
@@ -954,8 +961,10 @@ impl<'a> Renderer<'a> {
                 self.missing.insert(prop);
             }
         }
-        let one_paint =
-            SHAPES.contains(&tag) && (style.fill == Paint::None || style.stroke == Paint::None);
+        let marked = self.marks(tag, style).iter().any(Option::is_some);
+        let one_paint = SHAPES.contains(&tag)
+            && !marked
+            && (style.fill == Paint::None || style.stroke == Paint::None);
         let faded = Style {
             fill_opacity: style.fill_opacity * opacity,
             stroke_opacity: style.stroke_opacity * opacity,
@@ -984,7 +993,7 @@ impl<'a> Renderer<'a> {
             return Ok(());
         }
         let lone = SHAPES.contains(&tag) || tag == "image";
-        self.sight = self.sight.filter(|_| lone && filter.is_none());
+        self.sight = self.sight.filter(|_| lone && !marked && filter.is_none());
         let region = match mask_ref {
             Some(mask) => self.mask_region(mask, bbox, style.size)?,
             None => None,
@@ -1126,7 +1135,9 @@ impl<'a> Renderer<'a> {
                     self.missing.insert("symbol");
                 }
                 self.uses.push(target);
+                let outer = self.lend(style);
                 let done = self.node(target, style, space, canvas, clip);
+                self.lent = outer;
                 self.uses.pop();
                 done
             }
@@ -1134,8 +1145,10 @@ impl<'a> Renderer<'a> {
             "foreignObject" => self.foreign(id, style, space, canvas, clip),
             "image" => self.image(id, style, space, canvas, clip),
             _ => {
+                let marks = self.marks(tag, style);
                 let Some(line) = self.geometry(id, tag, style, false) else {
-                    return Ok(());
+                    let none = Outline::default();
+                    return self.markers(item, &none, marks, space, canvas, clip);
                 };
                 let scale = self.dash_scale(id, &line, style)?;
                 let side = self.diagonal();
@@ -1151,9 +1164,177 @@ impl<'a> Renderer<'a> {
                     tag,
                     framed: tag == "rect" && rx <= 0.0 && ry <= 0.0,
                 };
-                self.paint_path(shape, scaled.as_ref().unwrap_or(style), ctm, canvas, clip)
+                let drawn = scaled.as_ref().unwrap_or(style);
+                if marks.iter().all(Option::is_none) {
+                    return self.paint_path(shape, drawn, ctm, canvas, clip);
+                }
+                let only = |stroke: bool| match stroke {
+                    true => Style {
+                        fill: Paint::None,
+                        ..drawn.clone()
+                    },
+                    false => Style {
+                        stroke: Paint::None,
+                        ..drawn.clone()
+                    },
+                };
+                let paints = [only(style.stroke_first), only(!style.stroke_first)];
+                for (k, paint) in paints.iter().enumerate() {
+                    if style.marks_at == k {
+                        self.markers(item, &line, marks, space, canvas, clip)?;
+                    }
+                    self.paint_path(shape, paint, ctm, canvas, clip)?;
+                }
+                if style.marks_at == paints.len() {
+                    self.markers(item, &line, marks, space, canvas, clip)?;
+                }
+                Ok(())
             }
         }
+    }
+
+    pub fn styled(&mut self, id: NodeId, parent: &Style) -> Result<Style, ImageError> {
+        let svg = self.svg;
+        let mut style = parent.cascade(|p| svg.value(id, p));
+        self.borrow(id, &mut style);
+        let keys = style.marks.iter().flatten();
+        self.budget.spend(keys.map(|key| key.len() as u64).sum())?;
+        Ok(style)
+    }
+
+    fn borrow(&mut self, id: NodeId, style: &mut Style) {
+        for (prop, own) in [("fill", &mut style.fill), ("stroke", &mut style.stroke)] {
+            let (from, name) = match self.svg.value(id, prop) {
+                Some("context-fill") => (0, "context-fill"),
+                Some("context-stroke") => (1, "context-stroke"),
+                _ => continue,
+            };
+            let lent = self.lent.as_ref().map(|lent| lent[from].clone());
+            *own = lent.unwrap_or(Paint::None);
+            if matches!(own, Paint::Server(..)) {
+                self.missing.insert(name);
+            }
+        }
+    }
+
+    pub fn lend(&mut self, style: &Style) -> Option<[Paint; 2]> {
+        let lent = [style.fill.clone(), style.stroke.clone()];
+        self.lent.replace(lent)
+    }
+
+    pub fn marks(&self, tag: &str, style: &Style) -> [Option<NodeId>; 3] {
+        if !style.visible || !matches!(tag, "line" | "path" | "polygon" | "polyline") {
+            return [None; 3];
+        }
+        let svg = self.svg;
+        let marker = |id: &NodeId| {
+            svg.tree.name(*id) == Some("marker")
+                && !self.marking.contains(id)
+                && !svg.has_empty_view(*id)
+        };
+        let found = |key: &Option<Rc<str>>| svg.ids.get(&**key.as_ref()?).copied();
+        [0, 1, 2].map(|place| found(&style.marks[place]).filter(marker))
+    }
+
+    fn markers(
+        &mut self,
+        Item { id, style, .. }: Item,
+        line: &Outline,
+        marks: [Option<NodeId>; 3],
+        space: Space,
+        canvas: &mut Canvas,
+        clip: Option<&Clip>,
+    ) -> Done {
+        if marks.iter().all(Option::is_none) {
+            return Ok(());
+        }
+        let steps = match self.svg.tree.name(id) {
+            Some("path") => path::steps(self.attr(id, "d").unwrap_or_default()),
+            _ => marker::straight(line),
+        };
+        self.budget.spend(steps.len() as u64)?;
+        let width = style.stroke_width.of(self.diagonal());
+        let outer = self.lend(style);
+        for vertex in marker::vertices(&steps) {
+            if let Some(marker) = marks[vertex.place] {
+                self.marker(marker, &vertex, width, space, canvas, clip)?;
+            }
+        }
+        self.lent = outer;
+        Ok(())
+    }
+
+    fn marker(
+        &mut self,
+        id: NodeId,
+        vertex: &Vertex,
+        width: f32,
+        space: Space,
+        canvas: &mut Canvas,
+        clip: Option<&Clip>,
+    ) -> Done {
+        let svg = self.svg;
+        self.charge(id)?;
+        self.enter()?;
+        let mut style = self.style_above(id)?;
+        self.borrow(id, &mut style);
+        let cuts = self.cuts(id)?;
+        let home = self.home_of(id)?.0;
+        let user = (self.viewport, self.space, self.sight);
+        self.viewport = home;
+        let side = |name, axis, initial| {
+            let own = self.attr(id, name);
+            let own = own.and_then(|_| self.len(id, name, axis, style.size));
+            own.unwrap_or(initial)
+        };
+        let (w, h) = (side("markerWidth", 0, 3.0), side("markerHeight", 1, 3.0));
+        let anchor = (side("refX", 0, 0.0), side("refY", 1, 0.0));
+        if w > 0.0 && h > 0.0 {
+            let par = self.attr(id, "preserveAspectRatio").unwrap_or("");
+            let view = svg.view_box(id);
+            let inside = view.map_or(Matrix::default(), |view| view_box(view, par, w, h));
+            let [a, b, c, d, e, f] = inside.row();
+            let (x, y) = (f64::from(anchor.0), f64::from(anchor.1));
+            let anchor = (a * x + c * y + e, b * x + d * y + f);
+            let orient = Orient::read(self.attr(id, "orient").unwrap_or("0"));
+            let scale = match self.attr(id, "markerUnits") {
+                Some("userSpaceOnUse") => 1.0,
+                _ => width,
+            };
+            let place = Matrix::translate(vertex.at.x, vertex.at.y)
+                .pre_concat(Matrix::rotate(orient.of(vertex)))
+                .pre_concat(Matrix::scale(scale, scale))
+                .pre_concat(Matrix::from_row([1.0, 0.0, 0.0, 1.0, -anchor.0, -anchor.1]));
+            if scale > 0.0 {
+                let placed = space.pre_concat(place);
+                let frame = Rect::from_xywh(0.0, 0.0, w, h).filter(|_| cuts);
+                let window = match frame {
+                    Some(frame) => {
+                        let at = placed.rounded();
+                        Some(canvas.hard_window(frame, at, clip, self.budget)?)
+                    }
+                    None => None,
+                };
+                let content = placed.pre_concat(inside).settled();
+                self.space = self.space.pre_concat(place).pre_concat(inside);
+                self.sight = None;
+                self.marking.push(id);
+                let item = Item {
+                    id,
+                    tag: "g",
+                    style: &style,
+                    letters: None,
+                };
+                self.effects(item, content, canvas, window.as_ref().or(clip), None)?;
+                self.marking.pop();
+                if let Some(window) = window {
+                    self.budget.free(window);
+                }
+            }
+        }
+        (self.viewport, self.space, self.sight) = user;
+        self.level -= 1;
+        Ok(())
     }
 
     pub fn used(&self, id: NodeId) -> Option<NodeId> {
@@ -1471,7 +1652,7 @@ impl<'a> Renderer<'a> {
             Around::Stroke => self.edge(None, tag, style),
         };
         let b = match tag {
-            "g" | "a" | "clipPath" | "svg" => {
+            "g" | "a" | "clipPath" | "marker" | "svg" => {
                 let mut acc: Option<Bounds> = None;
                 for &k in svg.tree.children(id) {
                     acc = match (acc, self.part(k, style, frame)?) {

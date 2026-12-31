@@ -265,6 +265,11 @@ fn a_pair_of_colors_shows_the_one_that_chromium_takes() {
 }
 
 #[test]
+fn a_line_has_its_markers_where_chromium_draws_them() {
+    every_channel_is_within(8, "markers");
+}
+
+#[test]
 fn important_declarations_win_as_in_chromium() {
     every_channel_is_within(1, "important");
 }
@@ -1169,7 +1174,8 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (r#"<switch><foreignObject width="20" height="20"><div>word</div></foreignObject><text y="9">word</text></switch>"#.to_string(), vec!["svg[foreignObject]"]),
         (format!(r##"<pattern id="p" width="1" height="1">{rect}</pattern><rect width="20" height="20" fill="url(#p)"/>"##), vec![]),
         (format!(r##"<symbol id="s">{rect}</symbol><use href="#s"/>"##), vec!["svg[symbol]"]),
-        (format!(r##"<marker id="m">{rect}</marker><path d="M0 0H9" marker-end="url(#m)"/>"##), vec!["svg[marker-end]"]),
+        (format!(r##"<marker id="m">{rect}</marker><path d="M0 0H9" marker-end="url(#m)"/>"##), vec![]),
+        (format!(r##"<linearGradient id="g"/><marker id="m" fill="context-stroke">{rect}</marker><path d="M0 0H9" stroke="url(#g)" marker-end="url(#m)"/>"##), vec!["svg[context-stroke]"]),
         (r##"<filter id="f"><feOffset dx="5"/></filter><rect width="9" height="9" filter="url(#f)"/>"##.to_string(), vec!["svg[filter]"]),
         (r#"<rect width="9" height="9" style="filter: blur(2px)"/>"#.to_string(), vec!["svg[filter]"]),
         (r#"<rect width="9" height="9" style="clip-path: circle(4px)"/>"#.to_string(), vec![]),

@@ -169,8 +169,8 @@ fn render_counts_only_missing_characters_visible_at_the_clip_edge() {
         ("388", 50, "🙂\u{200d}🫪", None),
         ("389", 50, "🙂\u{200d}🫪", Some("Common, 1 character")),
         ("374", 50, "🙂", None),
-        ("360", 50, "🚲&#x20D0;", None),
-        ("374", 50, "🚲&#x20D0;", Some("Inherited, 1 character")),
+        ("388", 50, "🚲&#x20D0;", None),
+        ("389", 50, "🚲&#x20D0;", Some("Inherited, 1 character")),
         ("416", 50, " שלום 🚲&#x20D0; שלום ", None),
         (
             "417",
@@ -180,7 +180,13 @@ fn render_counts_only_missing_characters_visible_at_the_clip_edge() {
         ),
         ("416", 50, " שלום 🚲&#x20D0;&#x20D1; שלום ", None),
         (
-            "374",
+            "389",
+            50,
+            "🚲&#x20D0;&#x20D1;",
+            Some("Inherited, 1 character"),
+        ),
+        (
+            "396",
             50,
             "🚲&#x20D0;&#x20D1;",
             Some("Inherited, 2 characters"),

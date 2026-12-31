@@ -146,13 +146,21 @@ impl Pack {
                 found[i] = true;
             }
         };
-        let bounds = crate::linebreak::grapheme_boundaries(text);
+        let mut bounds = crate::linebreak::grapheme_boundaries(text);
+        let inner = bounds.windows(2).flat_map(|w| {
+            let (cluster, scripts) = (&text[w[0]..w[1]], &resolved[w[0]..w[1]]);
+            let cuts = emoji_cuts(cluster).into_iter();
+            cuts.chain(script_cuts(cluster, scripts))
+                .map(move |cut| w[0] + cut)
+        });
+        let inner: Vec<usize> = inner.collect();
+        if !inner.is_empty() {
+            bounds.extend(inner);
+            bounds.sort_unstable();
+            bounds.dedup();
+        }
         for (start, cluster) in bounds.windows(2).map(|w| (w[0], &text[w[0]..w[1]])) {
-            if is_acute_armenian_stop(cluster) {
-                need(Pack::Armenian);
-                continue;
-            }
-            if is_acute_minus(cluster) {
+            if is_marked_cjk_symbol(cluster) {
                 need(Pack::Cjk);
             }
             let emoji = std::cell::LazyCell::new(|| emoji_prefix(cluster).is_some());
@@ -161,6 +169,9 @@ impl Pack {
                     .filter(|_| !is_default_ignorable(c))
                 {
                     need(pack);
+                }
+                if resolved[start + offset] == ARABIC {
+                    need(Pack::Arabic);
                 }
                 match Language::of(c) {
                     Some(Language::Thai) => need(Pack::ThaiWords),
@@ -199,6 +210,9 @@ impl Pack {
     }
 }
 
+#[allow(deprecated)]
+const ARABIC: u16 = icu_properties::props::Script::Arabic.to_icu4c_value();
+
 const CJK_SCRIPTS: [icu_properties::props::Script; 5] = [
     icu_properties::props::Script::Han,
     icu_properties::props::Script::Hiragana,
@@ -207,12 +221,36 @@ const CJK_SCRIPTS: [icu_properties::props::Script; 5] = [
     icu_properties::props::Script::Bopomofo,
 ];
 
-fn is_acute_minus(cluster: &str) -> bool {
-    matches!(cluster, "−\u{301}" | "−\u{341}")
+fn is_cjk_mark(c: char) -> bool {
+    matches!(
+        c,
+        '\u{300}'
+            | '\u{301}'
+            | '\u{304}'
+            | '\u{307}'
+            | '\u{30c}'
+            | '\u{340}'
+            | '\u{341}'
+            | '\u{20dd}'
+            | '\u{20de}'
+            | '\u{302a}'..='\u{302f}' | '\u{3099}' | '\u{309a}'
+    )
 }
 
-fn is_acute_armenian_stop(cluster: &str) -> bool {
-    matches!(cluster, "։\u{301}" | "։\u{341}")
+fn is_marked_cjk_symbol(cluster: &str) -> bool {
+    let mut chars = cluster.chars().filter(|&c| !is_default_ignorable(c));
+    let Some(base) = chars.next().filter(|c| !c.is_ascii()) else {
+        return false;
+    };
+    let mut marks = chars.peekable();
+    marks.peek().is_some() && marks.all(is_cjk_mark) && in_cjk_core(base)
+}
+
+fn in_cjk_core(c: char) -> bool {
+    use skrifa::MetadataProvider;
+    let core = SPECS.iter().find(|s| s.family == Family::NotoSansCjkCore);
+    core.and_then(|spec| FontRef::new(spec.embedded?).ok())
+        .is_some_and(|font| font.charmap().map(c).is_some())
 }
 
 fn script_pack(c: char, face: Option<&ScriptFace>) -> Option<Pack> {
@@ -249,8 +287,11 @@ impl ScriptFace {
         SCRIPT_FACES.iter().find(|f| f.script == script)
     }
 
-    pub(crate) fn family(&self) -> Family {
-        self.family
+    #[allow(deprecated)]
+    pub(crate) fn family(resolved: u16) -> Option<Family> {
+        let script = icu_properties::props::Script::from_icu4c_value(resolved);
+        let cjk = || CJK_SCRIPTS.contains(&script).then_some(Family::NotoSansCjk);
+        ScriptFace::of(resolved).map(|f| f.family).or_else(cjk)
     }
 }
 
@@ -531,8 +572,8 @@ const SYSTEM_FALLBACK: [Family; 17] = [
     Family::NotoSansLao,
     Family::NotoSansTamil,
     Family::NotoSansThai,
-    Family::LiberationMono,
     Family::NotoColorEmoji,
+    Family::LiberationMono,
     Family::NotoSansSymbols2,
     Family::NotoSansMath,
 ];
@@ -540,7 +581,7 @@ const SYSTEM_FALLBACK: [Family; 17] = [
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct FamilyList {
     expanded: Vec<Family>,
-    named_cjk_end: Option<usize>,
+    named: Vec<Family>,
 }
 
 impl FamilyList {
@@ -573,13 +614,14 @@ impl FamilyList {
                 "monospace" => &[Family::LiberationMono],
                 _ => &[],
             };
-            for f in found {
-                if !out.expanded.contains(f) {
-                    out.expanded.push(*f);
+            let generic = name.eq_ignore_ascii_case("sans-serif");
+            let named = if generic { &found[..1] } else { found };
+            for (list, families) in [(&mut out.expanded, found), (&mut out.named, named)] {
+                for f in families {
+                    if !list.contains(f) {
+                        list.push(*f);
+                    }
                 }
-            }
-            if found == CJK_JP {
-                out.named_cjk_end.get_or_insert(out.expanded.len());
             }
         }
         out
@@ -587,17 +629,6 @@ impl FamilyList {
 
     pub fn families(&self) -> &[Family] {
         &self.expanded
-    }
-
-    fn minus_families(&self) -> impl Iterator<Item = &Family> {
-        let (before, after) = self
-            .expanded
-            .split_at(self.named_cjk_end.unwrap_or(self.expanded.len()));
-        before
-            .iter()
-            .filter(|f| !CJK_JP.contains(f))
-            .chain(CJK_JP.iter().filter(|_| self.named_cjk_end.is_some()))
-            .chain(after)
     }
 }
 
@@ -1017,8 +1048,6 @@ impl Fonts {
             if let Some(e) = self.matching(Family::NotoColorEmoji, 400, false) {
                 return e;
             }
-        } else if cluster.contains('\u{20e3}') {
-            return primary;
         }
         let mut required: Vec<char> = cluster
             .chars()
@@ -1045,51 +1074,33 @@ impl Fonts {
                 .inspect(|&id| self.want_face(id, weight, italic))
                 .map(drawn)
         };
-        let fallback = |&family: &Family| {
-            self.matching(family, 400, false)
-                .filter(|&id| covers(id))
-                .map(drawn)
-        };
-        let preferred = if is_acute_minus(cluster) {
-            Some(Family::NotoSansCjk)
-        } else if cluster == "−" {
-            script.filter(|f| {
-                matches!(
-                    f,
-                    Family::NotoSansBengali | Family::NotoSansDevanagari | Family::NotoSansTamil
-                )
-            })
-        } else {
-            None
-        };
-        if let Some(family) = preferred {
-            if let Some(id) = families
-                .minus_families()
-                .chain([&family])
-                .find_map(covering)
-            {
-                return id;
-            }
+        let named = families.named.iter().find_map(covering);
+        if let Some(id) = named {
+            return id;
         }
-        let script = match script {
-            Some(Family::NotoSansGeorgian) if is_acute_armenian_stop(cluster) => {
-                Some(Family::NotoSansArmenian)
-            }
-            _ => script,
+        let regular = |&family: &Family| self.matching(family, 400, false);
+        let covering = |family: Family| regular(&family).filter(|&id| covers(id));
+        let (own, last) = match script {
+            Some(Family::NotoSansCjk) => (None, script),
+            _ => (script, None),
         };
-        let marked = required
-            .iter()
-            .skip(1)
-            .any(|c| COMBINING_DIACRITICS.contains(c));
-        let system = SYSTEM_FALLBACK.iter().filter(|&&family| {
-            !marked || script.is_none() || !SCRIPT_FACES.iter().any(|face| face.family == family)
-        });
-        families
-            .families()
-            .iter()
-            .find_map(covering)
-            .or_else(|| script.iter().chain(system).find_map(fallback))
-            .unwrap_or(primary)
+        let first = || {
+            let base = fallback_base(cluster);
+            let id = SYSTEM_FALLBACK
+                .iter()
+                .filter_map(regular)
+                .find(|&id| self.expect(id).covers_text(base))?;
+            let whole = SPECS[id as usize].family == Family::NotoSansCjkCore && !covers(id);
+            let id = if whole {
+                regular(&Family::NotoSansCjk)?
+            } else {
+                id
+            };
+            covers(id).then_some(id)
+        };
+        (own.and_then(covering).or_else(first))
+            .or_else(|| last.and_then(covering))
+            .map_or(primary, drawn)
     }
 }
 
@@ -1098,6 +1109,14 @@ pub(crate) fn styled(id: FaceId, weight: u16, italic: bool) -> FaceId {
     let bold = spec.family != Family::NotoColorEmoji && weight >= 600 && spec.weight < 600;
     let slant = italic && !spec.italic;
     id | if bold { SYNTHETIC_BOLD } else { 0 } | if slant { SYNTHETIC_SLANT } else { 0 }
+}
+
+fn fallback_base(cluster: &str) -> char {
+    use icu_properties::props::Script;
+    let scripts = icu_properties::CodePointMapData::<Script>::new();
+    let definite = |&c: &char| !matches!(scripts.get(c), Script::Common | Script::Inherited);
+    let first = cluster.chars().next().unwrap_or('\0');
+    cluster.chars().skip(1).find(definite).unwrap_or(first)
 }
 
 fn closest(
@@ -1156,7 +1175,7 @@ fn only_emoji_covers(c: char) -> bool {
     in_ranges(&emoji_only::EMOJI_ONLY, c)
 }
 
-fn in_ranges(ranges: &[std::ops::RangeInclusive<char>], c: char) -> bool {
+pub(crate) fn in_ranges(ranges: &[std::ops::RangeInclusive<char>], c: char) -> bool {
     ranges
         .binary_search_by(|r| {
             if *r.end() < c {
@@ -1205,6 +1224,58 @@ pub(crate) fn is_default_ignorable(c: char) -> bool {
     )
 }
 
+pub(crate) fn script_cuts<'a>(
+    cluster: &'a str,
+    scripts: &'a [u16],
+) -> impl Iterator<Item = usize> + 'a {
+    use icu_properties::props::Script;
+    let of = icu_properties::CodePointMapData::<Script>::new();
+    let own = move |c: char| !matches!(of.get(c), Script::Common | Script::Inherited);
+    let later = cluster.char_indices().skip(1);
+    later
+        .filter(move |&(at, c)| scripts[at] != scripts[at - 1] && own(c))
+        .map(|(at, _)| at)
+}
+
+pub(crate) fn emoji_cuts(cluster: &str) -> Vec<usize> {
+    use icu_properties::props::{EmojiModifier, ExtendedPictographic, GraphemeClusterBreak};
+    use icu_properties::{CodePointMapData, CodePointSetData};
+    let mut cuts = Vec::new();
+    if cluster.chars().nth(1).is_none() || emoji_prefix(cluster).is_none() {
+        return cuts;
+    }
+    let pictures = CodePointSetData::new::<ExtendedPictographic>();
+    let modifiers = CodePointSetData::new::<EmojiModifier>();
+    let breaks = CodePointMapData::<GraphemeClusterBreak>::new();
+    let picture = |c: char| pictures.contains(c) && !modifiers.contains(c);
+    let joins = |c: char| {
+        picture(c)
+            || modifiers.contains(c)
+            || matches!(c, '\u{200d}' | '\u{fe0e}' | '\u{fe0f}')
+            || ('\u{1f1e6}'..='\u{1f1ff}').contains(&c)
+            || ('\u{e0020}'..='\u{e007f}').contains(&c)
+    };
+    let mut chars = cluster.char_indices().peekable();
+    while chars
+        .next_if(|&(_, c)| breaks.get(c) == GraphemeClusterBreak::Prepend)
+        .is_some()
+    {}
+    let mut previous = chars.next().map_or('\0', |(_, c)| c);
+    let keycap = matches!(previous, '0'..='9' | '#' | '*');
+    let mut emoji = true;
+    for (at, c) in chars {
+        if emoji && !joins(c) && !(keycap && previous == '\u{fe0f}' && c == '\u{20e3}') {
+            cuts.push(at);
+            emoji = false;
+        } else if !emoji && picture(c) {
+            cuts.push(at);
+            emoji = true;
+        }
+        previous = c;
+    }
+    cuts
+}
+
 pub(crate) fn emoji_prefix(cluster: &str) -> Option<&str> {
     let first = cluster.chars().next()?;
     let keycap = cluster.contains('\u{20e3}');
@@ -1226,8 +1297,14 @@ pub(crate) fn emoji_prefix(cluster: &str) -> Option<&str> {
                 &cluster[..cluster.len() - tail.len()]
             });
         }
-        return (first == '\u{20e3}' || CodePointSetData::new::<Emoji>().contains(base))
-            .then_some(cluster);
+        if first == '\u{20e3}' {
+            return Some(cluster);
+        }
+        if cluster.contains('\u{fe0f}') {
+            return CodePointSetData::new::<Emoji>()
+                .contains(base)
+                .then_some(cluster);
+        }
     }
     if cluster.contains('\u{fe0e}') {
         return None;
@@ -1523,7 +1600,7 @@ mod tests {
                 let face = if cluster == " " {
                     primary
                 } else {
-                    let script = ScriptFace::of(resolved[w[0]]).map(ScriptFace::family);
+                    let script = ScriptFace::family(resolved[w[0]]);
                     fonts.select(
                         primary,
                         stack,
@@ -1542,8 +1619,6 @@ mod tests {
         drawn
     }
 
-    const UNICODE_16_SCRIPTS: [char; 2] = ['\u{589}', '\u{a8f1}'];
-
     #[test]
     fn script_text_draws_in_the_faces_chromium_draws_with_the_packs_it_requests() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/script-faces.json");
@@ -1551,7 +1626,6 @@ mod tests {
         let all = pinned_fonts();
         let mut by_packs: std::collections::HashMap<Vec<Pack>, Fonts> = Default::default();
         let mut wrong = Vec::new();
-        let mut newer = 0;
         for row in &measured.rows {
             let stack = FamilyList::parse(if row.stack == "sans" {
                 &measured.sans
@@ -1564,9 +1638,7 @@ mod tests {
                 .or_insert_with(|| fonts_of(&packs));
             for (fonts, label) in [(&all, "all packs"), (&*only, "its packs")] {
                 let drawn = drawn_families(fonts, &stack, &row.text);
-                if drawn != row.families && row.text.contains(UNICODE_16_SCRIPTS) {
-                    newer += 1;
-                } else if drawn != row.families {
+                if drawn != row.families {
                     wrong.push(format!(
                         "{:?} {} with {label}: sosie {drawn:?}, chromium {:?}",
                         row.text, row.stack, row.families
@@ -1581,7 +1653,6 @@ mod tests {
             measured.rows.len() * 2,
             wrong.join("\n")
         );
-        assert_eq!(newer, 16, "rows with {UNICODE_16_SCRIPTS:?} that differ");
     }
 
     #[test]

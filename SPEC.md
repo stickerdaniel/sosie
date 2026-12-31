@@ -103,6 +103,7 @@ Both are lossless and decode to the pixmap byte for byte, checked by `encoded_im
   In GitHub's stacks only `Noto Sans`, `Liberation Mono`, `sans-serif` and `monospace` match.
 - Face choice follows CSS weight matching and the italic flag.
 - Fallback runs per grapheme cluster.
+  A mark with a script of its own is a cluster of its own when the letter before it has another script, so `a` with U+093C draws in Noto Sans and Noto Sans Devanagari.
   VS16 selects Noto Color Emoji and requests its pack only when the first character after any `Grapheme_Cluster_Break=Prepend` characters has the Unicode `Emoji` property.
   For example, `⚠️` selects the emoji face, but `ក` followed by VS16 stays in Noto Sans Khmer.
   For `#`, `*` and ASCII digits, VS16 immediately after the base selects Noto Color Emoji.
@@ -114,23 +115,23 @@ Both are lossless and decode to the pixmap byte for byte, checked by `encoded_im
   Without a keycap or variation selector, a cluster goes to Noto Color Emoji when it starts with emoji presentation, an emoji modifier base or a regional indicator, or is a ZWJ sequence with an emoji presentation character.
   If Noto Color Emoji lacks a base character, the primary text face shapes that base and its marks.
   Supported parts of the same grapheme keep their emoji ligatures.
-  At the end of an emoji grapheme, the combining marks that Noto Color Emoji lacks and the text face of each mark's span covers, also through its canonical decomposition, draw after the emoji in that face with that span's style and color.
-  U+0301 and U+0341 add no advance there, as Chromium 141 draws them after `👍`, `⚠️`, a ZWJ sequence or a keycap.
-  Default ignorables between them go with them.
-  A mark the text face lacks keeps itself and the marks before it in the emoji run, and the report counts it as missing.
+  Every run of combining marks after an emoji draws after it in the text face of each mark's span, with that span's style and color.
+  U+0301 and U+0341 add no advance there.
+  A ZWJ between the marks and the next pictograph stays with the marks, so `👨` with U+0301, U+200D and `👩` draws two emoji.
+  A mark no face covers draws as a missing-glyph box of the text face, and the report counts it as missing.
   A change of face inside a grapheme never adds a line break opportunity.
-  Other clusters try the primary face, then the family list, then in the regular face the script face of the cluster's resolved script (Noto Sans Armenian, Bengali, Devanagari, Georgian, Khmer, Lao, Tamil or Thai), then Noto Sans, the 193 symbols of the core pack, Noto Sans CJK, Noto Sans Arabic, Noto Sans Hebrew, the eight script faces in alphabetical order, Liberation Mono, Noto Color Emoji, Noto Sans Symbols2 and Noto Sans Math.
+  Other clusters try the primary face, then the families the list names, then in the regular face the script face of the cluster's resolved script (Noto Sans Armenian, Bengali, Devanagari, Georgian, Khmer, Lao, Tamil or Thai).
+  After these, one system face stands for the cluster: the first that covers its fallback character, in the order Noto Sans, the 193 symbols of the core pack, Noto Sans CJK, Noto Sans Arabic, Noto Sans Hebrew, the eight script faces in alphabetical order, Noto Color Emoji, Liberation Mono, Noto Sans Symbols2 and Noto Sans Math.
+  The fallback character is the first character after the first with a script other than Common and Inherited, else the first.
+  If that face lacks a mark of the cluster and the resolved script is Han, Hiragana, Katakana, Hangul or Bopomofo, Noto Sans CJK comes next, so `1⃝` next to `漢` draws in it.
+  Else the primary face draws the whole cluster with missing-glyph boxes.
+  `sans-serif` names only Noto Sans here.
   An unloaded pack is skipped.
   A text face must cover the base and its combining marks.
-  Two minus cases keep the primary face and family order but defer the CJK face from `sans-serif`.
-  An explicit `Noto Sans CJK JP` still counts at its first named position.
-  If no listed face covers the cluster, `−` with just U+0301 or U+0341 tries Noto Sans CJK first.
-  Plain `−` with resolved script Bengali, Devanagari or Tamil tries that script’s face before generic CJK.
-  When the resolved script has one of the eight faces and a mark in U+0300 to U+036F follows the base, system fallback skips the other seven script faces.
-  A cluster of exactly `։` (U+0589) and one acute (U+0301 or U+0341) requests the Armenian pack.
-  If the cluster resolves to Georgian, it tries the Armenian face instead of Georgian after the listed families.
-  In the sans stack next to `ა`, Noto Sans draws the acute over its missing-glyph box in either order.
-  The report counts the Armenian full stop as missing.
+  `−` with U+0301 or U+0300 draws in Noto Sans CJK in the sans stack, and `−` with U+0302 in Noto Sans.
+  A cluster has the same faces whatever packs another paragraph loads.
+  `crates/sosie-core/tests/mark-faces.json` holds the faces and widths Chromium 141 draws for 19 characters with 10 marks, for pairs of marks, joined emoji and text in five scripts beside them, captured by `tools/oracle/capture-mark-faces.sh`.
+  `։` (U+0589) draws in Noto Sans Armenian next to every script.
   Coverage skips default ignorables such as U+200C, U+200D and variation selectors.
   If all characters are default ignorable, as with a lone U+061C, coverage requires a mapping for each of them, and such a cluster takes the primary face if it covers it, else the face of the cluster before if that covers it, else the primary face.
   If no face covers the cluster, the primary face is used.
@@ -138,13 +139,14 @@ Both are lossless and decode to the pixmap byte for byte, checked by `encoded_im
   The report counts the Khmer letter as missing.
 - sosie resolves the script of each character over Unicode Script_Extensions.
   A character with a real script continues the run when the run's script is among its extensions, so `।` (U+0964) inside Bengali draws in Noto Sans Bengali.
+  Else it takes the extension with the lowest ICU code, so `꣱` (U+A8F1) alone draws in Noto Sans Bengali.
   A Common or Inherited character with extensions takes the next real script when that script is among its extensions, else the extension with the lowest ICU code.
   sosie resolves the extensions of each character on its own, where Blink intersects the extension sets along a run, so a run of several such characters can resolve to another script than in Chromium.
   `crates/sosie-core/tests/script-faces.json` holds the faces Chromium 141 draws for every character of the eight scripts' blocks alone, and for 12 shared characters such as `।`, `॥`, `₹` and `։` before, after and between words of the eight scripts and Latin, plus 17 mixed texts, captured by `tools/oracle/capture-script-faces.sh` with the eight fonts in `sosie-ref`.
   The 2,604 rows cover 2,602 distinct text and stack pairs: `।हिंदी` occurs twice in each stack.
-  The same 8 pairs differ from Chromium with all packs and with only the requested packs.
-  ICU4X has Unicode 16 script data, Chromium's ICU 74 has Unicode 15.1, so `։` (U+0589) and `꣱` (U+A8F1) take other scripts.
-  All 56 rows with `ꣳ` (U+A8F3) match.
+  sosie matches every row with all packs and with only the requested packs.
+  ICU4X has Unicode 18 script data, Chromium's ICU 74 has Unicode 15.1.
+  `script.rs` holds the 68 characters that got script extensions since, and sosie reads them without extensions.
   `draw::packs_for` collects the packs for each paragraph using the requested width, dpr and font scale.
   With media it checks both themes and any specified redraw view.
   An image over 32,768 device px on either side shows its alt text, which can change the script of adjacent punctuation.

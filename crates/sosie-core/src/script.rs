@@ -2,11 +2,51 @@
 
 use icu_properties::props::{BidiPairedBracketType, Script};
 use icu_properties::CodePointMapData;
+use std::ops::RangeInclusive;
+
+static EXTENDED_SINCE_UNICODE_15_1: [RangeInclusive<char>; 28] = [
+    '\u{b7}'..='\u{b7}',
+    '\u{2bc}'..='\u{2bc}',
+    '\u{2c7}'..='\u{2c7}',
+    '\u{2c9}'..='\u{2cb}',
+    '\u{2cd}'..='\u{2cd}',
+    '\u{2d7}'..='\u{2d7}',
+    '\u{2d9}'..='\u{2d9}',
+    '\u{300}'..='\u{30e}',
+    '\u{310}'..='\u{311}',
+    '\u{313}'..='\u{313}',
+    '\u{323}'..='\u{325}',
+    '\u{32d}'..='\u{32e}',
+    '\u{330}'..='\u{331}',
+    '\u{358}'..='\u{358}',
+    '\u{35e}'..='\u{35e}',
+    '\u{374}'..='\u{375}',
+    '\u{589}'..='\u{589}',
+    '\u{b83}'..='\u{b83}',
+    '\u{16eb}'..='\u{16ed}',
+    '\u{204f}'..='\u{204f}',
+    '\u{205a}'..='\u{205a}',
+    '\u{205d}'..='\u{205d}',
+    '\u{2e17}'..='\u{2e17}',
+    '\u{2e30}'..='\u{2e31}',
+    '\u{2e3c}'..='\u{2e3c}',
+    '\u{2e41}'..='\u{2e41}',
+    '\u{2ff0}'..='\u{2fff}',
+    '\u{31ef}'..='\u{31ef}',
+];
+
+fn extensions(c: char) -> impl Iterator<Item = Script> {
+    let known = !crate::fonts::in_ranges(&EXTENDED_SINCE_UNICODE_15_1, c);
+    let all = icu_properties::script::ScriptWithExtensions::new();
+    known
+        .then(|| all.get_script_extensions_val(c).iter())
+        .into_iter()
+        .flatten()
+}
 
 #[allow(deprecated)]
 pub fn resolve(text: &str) -> Vec<u16> {
     let scripts = CodePointMapData::<Script>::new();
-    let extensions = icu_properties::script::ScriptWithExtensions::new();
     let mirrors = CodePointMapData::<icu_properties::props::BidiMirroringGlyph>::new();
     const UNRESOLVED: u16 = u16::MAX;
     let common = Script::Common.to_icu4c_value();
@@ -19,17 +59,16 @@ pub fn resolve(text: &str) -> Vec<u16> {
     let mut stack: Vec<(char, usize)> = Vec::new();
     for (i, c) in text.char_indices() {
         let sc = scripts.get(c);
-        let ext: Vec<u16> = extensions
-            .get_script_extensions_val(c)
-            .iter()
+        let ext: Vec<u16> = extensions(c)
             .filter(real)
             .map(Script::to_icu4c_value)
             .collect();
         let own = if real(&sc) {
+            let lowest = ext.iter().copied().min();
             Some(if ext.contains(&cur) {
                 cur
             } else {
-                sc.to_icu4c_value()
+                lowest.unwrap_or(sc.to_icu4c_value())
             })
         } else if ext.is_empty() {
             None

@@ -1,3 +1,4 @@
+mod blend;
 mod bounds;
 mod canvas;
 mod color;

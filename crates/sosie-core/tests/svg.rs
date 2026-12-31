@@ -237,6 +237,11 @@ fn lengths_in_every_unit_and_function_are_those_of_chromium() {
 }
 
 #[test]
+fn a_transform_between_unlike_lists_is_that_of_chromium() {
+    every_channel_is_within(3, "mixes");
+}
+
+#[test]
 fn rules_for_a_color_scheme_are_those_of_chromium() {
     every_channel_is_within(1, "scheme");
 }

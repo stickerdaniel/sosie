@@ -1,3 +1,4 @@
+use super::bounds::Bounds;
 use super::canvas::{rect_path, Canvas, Region, Source, WIDEST};
 use super::draw::{mapped, Renderer};
 use super::transform::Space;
@@ -136,7 +137,7 @@ impl Renderer<'_> {
     pub(super) fn filter(
         &mut self,
         id: NodeId,
-        bbox: Option<Rect>,
+        bbox: Option<Bounds>,
         space: Space,
         share: (f32, f32),
     ) -> Result<Option<Filter>, ImageError> {
@@ -184,14 +185,14 @@ impl Renderer<'_> {
         children.filter(|&k| tree.name(k).is_some_and(|name| name.starts_with("fe")))
     }
 
-    fn is_flat(&self, id: NodeId, bbox: Option<Rect>) -> bool {
+    fn is_flat(&self, id: NodeId, bbox: Option<Bounds>) -> bool {
         let flat = |side| {
             let side = self.attr(id, side);
             side.and_then(|v| style::length(v, 16.0, 1.0))
                 .is_some_and(|v| v <= 0.0)
         };
         let of_box = self.attr(id, "filterUnits") != Some("userSpaceOnUse");
-        let flat_box = bbox.is_some_and(|b| b.width() <= 0.0 || b.height() <= 0.0);
+        let flat_box = bbox.is_some_and(|b| b.is_flat());
         flat("width") || flat("height") || (of_box && flat_box)
     }
 
@@ -209,14 +210,10 @@ impl Renderer<'_> {
         Ok(true)
     }
 
-    fn chain(&self, id: NodeId, bbox: Option<Rect>, space: Space) -> Option<Filter> {
+    fn chain(&self, id: NodeId, bbox: Option<Bounds>, space: Space) -> Option<Filter> {
         let ctm = space.rounded();
         let units = match self.attr(id, "primitiveUnits") {
-            Some("objectBoundingBox") => {
-                let b = bbox?;
-                let (w, h) = (b.width(), b.height());
-                ctm.pre_concat(Transform::from_row(w, 0.0, 0.0, h, b.x(), b.y()))
-            }
+            Some("objectBoundingBox") => ctm.pre_concat(bbox?.units().into()),
             _ => ctm,
         };
         let kind = self.kind(id, units)?;

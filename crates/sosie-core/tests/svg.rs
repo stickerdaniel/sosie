@@ -3916,3 +3916,13 @@ fn a_shape_with_a_fallback_is_a_part_of_its_faded_group() {
 fn rules_and_declarations_end_where_they_do_in_chromium() {
     every_channel_is_within(2, "rule-ends");
 }
+
+#[test]
+fn chains_of_clips_are_scaled_by_the_exact_box_as_in_chromium() {
+    every_channel_is_within(2, "box-widths");
+}
+
+#[test]
+fn units_of_a_flat_box_and_of_a_blur_are_those_of_chromium() {
+    every_channel_is_within(2, "box-units");
+}

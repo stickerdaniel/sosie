@@ -21,6 +21,15 @@ impl Bounds {
         Rect::from_xywh(self.at.0, self.at.1, self.size.0, self.size.1)
     }
 
+    pub fn is_flat(&self) -> bool {
+        self.size.0 <= 0.0 || self.size.1 <= 0.0
+    }
+
+    pub fn units(&self) -> Matrix {
+        let ((x, y), (w, h)) = (self.at, self.size);
+        Matrix::translate(x, y).pre_concat(Matrix::scale(w, h))
+    }
+
     pub fn joined(self, other: Bounds) -> Bounds {
         let ends = |b: Bounds| (b.at.0 + b.size.0, b.at.1 + b.size.1);
         let (own, others) = (ends(self), ends(other));

@@ -762,6 +762,10 @@ The result holds the display list, a report (width, height, warnings, clipped li
   `bars_in_a_layer_with_soft_edges_are_those_of_chromium` compares `soft-layers.svg` within 2 levels.
   `clips_in_an_svg_are_those_of_chromium` compares `windows.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
   A `transform` on a `clipPath` with `clipPathUnits="objectBoundingBox"` has the units around the shape, and the box of the shape comes after it.
+  The box has the `width` and `height` of a `rect` or an `image` and twice the radius of a `circle` or an `ellipse`, without a detour over its right and bottom sides.
+  `chains_of_clips_are_scaled_by_the_exact_box_as_in_chromium` compares `box-widths.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
+  An element with a flat box, such as a horizontal line, is absent under a clip, a mask or a filter with a region in units of that box.
+  `units_of_a_flat_box_and_of_a_blur_are_those_of_chromium` compares `box-units.svg` the same way: every pixel is within 2 levels.
   `clips_in_shares_of_a_shape_move_like_those_of_chromium` compares `shares.svg` the same way: every pixel is within 8 levels.
   A `clip-path` on a `clipPath` cuts all its shapes, in the space and with the box of the clipped element.
   The shapes of both are one path, as in Blink, so an edge in both has one coverage value.

@@ -139,6 +139,8 @@ pub fn rasterize_png(
     rasterize(fonts, list, dpr, limits).map(|p| encode_png(&p))
 }
 
+const OUTSIDE: f32 = 256.0;
+
 struct Region {
     left: f32,
     top: f32,
@@ -584,10 +586,11 @@ impl Renderer<'_> {
         if !visible {
             return None;
         }
-        let left = b.left().floor().max(0.0);
-        let top = b.top().floor().max(0.0);
-        let w = (b.right().ceil().min(self.pm.width as f32) - left).max(0.0) as u32;
-        let h = (b.bottom().ceil().min(self.pm.height as f32) - top).max(0.0) as u32;
+        let [near_x, near_y, far_x, far_y] = self.reach();
+        let left = b.left().floor().max(near_x);
+        let top = b.top().floor().max(near_y);
+        let w = (b.right().ceil().min(far_x) - left).max(0.0) as u32;
+        let h = (b.bottom().ceil().min(far_y) - top).max(0.0) as u32;
         (w > 0 && h > 0).then_some(Region { left, top, w, h })
     }
 
@@ -614,8 +617,12 @@ impl Renderer<'_> {
             w: r.w,
             h: r.h,
         };
-        let sides = [0.0, 0.0, self.pm.width as f32, self.pm.height as f32];
-        walk::cover(path, rule, &area, sides, false, false).0
+        walk::cover(path, rule, &area, self.reach(), false, false).0
+    }
+
+    fn reach(&self) -> [f32; 4] {
+        let (w, h) = (self.pm.width as f32, self.pm.height as f32);
+        [-OUTSIDE, -OUTSIDE, w + OUTSIDE, h + OUTSIDE]
     }
 
     fn clipped_fill(

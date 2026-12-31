@@ -53,6 +53,14 @@ pub(super) fn ring(outer: &Shape, inner: &Shape) -> Option<Figure> {
     } else {
         Contour::Ring
     };
+    if stroked && outer.radii != Radii::default() && outer.rect.w > width && outer.rect.h > width {
+        let r = outer.rect;
+        let half = width * 0.5;
+        let fitted = scale_radii(r.w, r.h, outer.radii);
+        let sides = [r.x + half, r.y + half, r.x + r.w - half, r.y + r.h - half];
+        let radii = [fitted.tl, fitted.tr, fitted.br, fitted.bl].map(|c| (c.x - half).max(0.0));
+        return svg::border(sides, radii, width);
+    }
     let mut p = PathBuilder::new();
     let outer = contour(outer, kind)?;
     p.push_path(&outer);

@@ -74,6 +74,26 @@ pub(super) fn icon(d: &str, place: Transform) -> Option<Figure> {
     path::parse(d)?.filled(place)
 }
 
+pub(super) fn border([l, t, r, b]: [f32; 4], [tl, tr, br, bl]: [f32; 4], width: f32) -> Option<Figure> {
+    use outline::{Outline, Piece};
+    let at = tiny_skia::Point::from_xy;
+    let mut line = Outline::default();
+    line.move_to(at(l, b - bl));
+    for (from, corner, to) in [
+        ((l, t + tl), (l, t), (l + tl, t)),
+        ((r - tr, t), (r, t), (r, t + tr)),
+        ((r, b - br), (r, b), (r - br, b)),
+        ((l + bl, b), (l, b), (l, b - bl)),
+    ] {
+        line.line_to(at(from.0, from.1));
+        line.add(Piece::Conic(at(corner.0, corner.1), at(to.0, to.1), std::f32::consts::FRAC_1_SQRT_2));
+    }
+    line.close();
+    let mut budget = canvas::Budget { work: MAX_WORK, bytes: 0, nodes: 0, looks: (0, 0), joins: 0 };
+    let stroke = tiny_skia::Stroke { width, ..Default::default() };
+    pen::stroke(&line, &stroke, 1.0, &mut budget).ok()??.path(Transform::identity())
+}
+
 pub(crate) struct Svg {
     tree: Tree,
     root: NodeId,

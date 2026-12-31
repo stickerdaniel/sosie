@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="120" font-size="30" font-family="sans-serif" font-weight="700" fill="#0969da">
+  <defs><text id="word" x="2" y="30">Sg</text><text id="gone" x="2" y="30" display="none">Sg</text><text id="seen" x="2" y="30" visibility="visible">Sg</text><path id="star" d="M20 3L30 36L3 15H37L10 36z"/><linearGradient id="g"><stop stop-color="#cf222e"/><stop offset="1" stop-color="#1a7f37"/></linearGradient></defs>
+  <clipPath id="c0"><text x="2" y="32">Sg</text></clipPath>
+  <clipPath id="c1"><text x="2" y="32">Sg</text></clipPath>
+  <clipPath id="c2"><text x="2" y="22" font-size="20">Sg</text><path d="M3 38L36 26V38z"/></clipPath>
+  <clipPath id="c3"><use href="#word" y="2"/></clipPath>
+  <clipPath id="w4"><text x="2" y="32">Sg</text></clipPath>
+  <clipPath id="c4" clip-path="url(#w4)"><circle cx="20" cy="20" r="17"/></clipPath>
+  <clipPath id="c5"><text x="2" y="32" display="none">Sg</text><path d="M3 5L36 12L22 37z"/></clipPath>
+  <clipPath id="c6"><text x="2" y="32" visibility="hidden">Sg</text><path d="M3 5L36 12L22 37z"/></clipPath>
+  <clipPath id="c7"><use href="#word" style="display:none"/><use href="#gone"/><path d="M3 5L36 12L22 37z"/></clipPath>
+  <clipPath id="c8"><text x="2" y="32">Sg</text></clipPath>
+  <clipPath id="c9"><text x="2" y="32">Sg</text></clipPath>
+  <clipPath id="c10"><text x="2" y="32">Sg</text></clipPath><clipPath id="v10"><path d="M3 5L36 12L22 37z"/></clipPath>
+  <clipPath id="c11"><path d="M2 2l4 1l-1 3z"/><path d="M7 2l4 1l-1 3z"/><path d="M12 2l4 1l-1 3z"/><path d="M17 2l4 1l-1 3z"/><path d="M22 2l4 1l-1 3z"/><path d="M27 2l4 1l-1 3z"/><path d="M32 2l4 1l-1 3z"/><path d="M2 7l4 1l-1 3z"/><path d="M7 7l4 1l-1 3z"/><path d="M12 7l4 1l-1 3z"/><path d="M17 7l4 1l-1 3z"/><path d="M22 7l4 1l-1 3z"/><path d="M27 7l4 1l-1 3z"/><path d="M32 7l4 1l-1 3z"/><path d="M2 12l4 1l-1 3z"/><path d="M7 12l4 1l-1 3z"/><path d="M12 12l4 1l-1 3z"/><path d="M17 12l4 1l-1 3z"/><path d="M22 12l4 1l-1 3z"/><path d="M27 12l4 1l-1 3z"/><path d="M32 12l4 1l-1 3z"/><path d="M2 17l4 1l-1 3z"/><path d="M7 17l4 1l-1 3z"/><path d="M12 17l4 1l-1 3z"/><path d="M17 17l4 1l-1 3z"/><path d="M22 17l4 1l-1 3z"/><path d="M27 17l4 1l-1 3z"/><path d="M32 17l4 1l-1 3z"/><path d="M2 22l4 1l-1 3z"/><path d="M7 22l4 1l-1 3z"/><path d="M12 22l4 1l-1 3z"/><path d="M17 22l4 1l-1 3z"/><path d="M22 22l4 1l-1 3z"/><path d="M27 22l4 1l-1 3z"/><path d="M32 22l4 1l-1 3z"/><path d="M2 27l4 1l-1 3z"/><path d="M7 27l4 1l-1 3z"/><path d="M12 27l4 1l-1 3z"/><path d="M17 27l4 1l-1 3z"/><path d="M22 27l4 1l-1 3z"/><path d="M27 27l4 1l-1 3z"/><path d="M32 27l4 1l-1 3z"/></clipPath>
+  <clipPath id="c12"><path d="M2 2l4 1l-1 3z"/><path d="M7 2l4 1l-1 3z"/><path d="M12 2l4 1l-1 3z"/><path d="M17 2l4 1l-1 3z"/><path d="M22 2l4 1l-1 3z"/><path d="M27 2l4 1l-1 3z"/><path d="M32 2l4 1l-1 3z"/><path d="M2 7l4 1l-1 3z"/><path d="M7 7l4 1l-1 3z"/><path d="M12 7l4 1l-1 3z"/><path d="M17 7l4 1l-1 3z"/><path d="M22 7l4 1l-1 3z"/><path d="M27 7l4 1l-1 3z"/><path d="M32 7l4 1l-1 3z"/><path d="M2 12l4 1l-1 3z"/><path d="M7 12l4 1l-1 3z"/><path d="M12 12l4 1l-1 3z"/><path d="M17 12l4 1l-1 3z"/><path d="M22 12l4 1l-1 3z"/><path d="M27 12l4 1l-1 3z"/><path d="M32 12l4 1l-1 3z"/><path d="M2 17l4 1l-1 3z"/><path d="M7 17l4 1l-1 3z"/><path d="M12 17l4 1l-1 3z"/><path d="M17 17l4 1l-1 3z"/><path d="M22 17l4 1l-1 3z"/><path d="M27 17l4 1l-1 3z"/><path d="M32 17l4 1l-1 3z"/><path d="M2 22l4 1l-1 3z"/><path d="M7 22l4 1l-1 3z"/><path d="M12 22l4 1l-1 3z"/><path d="M17 22l4 1l-1 3z"/><path d="M22 22l4 1l-1 3z"/><path d="M27 22l4 1l-1 3z"/><path d="M32 22l4 1l-1 3z"/><path d="M2 27l4 1l-1 3z"/><path d="M7 27l4 1l-1 3z"/><path d="M12 27l4 1l-1 3z"/><path d="M17 27l4 1l-1 3z"/><path d="M22 27l4 1l-1 3z"/><path d="M27 27l4 1l-1 3z"/><path d="M32 27l4 1l-1 3z"/><path d="M2 32l4 1l-1 3z"/></clipPath>
+  <clipPath id="c13"><text/><path d="M3 5L36 12L22 37z"/></clipPath>
+  <clipPath id="c14"><text x="8" y="31" font-style="italic">f</text></clipPath>
+  <clipPath id="c15"><text x="2" y="32">S<tspan dx="1" dy="-4">g</tspan></text></clipPath>
+  <clipPath id="c16" visibility="hidden"><text x="2" y="32">Sg</text><path visibility="visible" d="M3 5L36 12L22 37z"/></clipPath>
+  <clipPath id="c17"><title>42</title><path d="M2 2l4 1l-1 3z"/><path d="M7 2l4 1l-1 3z"/><path d="M12 2l4 1l-1 3z"/><path d="M17 2l4 1l-1 3z"/><path d="M22 2l4 1l-1 3z"/><path d="M27 2l4 1l-1 3z"/><path d="M32 2l4 1l-1 3z"/><path d="M2 7l4 1l-1 3z"/><path d="M7 7l4 1l-1 3z"/><path d="M12 7l4 1l-1 3z"/><path d="M17 7l4 1l-1 3z"/><path d="M22 7l4 1l-1 3z"/><path d="M27 7l4 1l-1 3z"/><path d="M32 7l4 1l-1 3z"/><path d="M2 12l4 1l-1 3z"/><path d="M7 12l4 1l-1 3z"/><path d="M12 12l4 1l-1 3z"/><path d="M17 12l4 1l-1 3z"/><path d="M22 12l4 1l-1 3z"/><path d="M27 12l4 1l-1 3z"/><path d="M32 12l4 1l-1 3z"/><path d="M2 17l4 1l-1 3z"/><path d="M7 17l4 1l-1 3z"/><path d="M12 17l4 1l-1 3z"/><path d="M17 17l4 1l-1 3z"/><path d="M22 17l4 1l-1 3z"/><path d="M27 17l4 1l-1 3z"/><path d="M32 17l4 1l-1 3z"/><path d="M2 22l4 1l-1 3z"/><path d="M7 22l4 1l-1 3z"/><path d="M12 22l4 1l-1 3z"/><path d="M17 22l4 1l-1 3z"/><path d="M22 22l4 1l-1 3z"/><path d="M27 22l4 1l-1 3z"/><path d="M32 22l4 1l-1 3z"/><path d="M2 27l4 1l-1 3z"/><path d="M7 27l4 1l-1 3z"/><path d="M12 27l4 1l-1 3z"/><path d="M17 27l4 1l-1 3z"/><path d="M22 27l4 1l-1 3z"/><g><path d="M3 5L36 12L22 37z"/></g><image/><desc>42</desc></clipPath>
+  <clipPath id="c18"><path d="M2 2l4 1l-1 3z"/><path d="M7 2l4 1l-1 3z"/><path d="M12 2l4 1l-1 3z"/><path d="M17 2l4 1l-1 3z"/><path d="M22 2l4 1l-1 3z"/><path d="M27 2l4 1l-1 3z"/><path d="M32 2l4 1l-1 3z"/><path d="M2 7l4 1l-1 3z"/><path d="M7 7l4 1l-1 3z"/><path d="M12 7l4 1l-1 3z"/><path d="M17 7l4 1l-1 3z"/><path d="M22 7l4 1l-1 3z"/><path d="M27 7l4 1l-1 3z"/><path d="M32 7l4 1l-1 3z"/><path d="M2 12l4 1l-1 3z"/><path d="M7 12l4 1l-1 3z"/><path d="M12 12l4 1l-1 3z"/><path d="M17 12l4 1l-1 3z"/><path d="M22 12l4 1l-1 3z"/><path d="M27 12l4 1l-1 3z"/><path d="M32 12l4 1l-1 3z"/><path d="M2 17l4 1l-1 3z"/><path d="M7 17l4 1l-1 3z"/><path d="M12 17l4 1l-1 3z"/><path d="M17 17l4 1l-1 3z"/><path d="M22 17l4 1l-1 3z"/><path d="M27 17l4 1l-1 3z"/><path d="M32 17l4 1l-1 3z"/><path d="M2 22l4 1l-1 3z"/><path d="M7 22l4 1l-1 3z"/><path d="M12 22l4 1l-1 3z"/><path d="M17 22l4 1l-1 3z"/><path d="M22 22l4 1l-1 3z"/><path d="M27 22l4 1l-1 3z"/><path d="M32 22l4 1l-1 3z"/><path d="M2 27l4 1l-1 3z"/><path d="M7 27l4 1l-1 3z"/><path d="M12 27l4 1l-1 3z"/><path d="M17 27l4 1l-1 3z"/><path d="M22 27l4 1l-1 3z"/><path d="M27 27l4 1l-1 3z"/><path d="M32 27l4 1l-1 3z"/><path/></clipPath>
+  <clipPath id="c19"><g clip-path="url(#w4)"><path d="M3 5L36 12L22 37z"/></g><title clip-path="url(#w4)">3</title><path d="M3 5L36 12L22 37z"/></clipPath>
+  <clipPath id="c20"><use href="#word" y="2" visibility="hidden"/><path d="M3 5L36 12L22 37z"/></clipPath>
+  <clipPath id="c21"><use href="#seen" y="2" visibility="hidden"/></clipPath>
+  <clipPath id="c22"><use href="#star" clip-rule="evenodd"/></clipPath>
+  <clipPath id="c23"><use href="#word" x="2em" y="2" font-size="12"/></clipPath>
+  <g transform="translate(0 0)"><g clip-path="url(#c0)"><path d="M0 0h40v40H0z"/><path d="M0 0h40v40H0z"/></g></g>
+  <g transform="translate(40 0)"><g clip-path="url(#c1)"><rect x="6" y="8" width="28" height="22" stroke="#cf222e" stroke-width="9"/></g></g>
+  <g transform="translate(80 0)"><g clip-path="url(#c2)"><path d="M0 0h40v40H0z"/><path d="M0 0h40v40H0z"/></g></g>
+  <g transform="translate(120 0)"><g clip-path="url(#c3)"><path d="M0 0h40v40H0z"/><path d="M0 0h40v40H0z"/></g></g>
+  <g transform="translate(160 0)"><g clip-path="url(#c4)"><path d="M0 0h40v40H0z"/><path d="M0 0h40v40H0z"/></g></g>
+  <g transform="translate(200 0)"><g clip-path="url(#c5)"><path d="M0 0h40v40H0z"/><path d="M0 0h40v40H0z"/></g></g>
+  <g transform="translate(240 0)"><g clip-path="url(#c6)"><path d="M0 0h40v40H0z"/><path d="M0 0h40v40H0z"/></g></g>
+  <g transform="translate(280 0)"><g clip-path="url(#c7)"><path d="M0 0h40v40H0z"/><path d="M0 0h40v40H0z"/></g></g>
+  <g transform="translate(0 40)"><g clip-path="url(#c8)" transform="translate(.4 .3)"><path d="M0 0h40v40H0z"/><path d="M0 0h40v40H0z"/></g></g>
+  <g transform="translate(40 40)"><g clip-path="url(#c9)" opacity=".6"><path d="M0 0h40v40H0z"/><path d="M0 0h40v40H0z"/></g></g>
+  <g transform="translate(80 40)"><g clip-path="url(#c10)"><g clip-path="url(#v10)"><path d="M0 0h40v40H0z"/><path d="M0 0h40v40H0z"/></g><path d="M3 5L36 12L22 37z"/></g></g>
+  <g transform="translate(120 40)"><g clip-path="url(#c11)"><path d="M0 0h40v40H0z"/><path d="M0 0h40v40H0z"/></g></g>
+  <g transform="translate(160 40)"><g clip-path="url(#c12)"><path d="M0 0h40v40H0z"/><path d="M0 0h40v40H0z"/></g></g>
+  <g transform="translate(200 40)"><g clip-path="url(#c13)"><path d="M0 0h40v40H0z"/><path d="M0 0h40v40H0z"/></g></g>
+  <g transform="translate(240 40)"><g clip-path="url(#c14)"><path d="M0 0h40v40H0z"/><path d="M0 0h40v40H0z"/></g></g>
+  <g transform="translate(280 40)"><g clip-path="url(#c15)"><path d="M0 0h40v40H0z" fill="url(#g)"/><circle cx="20" cy="20" r="14"/></g></g>
+  <g transform="translate(0 80)"><g clip-path="url(#c16)"><path d="M0 0h40v40H0z"/><path d="M0 0h40v40H0z"/></g></g>
+  <g transform="translate(40 80)"><g clip-path="url(#c17)"><path d="M0 0h40v40H0z"/><path d="M0 0h40v40H0z"/></g></g>
+  <g transform="translate(80 80)"><g clip-path="url(#c18)"><path d="M0 0h40v40H0z"/><path d="M0 0h40v40H0z"/></g></g>
+  <g transform="translate(120 80)"><g clip-path="url(#c19)"><path d="M0 0h40v40H0z"/><path d="M0 0h40v40H0z"/></g></g>
+  <g transform="translate(160 80)"><g clip-path="url(#c20)"><path d="M0 0h40v40H0z"/><path d="M0 0h40v40H0z"/></g></g>
+  <g transform="translate(200 80)"><g clip-path="url(#c21)"><path d="M0 0h40v40H0z"/><path d="M0 0h40v40H0z"/></g></g>
+  <g transform="translate(240 80)"><g clip-path="url(#c22)"><path d="M0 0h40v40H0z"/><path d="M0 0h40v40H0z"/></g></g>
+  <g transform="translate(280 80)"><g clip-path="url(#c23)"><path d="M0 0h40v40H0z"/><path d="M0 0h40v40H0z"/></g></g>
+</svg>

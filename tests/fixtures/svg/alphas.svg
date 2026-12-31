@@ -1,0 +1,639 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="784" height="208" viewBox="0 0 784 208">
+<g transform="translate(0 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:.5"/></g>
+<g transform="translate(16 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(.5)"/></g>
+<g transform="translate(32 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(1 - .3)"/></g>
+<g transform="translate(48 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(50%)"/></g>
+<g transform="translate(64 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(50% + .1)"/></g>
+<g transform="translate(80 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(.1 + 50%)"/></g>
+<g transform="translate(96 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(20% + 30%)"/></g>
+<g transform="translate(112 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:min(.5,.8)"/></g>
+<g transform="translate(128 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:min(20%,.8)"/></g>
+<g transform="translate(144 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:max(.2,30%)"/></g>
+<g transform="translate(160 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:clamp(0,.4,1)"/></g>
+<g transform="translate(176 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(2)"/></g>
+<g transform="translate(192 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(-1)"/></g>
+<g transform="translate(208 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(1px)"/></g>
+<g transform="translate(224 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:abs(-.5)"/></g>
+<g transform="translate(240 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(1/2)"/></g>
+<g transform="translate(256 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(1/0)"/></g>
+<g transform="translate(272 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(-1/0)"/></g>
+<g transform="translate(288 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(0/0)"/></g>
+<g transform="translate(304 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:CALC(.5)"/></g>
+<g transform="translate(320 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc( .5 )"/></g>
+<g transform="translate(336 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(.5"/></g>
+<g transform="translate(352 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(1 - 2*.2)"/></g>
+<g transform="translate(368 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc((1 - .2)*.5)"/></g>
+<g transform="translate(384 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(1 -.3)"/></g>
+<g transform="translate(400 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(5e-1)"/></g>
+<g transform="translate(416 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:-webkit-calc(.5)"/></g>
+<g transform="translate(432 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(.5)!important"/></g>
+<g transform="translate(448 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(.5) x"/></g>
+<g transform="translate(464 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc()"/></g>
+<g transform="translate(480 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:min(.5)"/></g>
+<g transform="translate(496 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(1 - var(--a)*.29)"/></g>
+<g transform="translate(512 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(1 - var(--n,2)*.29)"/></g>
+<g transform="translate(528 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(1 - var(--n)*.29)"/></g>
+<g transform="translate(544 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:var(--c)"/></g>
+<g transform="translate(560 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(min(.9,.7) - .3)"/></g>
+<g transform="translate(576 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(50%*.5)"/></g>
+<g transform="translate(592 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(1e9*0 + .4)"/></g>
+<g transform="translate(608 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(.3 * 100%)"/></g>
+<g transform="translate(624 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:inherit"/></g>
+<g transform="translate(640 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:0px"/></g>
+<g transform="translate(656 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:0em"/></g>
+<g transform="translate(672 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(0px)"/></g>
+<g transform="translate(688 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(1px - 1px)"/></g>
+<g transform="translate(704 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:0deg"/></g>
+<g transform="translate(720 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:0%"/></g>
+<g transform="translate(736 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(0%)"/></g>
+<g transform="translate(752 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:calc(50% + 0px)"/></g>
+<g transform="translate(768 0)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);fill-opacity:min(50%,0px)"/></g>
+<g transform="translate(0 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity=".5"/></g>
+<g transform="translate(16 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(.5)"/></g>
+<g transform="translate(32 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(1 - .3)"/></g>
+<g transform="translate(48 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(50%)"/></g>
+<g transform="translate(64 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(50% + .1)"/></g>
+<g transform="translate(80 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(.1 + 50%)"/></g>
+<g transform="translate(96 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(20% + 30%)"/></g>
+<g transform="translate(112 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="min(.5,.8)"/></g>
+<g transform="translate(128 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="min(20%,.8)"/></g>
+<g transform="translate(144 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="max(.2,30%)"/></g>
+<g transform="translate(160 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="clamp(0,.4,1)"/></g>
+<g transform="translate(176 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(2)"/></g>
+<g transform="translate(192 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(-1)"/></g>
+<g transform="translate(208 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(1px)"/></g>
+<g transform="translate(224 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="abs(-.5)"/></g>
+<g transform="translate(240 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(1/2)"/></g>
+<g transform="translate(256 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(1/0)"/></g>
+<g transform="translate(272 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(-1/0)"/></g>
+<g transform="translate(288 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(0/0)"/></g>
+<g transform="translate(304 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="CALC(.5)"/></g>
+<g transform="translate(320 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc( .5 )"/></g>
+<g transform="translate(336 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(.5"/></g>
+<g transform="translate(352 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(1 - 2*.2)"/></g>
+<g transform="translate(368 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc((1 - .2)*.5)"/></g>
+<g transform="translate(384 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(1 -.3)"/></g>
+<g transform="translate(400 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(5e-1)"/></g>
+<g transform="translate(416 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="-webkit-calc(.5)"/></g>
+<g transform="translate(432 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(.5)!important"/></g>
+<g transform="translate(448 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(.5) x"/></g>
+<g transform="translate(464 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc()"/></g>
+<g transform="translate(480 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="min(.5)"/></g>
+<g transform="translate(496 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(1 - var(--a)*.29)"/></g>
+<g transform="translate(512 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(1 - var(--n,2)*.29)"/></g>
+<g transform="translate(528 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(1 - var(--n)*.29)"/></g>
+<g transform="translate(544 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="var(--c)"/></g>
+<g transform="translate(560 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(min(.9,.7) - .3)"/></g>
+<g transform="translate(576 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(50%*.5)"/></g>
+<g transform="translate(592 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(1e9*0 + .4)"/></g>
+<g transform="translate(608 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(.3 * 100%)"/></g>
+<g transform="translate(624 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="inherit"/></g>
+<g transform="translate(640 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="0px"/></g>
+<g transform="translate(656 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="0em"/></g>
+<g transform="translate(672 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(0px)"/></g>
+<g transform="translate(688 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(1px - 1px)"/></g>
+<g transform="translate(704 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="0deg"/></g>
+<g transform="translate(720 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="0%"/></g>
+<g transform="translate(736 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(0%)"/></g>
+<g transform="translate(752 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="calc(50% + 0px)"/></g>
+<g transform="translate(768 16)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" fill-opacity="min(50%,0px)"/></g>
+<g transform="translate(0 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:.5"/></g>
+<g transform="translate(16 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(.5)"/></g>
+<g transform="translate(32 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(1 - .3)"/></g>
+<g transform="translate(48 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(50%)"/></g>
+<g transform="translate(64 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(50% + .1)"/></g>
+<g transform="translate(80 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(.1 + 50%)"/></g>
+<g transform="translate(96 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(20% + 30%)"/></g>
+<g transform="translate(112 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:min(.5,.8)"/></g>
+<g transform="translate(128 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:min(20%,.8)"/></g>
+<g transform="translate(144 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:max(.2,30%)"/></g>
+<g transform="translate(160 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:clamp(0,.4,1)"/></g>
+<g transform="translate(176 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(2)"/></g>
+<g transform="translate(192 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(-1)"/></g>
+<g transform="translate(208 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(1px)"/></g>
+<g transform="translate(224 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:abs(-.5)"/></g>
+<g transform="translate(240 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(1/2)"/></g>
+<g transform="translate(256 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(1/0)"/></g>
+<g transform="translate(272 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(-1/0)"/></g>
+<g transform="translate(288 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(0/0)"/></g>
+<g transform="translate(304 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:CALC(.5)"/></g>
+<g transform="translate(320 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc( .5 )"/></g>
+<g transform="translate(336 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(.5"/></g>
+<g transform="translate(352 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(1 - 2*.2)"/></g>
+<g transform="translate(368 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc((1 - .2)*.5)"/></g>
+<g transform="translate(384 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(1 -.3)"/></g>
+<g transform="translate(400 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(5e-1)"/></g>
+<g transform="translate(416 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:-webkit-calc(.5)"/></g>
+<g transform="translate(432 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(.5)!important"/></g>
+<g transform="translate(448 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(.5) x"/></g>
+<g transform="translate(464 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc()"/></g>
+<g transform="translate(480 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:min(.5)"/></g>
+<g transform="translate(496 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(1 - var(--a)*.29)"/></g>
+<g transform="translate(512 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(1 - var(--n,2)*.29)"/></g>
+<g transform="translate(528 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(1 - var(--n)*.29)"/></g>
+<g transform="translate(544 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:var(--c)"/></g>
+<g transform="translate(560 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(min(.9,.7) - .3)"/></g>
+<g transform="translate(576 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(50%*.5)"/></g>
+<g transform="translate(592 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(1e9*0 + .4)"/></g>
+<g transform="translate(608 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(.3 * 100%)"/></g>
+<g transform="translate(624 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:inherit"/></g>
+<g transform="translate(640 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:0px"/></g>
+<g transform="translate(656 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:0em"/></g>
+<g transform="translate(672 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(0px)"/></g>
+<g transform="translate(688 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(1px - 1px)"/></g>
+<g transform="translate(704 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:0deg"/></g>
+<g transform="translate(720 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:0%"/></g>
+<g transform="translate(736 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(0%)"/></g>
+<g transform="translate(752 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:calc(50% + 0px)"/></g>
+<g transform="translate(768 32)"><rect x="2" y="2" width="12" height="12" fill-opacity=".8" style="--a:1;--c:calc(.25);fill-opacity:min(50%,0px)"/></g>
+<g transform="translate(0 48)"><style>#r300{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:.5}</style><rect x="2" y="2" width="12" height="12" id="r300"/></g>
+<g transform="translate(16 48)"><style>#r301{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(.5)}</style><rect x="2" y="2" width="12" height="12" id="r301"/></g>
+<g transform="translate(32 48)"><style>#r302{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(1 - .3)}</style><rect x="2" y="2" width="12" height="12" id="r302"/></g>
+<g transform="translate(48 48)"><style>#r303{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(50%)}</style><rect x="2" y="2" width="12" height="12" id="r303"/></g>
+<g transform="translate(64 48)"><style>#r304{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(50% + .1)}</style><rect x="2" y="2" width="12" height="12" id="r304"/></g>
+<g transform="translate(80 48)"><style>#r305{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(.1 + 50%)}</style><rect x="2" y="2" width="12" height="12" id="r305"/></g>
+<g transform="translate(96 48)"><style>#r306{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(20% + 30%)}</style><rect x="2" y="2" width="12" height="12" id="r306"/></g>
+<g transform="translate(112 48)"><style>#r307{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:min(.5,.8)}</style><rect x="2" y="2" width="12" height="12" id="r307"/></g>
+<g transform="translate(128 48)"><style>#r308{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:min(20%,.8)}</style><rect x="2" y="2" width="12" height="12" id="r308"/></g>
+<g transform="translate(144 48)"><style>#r309{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:max(.2,30%)}</style><rect x="2" y="2" width="12" height="12" id="r309"/></g>
+<g transform="translate(160 48)"><style>#r310{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:clamp(0,.4,1)}</style><rect x="2" y="2" width="12" height="12" id="r310"/></g>
+<g transform="translate(176 48)"><style>#r311{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(2)}</style><rect x="2" y="2" width="12" height="12" id="r311"/></g>
+<g transform="translate(192 48)"><style>#r312{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(-1)}</style><rect x="2" y="2" width="12" height="12" id="r312"/></g>
+<g transform="translate(208 48)"><style>#r313{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(1px)}</style><rect x="2" y="2" width="12" height="12" id="r313"/></g>
+<g transform="translate(224 48)"><style>#r314{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:abs(-.5)}</style><rect x="2" y="2" width="12" height="12" id="r314"/></g>
+<g transform="translate(240 48)"><style>#r315{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(1/2)}</style><rect x="2" y="2" width="12" height="12" id="r315"/></g>
+<g transform="translate(256 48)"><style>#r316{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(1/0)}</style><rect x="2" y="2" width="12" height="12" id="r316"/></g>
+<g transform="translate(272 48)"><style>#r317{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(-1/0)}</style><rect x="2" y="2" width="12" height="12" id="r317"/></g>
+<g transform="translate(288 48)"><style>#r318{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(0/0)}</style><rect x="2" y="2" width="12" height="12" id="r318"/></g>
+<g transform="translate(304 48)"><style>#r319{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:CALC(.5)}</style><rect x="2" y="2" width="12" height="12" id="r319"/></g>
+<g transform="translate(320 48)"><style>#r320{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc( .5 )}</style><rect x="2" y="2" width="12" height="12" id="r320"/></g>
+<g transform="translate(336 48)"><style>#r321{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(.5}</style><rect x="2" y="2" width="12" height="12" id="r321"/></g>
+<g transform="translate(352 48)"><style>#r322{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(1 - 2*.2)}</style><rect x="2" y="2" width="12" height="12" id="r322"/></g>
+<g transform="translate(368 48)"><style>#r323{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc((1 - .2)*.5)}</style><rect x="2" y="2" width="12" height="12" id="r323"/></g>
+<g transform="translate(384 48)"><style>#r324{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(1 -.3)}</style><rect x="2" y="2" width="12" height="12" id="r324"/></g>
+<g transform="translate(400 48)"><style>#r325{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(5e-1)}</style><rect x="2" y="2" width="12" height="12" id="r325"/></g>
+<g transform="translate(416 48)"><style>#r326{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:-webkit-calc(.5)}</style><rect x="2" y="2" width="12" height="12" id="r326"/></g>
+<g transform="translate(432 48)"><style>#r327{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(.5)!important}</style><rect x="2" y="2" width="12" height="12" id="r327"/></g>
+<g transform="translate(448 48)"><style>#r328{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(.5) x}</style><rect x="2" y="2" width="12" height="12" id="r328"/></g>
+<g transform="translate(464 48)"><style>#r329{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc()}</style><rect x="2" y="2" width="12" height="12" id="r329"/></g>
+<g transform="translate(480 48)"><style>#r330{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:min(.5)}</style><rect x="2" y="2" width="12" height="12" id="r330"/></g>
+<g transform="translate(496 48)"><style>#r331{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(1 - var(--a)*.29)}</style><rect x="2" y="2" width="12" height="12" id="r331"/></g>
+<g transform="translate(512 48)"><style>#r332{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(1 - var(--n,2)*.29)}</style><rect x="2" y="2" width="12" height="12" id="r332"/></g>
+<g transform="translate(528 48)"><style>#r333{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(1 - var(--n)*.29)}</style><rect x="2" y="2" width="12" height="12" id="r333"/></g>
+<g transform="translate(544 48)"><style>#r334{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:var(--c)}</style><rect x="2" y="2" width="12" height="12" id="r334"/></g>
+<g transform="translate(560 48)"><style>#r335{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(min(.9,.7) - .3)}</style><rect x="2" y="2" width="12" height="12" id="r335"/></g>
+<g transform="translate(576 48)"><style>#r336{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(50%*.5)}</style><rect x="2" y="2" width="12" height="12" id="r336"/></g>
+<g transform="translate(592 48)"><style>#r337{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(1e9*0 + .4)}</style><rect x="2" y="2" width="12" height="12" id="r337"/></g>
+<g transform="translate(608 48)"><style>#r338{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(.3 * 100%)}</style><rect x="2" y="2" width="12" height="12" id="r338"/></g>
+<g transform="translate(624 48)"><style>#r339{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:inherit}</style><rect x="2" y="2" width="12" height="12" id="r339"/></g>
+<g transform="translate(640 48)"><style>#r340{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:0px}</style><rect x="2" y="2" width="12" height="12" id="r340"/></g>
+<g transform="translate(656 48)"><style>#r341{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:0em}</style><rect x="2" y="2" width="12" height="12" id="r341"/></g>
+<g transform="translate(672 48)"><style>#r342{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(0px)}</style><rect x="2" y="2" width="12" height="12" id="r342"/></g>
+<g transform="translate(688 48)"><style>#r343{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(1px - 1px)}</style><rect x="2" y="2" width="12" height="12" id="r343"/></g>
+<g transform="translate(704 48)"><style>#r344{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:0deg}</style><rect x="2" y="2" width="12" height="12" id="r344"/></g>
+<g transform="translate(720 48)"><style>#r345{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:0%}</style><rect x="2" y="2" width="12" height="12" id="r345"/></g>
+<g transform="translate(736 48)"><style>#r346{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(0%)}</style><rect x="2" y="2" width="12" height="12" id="r346"/></g>
+<g transform="translate(752 48)"><style>#r347{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:calc(50% + 0px)}</style><rect x="2" y="2" width="12" height="12" id="r347"/></g>
+<g transform="translate(768 48)"><style>#r348{--a:1;--c:calc(.25);fill:rgb(0 0 0/.5);fill-opacity:min(50%,0px)}</style><rect x="2" y="2" width="12" height="12" id="r348"/></g>
+<g transform="translate(0 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:.5"/></g>
+<g transform="translate(16 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(.5)"/></g>
+<g transform="translate(32 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(1 - .3)"/></g>
+<g transform="translate(48 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(50%)"/></g>
+<g transform="translate(64 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(50% + .1)"/></g>
+<g transform="translate(80 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(.1 + 50%)"/></g>
+<g transform="translate(96 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(20% + 30%)"/></g>
+<g transform="translate(112 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:min(.5,.8)"/></g>
+<g transform="translate(128 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:min(20%,.8)"/></g>
+<g transform="translate(144 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:max(.2,30%)"/></g>
+<g transform="translate(160 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:clamp(0,.4,1)"/></g>
+<g transform="translate(176 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(2)"/></g>
+<g transform="translate(192 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(-1)"/></g>
+<g transform="translate(208 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(1px)"/></g>
+<g transform="translate(224 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:abs(-.5)"/></g>
+<g transform="translate(240 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(1/2)"/></g>
+<g transform="translate(256 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(1/0)"/></g>
+<g transform="translate(272 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(-1/0)"/></g>
+<g transform="translate(288 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(0/0)"/></g>
+<g transform="translate(304 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:CALC(.5)"/></g>
+<g transform="translate(320 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc( .5 )"/></g>
+<g transform="translate(336 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(.5"/></g>
+<g transform="translate(352 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(1 - 2*.2)"/></g>
+<g transform="translate(368 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc((1 - .2)*.5)"/></g>
+<g transform="translate(384 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(1 -.3)"/></g>
+<g transform="translate(400 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(5e-1)"/></g>
+<g transform="translate(416 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:-webkit-calc(.5)"/></g>
+<g transform="translate(432 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(.5)!important"/></g>
+<g transform="translate(448 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(.5) x"/></g>
+<g transform="translate(464 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc()"/></g>
+<g transform="translate(480 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:min(.5)"/></g>
+<g transform="translate(496 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(1 - var(--a)*.29)"/></g>
+<g transform="translate(512 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(1 - var(--n,2)*.29)"/></g>
+<g transform="translate(528 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(1 - var(--n)*.29)"/></g>
+<g transform="translate(544 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:var(--c)"/></g>
+<g transform="translate(560 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(min(.9,.7) - .3)"/></g>
+<g transform="translate(576 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(50%*.5)"/></g>
+<g transform="translate(592 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(1e9*0 + .4)"/></g>
+<g transform="translate(608 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(.3 * 100%)"/></g>
+<g transform="translate(624 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:inherit"/></g>
+<g transform="translate(640 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:0px"/></g>
+<g transform="translate(656 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:0em"/></g>
+<g transform="translate(672 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(0px)"/></g>
+<g transform="translate(688 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(1px - 1px)"/></g>
+<g transform="translate(704 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:0deg"/></g>
+<g transform="translate(720 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:0%"/></g>
+<g transform="translate(736 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(0%)"/></g>
+<g transform="translate(752 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:calc(50% + 0px)"/></g>
+<g transform="translate(768 64)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);opacity:min(50%,0px)"/></g>
+<g transform="translate(0 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity=".5"/></g>
+<g transform="translate(16 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(.5)"/></g>
+<g transform="translate(32 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(1 - .3)"/></g>
+<g transform="translate(48 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(50%)"/></g>
+<g transform="translate(64 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(50% + .1)"/></g>
+<g transform="translate(80 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(.1 + 50%)"/></g>
+<g transform="translate(96 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(20% + 30%)"/></g>
+<g transform="translate(112 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="min(.5,.8)"/></g>
+<g transform="translate(128 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="min(20%,.8)"/></g>
+<g transform="translate(144 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="max(.2,30%)"/></g>
+<g transform="translate(160 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="clamp(0,.4,1)"/></g>
+<g transform="translate(176 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(2)"/></g>
+<g transform="translate(192 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(-1)"/></g>
+<g transform="translate(208 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(1px)"/></g>
+<g transform="translate(224 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="abs(-.5)"/></g>
+<g transform="translate(240 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(1/2)"/></g>
+<g transform="translate(256 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(1/0)"/></g>
+<g transform="translate(272 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(-1/0)"/></g>
+<g transform="translate(288 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(0/0)"/></g>
+<g transform="translate(304 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="CALC(.5)"/></g>
+<g transform="translate(320 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc( .5 )"/></g>
+<g transform="translate(336 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(.5"/></g>
+<g transform="translate(352 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(1 - 2*.2)"/></g>
+<g transform="translate(368 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc((1 - .2)*.5)"/></g>
+<g transform="translate(384 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(1 -.3)"/></g>
+<g transform="translate(400 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(5e-1)"/></g>
+<g transform="translate(416 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="-webkit-calc(.5)"/></g>
+<g transform="translate(432 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(.5)!important"/></g>
+<g transform="translate(448 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(.5) x"/></g>
+<g transform="translate(464 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc()"/></g>
+<g transform="translate(480 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="min(.5)"/></g>
+<g transform="translate(496 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(1 - var(--a)*.29)"/></g>
+<g transform="translate(512 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(1 - var(--n,2)*.29)"/></g>
+<g transform="translate(528 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(1 - var(--n)*.29)"/></g>
+<g transform="translate(544 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="var(--c)"/></g>
+<g transform="translate(560 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(min(.9,.7) - .3)"/></g>
+<g transform="translate(576 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(50%*.5)"/></g>
+<g transform="translate(592 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(1e9*0 + .4)"/></g>
+<g transform="translate(608 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(.3 * 100%)"/></g>
+<g transform="translate(624 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="inherit"/></g>
+<g transform="translate(640 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="0px"/></g>
+<g transform="translate(656 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="0em"/></g>
+<g transform="translate(672 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(0px)"/></g>
+<g transform="translate(688 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(1px - 1px)"/></g>
+<g transform="translate(704 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="0deg"/></g>
+<g transform="translate(720 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="0%"/></g>
+<g transform="translate(736 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(0%)"/></g>
+<g transform="translate(752 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="calc(50% + 0px)"/></g>
+<g transform="translate(768 80)"><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25)" opacity="min(50%,0px)"/></g>
+<g transform="translate(0 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:.5"/></g>
+<g transform="translate(16 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(.5)"/></g>
+<g transform="translate(32 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(1 - .3)"/></g>
+<g transform="translate(48 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(50%)"/></g>
+<g transform="translate(64 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(50% + .1)"/></g>
+<g transform="translate(80 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(.1 + 50%)"/></g>
+<g transform="translate(96 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(20% + 30%)"/></g>
+<g transform="translate(112 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:min(.5,.8)"/></g>
+<g transform="translate(128 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:min(20%,.8)"/></g>
+<g transform="translate(144 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:max(.2,30%)"/></g>
+<g transform="translate(160 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:clamp(0,.4,1)"/></g>
+<g transform="translate(176 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(2)"/></g>
+<g transform="translate(192 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(-1)"/></g>
+<g transform="translate(208 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(1px)"/></g>
+<g transform="translate(224 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:abs(-.5)"/></g>
+<g transform="translate(240 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(1/2)"/></g>
+<g transform="translate(256 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(1/0)"/></g>
+<g transform="translate(272 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(-1/0)"/></g>
+<g transform="translate(288 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(0/0)"/></g>
+<g transform="translate(304 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:CALC(.5)"/></g>
+<g transform="translate(320 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc( .5 )"/></g>
+<g transform="translate(336 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(.5"/></g>
+<g transform="translate(352 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(1 - 2*.2)"/></g>
+<g transform="translate(368 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc((1 - .2)*.5)"/></g>
+<g transform="translate(384 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(1 -.3)"/></g>
+<g transform="translate(400 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(5e-1)"/></g>
+<g transform="translate(416 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:-webkit-calc(.5)"/></g>
+<g transform="translate(432 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(.5)!important"/></g>
+<g transform="translate(448 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(.5) x"/></g>
+<g transform="translate(464 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc()"/></g>
+<g transform="translate(480 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:min(.5)"/></g>
+<g transform="translate(496 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(1 - var(--a)*.29)"/></g>
+<g transform="translate(512 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(1 - var(--n,2)*.29)"/></g>
+<g transform="translate(528 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(1 - var(--n)*.29)"/></g>
+<g transform="translate(544 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:var(--c)"/></g>
+<g transform="translate(560 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(min(.9,.7) - .3)"/></g>
+<g transform="translate(576 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(50%*.5)"/></g>
+<g transform="translate(592 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(1e9*0 + .4)"/></g>
+<g transform="translate(608 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(.3 * 100%)"/></g>
+<g transform="translate(624 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:inherit"/></g>
+<g transform="translate(640 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:0px"/></g>
+<g transform="translate(656 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:0em"/></g>
+<g transform="translate(672 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(0px)"/></g>
+<g transform="translate(688 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(1px - 1px)"/></g>
+<g transform="translate(704 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:0deg"/></g>
+<g transform="translate(720 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:0%"/></g>
+<g transform="translate(736 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(0%)"/></g>
+<g transform="translate(752 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:calc(50% + 0px)"/></g>
+<g transform="translate(768 96)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25);stroke-opacity:min(50%,0px)"/></g>
+<g transform="translate(0 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity=".5"/></g>
+<g transform="translate(16 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(.5)"/></g>
+<g transform="translate(32 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(1 - .3)"/></g>
+<g transform="translate(48 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(50%)"/></g>
+<g transform="translate(64 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(50% + .1)"/></g>
+<g transform="translate(80 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(.1 + 50%)"/></g>
+<g transform="translate(96 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(20% + 30%)"/></g>
+<g transform="translate(112 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="min(.5,.8)"/></g>
+<g transform="translate(128 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="min(20%,.8)"/></g>
+<g transform="translate(144 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="max(.2,30%)"/></g>
+<g transform="translate(160 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="clamp(0,.4,1)"/></g>
+<g transform="translate(176 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(2)"/></g>
+<g transform="translate(192 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(-1)"/></g>
+<g transform="translate(208 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(1px)"/></g>
+<g transform="translate(224 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="abs(-.5)"/></g>
+<g transform="translate(240 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(1/2)"/></g>
+<g transform="translate(256 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(1/0)"/></g>
+<g transform="translate(272 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(-1/0)"/></g>
+<g transform="translate(288 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(0/0)"/></g>
+<g transform="translate(304 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="CALC(.5)"/></g>
+<g transform="translate(320 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc( .5 )"/></g>
+<g transform="translate(336 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(.5"/></g>
+<g transform="translate(352 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(1 - 2*.2)"/></g>
+<g transform="translate(368 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc((1 - .2)*.5)"/></g>
+<g transform="translate(384 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(1 -.3)"/></g>
+<g transform="translate(400 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(5e-1)"/></g>
+<g transform="translate(416 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="-webkit-calc(.5)"/></g>
+<g transform="translate(432 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(.5)!important"/></g>
+<g transform="translate(448 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(.5) x"/></g>
+<g transform="translate(464 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc()"/></g>
+<g transform="translate(480 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="min(.5)"/></g>
+<g transform="translate(496 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(1 - var(--a)*.29)"/></g>
+<g transform="translate(512 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(1 - var(--n,2)*.29)"/></g>
+<g transform="translate(528 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(1 - var(--n)*.29)"/></g>
+<g transform="translate(544 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="var(--c)"/></g>
+<g transform="translate(560 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(min(.9,.7) - .3)"/></g>
+<g transform="translate(576 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(50%*.5)"/></g>
+<g transform="translate(592 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(1e9*0 + .4)"/></g>
+<g transform="translate(608 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(.3 * 100%)"/></g>
+<g transform="translate(624 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="inherit"/></g>
+<g transform="translate(640 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="0px"/></g>
+<g transform="translate(656 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="0em"/></g>
+<g transform="translate(672 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(0px)"/></g>
+<g transform="translate(688 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(1px - 1px)"/></g>
+<g transform="translate(704 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="0deg"/></g>
+<g transform="translate(720 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="0%"/></g>
+<g transform="translate(736 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(0%)"/></g>
+<g transform="translate(752 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="calc(50% + 0px)"/></g>
+<g transform="translate(768 112)"><path d="M2 8H14" stroke="#000" stroke-width="12" style="--a:1;--c:calc(.25)" stroke-opacity="min(50%,0px)"/></g>
+<g transform="translate(0 128)"><linearGradient id="g800"><stop style="--a:1;--c:calc(.25);stop-opacity:.5"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g800)"/></g>
+<g transform="translate(16 128)"><linearGradient id="g801"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(.5)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g801)"/></g>
+<g transform="translate(32 128)"><linearGradient id="g802"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(1 - .3)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g802)"/></g>
+<g transform="translate(48 128)"><linearGradient id="g803"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(50%)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g803)"/></g>
+<g transform="translate(64 128)"><linearGradient id="g804"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(50% + .1)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g804)"/></g>
+<g transform="translate(80 128)"><linearGradient id="g805"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(.1 + 50%)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g805)"/></g>
+<g transform="translate(96 128)"><linearGradient id="g806"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(20% + 30%)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g806)"/></g>
+<g transform="translate(112 128)"><linearGradient id="g807"><stop style="--a:1;--c:calc(.25);stop-opacity:min(.5,.8)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g807)"/></g>
+<g transform="translate(128 128)"><linearGradient id="g808"><stop style="--a:1;--c:calc(.25);stop-opacity:min(20%,.8)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g808)"/></g>
+<g transform="translate(144 128)"><linearGradient id="g809"><stop style="--a:1;--c:calc(.25);stop-opacity:max(.2,30%)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g809)"/></g>
+<g transform="translate(160 128)"><linearGradient id="g810"><stop style="--a:1;--c:calc(.25);stop-opacity:clamp(0,.4,1)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g810)"/></g>
+<g transform="translate(176 128)"><linearGradient id="g811"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(2)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g811)"/></g>
+<g transform="translate(192 128)"><linearGradient id="g812"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(-1)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g812)"/></g>
+<g transform="translate(208 128)"><linearGradient id="g813"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(1px)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g813)"/></g>
+<g transform="translate(224 128)"><linearGradient id="g814"><stop style="--a:1;--c:calc(.25);stop-opacity:abs(-.5)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g814)"/></g>
+<g transform="translate(240 128)"><linearGradient id="g815"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(1/2)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g815)"/></g>
+<g transform="translate(256 128)"><linearGradient id="g816"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(1/0)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g816)"/></g>
+<g transform="translate(272 128)"><linearGradient id="g817"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(-1/0)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g817)"/></g>
+<g transform="translate(288 128)"><linearGradient id="g818"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(0/0)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g818)"/></g>
+<g transform="translate(304 128)"><linearGradient id="g819"><stop style="--a:1;--c:calc(.25);stop-opacity:CALC(.5)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g819)"/></g>
+<g transform="translate(320 128)"><linearGradient id="g820"><stop style="--a:1;--c:calc(.25);stop-opacity:calc( .5 )"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g820)"/></g>
+<g transform="translate(336 128)"><linearGradient id="g821"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(.5"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g821)"/></g>
+<g transform="translate(352 128)"><linearGradient id="g822"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(1 - 2*.2)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g822)"/></g>
+<g transform="translate(368 128)"><linearGradient id="g823"><stop style="--a:1;--c:calc(.25);stop-opacity:calc((1 - .2)*.5)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g823)"/></g>
+<g transform="translate(384 128)"><linearGradient id="g824"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(1 -.3)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g824)"/></g>
+<g transform="translate(400 128)"><linearGradient id="g825"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(5e-1)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g825)"/></g>
+<g transform="translate(416 128)"><linearGradient id="g826"><stop style="--a:1;--c:calc(.25);stop-opacity:-webkit-calc(.5)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g826)"/></g>
+<g transform="translate(432 128)"><linearGradient id="g827"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(.5)!important"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g827)"/></g>
+<g transform="translate(448 128)"><linearGradient id="g828"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(.5) x"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g828)"/></g>
+<g transform="translate(464 128)"><linearGradient id="g829"><stop style="--a:1;--c:calc(.25);stop-opacity:calc()"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g829)"/></g>
+<g transform="translate(480 128)"><linearGradient id="g830"><stop style="--a:1;--c:calc(.25);stop-opacity:min(.5)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g830)"/></g>
+<g transform="translate(496 128)"><linearGradient id="g831"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(1 - var(--a)*.29)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g831)"/></g>
+<g transform="translate(512 128)"><linearGradient id="g832"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(1 - var(--n,2)*.29)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g832)"/></g>
+<g transform="translate(528 128)"><linearGradient id="g833"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(1 - var(--n)*.29)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g833)"/></g>
+<g transform="translate(544 128)"><linearGradient id="g834"><stop style="--a:1;--c:calc(.25);stop-opacity:var(--c)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g834)"/></g>
+<g transform="translate(560 128)"><linearGradient id="g835"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(min(.9,.7) - .3)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g835)"/></g>
+<g transform="translate(576 128)"><linearGradient id="g836"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(50%*.5)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g836)"/></g>
+<g transform="translate(592 128)"><linearGradient id="g837"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(1e9*0 + .4)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g837)"/></g>
+<g transform="translate(608 128)"><linearGradient id="g838"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(.3 * 100%)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g838)"/></g>
+<g transform="translate(624 128)"><linearGradient id="g839"><stop style="--a:1;--c:calc(.25);stop-opacity:inherit"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g839)"/></g>
+<g transform="translate(640 128)"><linearGradient id="g840"><stop style="--a:1;--c:calc(.25);stop-opacity:0px"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g840)"/></g>
+<g transform="translate(656 128)"><linearGradient id="g841"><stop style="--a:1;--c:calc(.25);stop-opacity:0em"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g841)"/></g>
+<g transform="translate(672 128)"><linearGradient id="g842"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(0px)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g842)"/></g>
+<g transform="translate(688 128)"><linearGradient id="g843"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(1px - 1px)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g843)"/></g>
+<g transform="translate(704 128)"><linearGradient id="g844"><stop style="--a:1;--c:calc(.25);stop-opacity:0deg"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g844)"/></g>
+<g transform="translate(720 128)"><linearGradient id="g845"><stop style="--a:1;--c:calc(.25);stop-opacity:0%"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g845)"/></g>
+<g transform="translate(736 128)"><linearGradient id="g846"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(0%)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g846)"/></g>
+<g transform="translate(752 128)"><linearGradient id="g847"><stop style="--a:1;--c:calc(.25);stop-opacity:calc(50% + 0px)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g847)"/></g>
+<g transform="translate(768 128)"><linearGradient id="g848"><stop style="--a:1;--c:calc(.25);stop-opacity:min(50%,0px)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g848)"/></g>
+<g transform="translate(0 144)"><linearGradient id="g900"><stop style="--a:1;--c:calc(.25)" stop-opacity=".5"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g900)"/></g>
+<g transform="translate(16 144)"><linearGradient id="g901"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(.5)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g901)"/></g>
+<g transform="translate(32 144)"><linearGradient id="g902"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(1 - .3)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g902)"/></g>
+<g transform="translate(48 144)"><linearGradient id="g903"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(50%)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g903)"/></g>
+<g transform="translate(64 144)"><linearGradient id="g904"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(50% + .1)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g904)"/></g>
+<g transform="translate(80 144)"><linearGradient id="g905"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(.1 + 50%)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g905)"/></g>
+<g transform="translate(96 144)"><linearGradient id="g906"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(20% + 30%)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g906)"/></g>
+<g transform="translate(112 144)"><linearGradient id="g907"><stop style="--a:1;--c:calc(.25)" stop-opacity="min(.5,.8)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g907)"/></g>
+<g transform="translate(128 144)"><linearGradient id="g908"><stop style="--a:1;--c:calc(.25)" stop-opacity="min(20%,.8)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g908)"/></g>
+<g transform="translate(144 144)"><linearGradient id="g909"><stop style="--a:1;--c:calc(.25)" stop-opacity="max(.2,30%)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g909)"/></g>
+<g transform="translate(160 144)"><linearGradient id="g910"><stop style="--a:1;--c:calc(.25)" stop-opacity="clamp(0,.4,1)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g910)"/></g>
+<g transform="translate(176 144)"><linearGradient id="g911"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(2)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g911)"/></g>
+<g transform="translate(192 144)"><linearGradient id="g912"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(-1)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g912)"/></g>
+<g transform="translate(208 144)"><linearGradient id="g913"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(1px)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g913)"/></g>
+<g transform="translate(224 144)"><linearGradient id="g914"><stop style="--a:1;--c:calc(.25)" stop-opacity="abs(-.5)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g914)"/></g>
+<g transform="translate(240 144)"><linearGradient id="g915"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(1/2)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g915)"/></g>
+<g transform="translate(256 144)"><linearGradient id="g916"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(1/0)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g916)"/></g>
+<g transform="translate(272 144)"><linearGradient id="g917"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(-1/0)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g917)"/></g>
+<g transform="translate(288 144)"><linearGradient id="g918"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(0/0)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g918)"/></g>
+<g transform="translate(304 144)"><linearGradient id="g919"><stop style="--a:1;--c:calc(.25)" stop-opacity="CALC(.5)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g919)"/></g>
+<g transform="translate(320 144)"><linearGradient id="g920"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc( .5 )"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g920)"/></g>
+<g transform="translate(336 144)"><linearGradient id="g921"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(.5"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g921)"/></g>
+<g transform="translate(352 144)"><linearGradient id="g922"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(1 - 2*.2)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g922)"/></g>
+<g transform="translate(368 144)"><linearGradient id="g923"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc((1 - .2)*.5)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g923)"/></g>
+<g transform="translate(384 144)"><linearGradient id="g924"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(1 -.3)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g924)"/></g>
+<g transform="translate(400 144)"><linearGradient id="g925"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(5e-1)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g925)"/></g>
+<g transform="translate(416 144)"><linearGradient id="g926"><stop style="--a:1;--c:calc(.25)" stop-opacity="-webkit-calc(.5)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g926)"/></g>
+<g transform="translate(432 144)"><linearGradient id="g927"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(.5)!important"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g927)"/></g>
+<g transform="translate(448 144)"><linearGradient id="g928"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(.5) x"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g928)"/></g>
+<g transform="translate(464 144)"><linearGradient id="g929"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc()"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g929)"/></g>
+<g transform="translate(480 144)"><linearGradient id="g930"><stop style="--a:1;--c:calc(.25)" stop-opacity="min(.5)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g930)"/></g>
+<g transform="translate(496 144)"><linearGradient id="g931"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(1 - var(--a)*.29)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g931)"/></g>
+<g transform="translate(512 144)"><linearGradient id="g932"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(1 - var(--n,2)*.29)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g932)"/></g>
+<g transform="translate(528 144)"><linearGradient id="g933"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(1 - var(--n)*.29)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g933)"/></g>
+<g transform="translate(544 144)"><linearGradient id="g934"><stop style="--a:1;--c:calc(.25)" stop-opacity="var(--c)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g934)"/></g>
+<g transform="translate(560 144)"><linearGradient id="g935"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(min(.9,.7) - .3)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g935)"/></g>
+<g transform="translate(576 144)"><linearGradient id="g936"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(50%*.5)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g936)"/></g>
+<g transform="translate(592 144)"><linearGradient id="g937"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(1e9*0 + .4)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g937)"/></g>
+<g transform="translate(608 144)"><linearGradient id="g938"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(.3 * 100%)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g938)"/></g>
+<g transform="translate(624 144)"><linearGradient id="g939"><stop style="--a:1;--c:calc(.25)" stop-opacity="inherit"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g939)"/></g>
+<g transform="translate(640 144)"><linearGradient id="g940"><stop style="--a:1;--c:calc(.25)" stop-opacity="0px"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g940)"/></g>
+<g transform="translate(656 144)"><linearGradient id="g941"><stop style="--a:1;--c:calc(.25)" stop-opacity="0em"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g941)"/></g>
+<g transform="translate(672 144)"><linearGradient id="g942"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(0px)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g942)"/></g>
+<g transform="translate(688 144)"><linearGradient id="g943"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(1px - 1px)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g943)"/></g>
+<g transform="translate(704 144)"><linearGradient id="g944"><stop style="--a:1;--c:calc(.25)" stop-opacity="0deg"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g944)"/></g>
+<g transform="translate(720 144)"><linearGradient id="g945"><stop style="--a:1;--c:calc(.25)" stop-opacity="0%"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g945)"/></g>
+<g transform="translate(736 144)"><linearGradient id="g946"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(0%)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g946)"/></g>
+<g transform="translate(752 144)"><linearGradient id="g947"><stop style="--a:1;--c:calc(.25)" stop-opacity="calc(50% + 0px)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g947)"/></g>
+<g transform="translate(768 144)"><linearGradient id="g948"><stop style="--a:1;--c:calc(.25)" stop-opacity="min(50%,0px)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g948)"/></g>
+<g transform="translate(0 160)"><linearGradient id="g1000"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset=".5"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1000)"/></g>
+<g transform="translate(16 160)"><linearGradient id="g1001"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(.5)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1001)"/></g>
+<g transform="translate(32 160)"><linearGradient id="g1002"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(1 - .3)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1002)"/></g>
+<g transform="translate(48 160)"><linearGradient id="g1003"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(50%)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1003)"/></g>
+<g transform="translate(64 160)"><linearGradient id="g1004"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(50% + .1)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1004)"/></g>
+<g transform="translate(80 160)"><linearGradient id="g1005"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(.1 + 50%)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1005)"/></g>
+<g transform="translate(96 160)"><linearGradient id="g1006"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(20% + 30%)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1006)"/></g>
+<g transform="translate(112 160)"><linearGradient id="g1007"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="min(.5,.8)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1007)"/></g>
+<g transform="translate(128 160)"><linearGradient id="g1008"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="min(20%,.8)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1008)"/></g>
+<g transform="translate(144 160)"><linearGradient id="g1009"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="max(.2,30%)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1009)"/></g>
+<g transform="translate(160 160)"><linearGradient id="g1010"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="clamp(0,.4,1)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1010)"/></g>
+<g transform="translate(176 160)"><linearGradient id="g1011"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(2)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1011)"/></g>
+<g transform="translate(192 160)"><linearGradient id="g1012"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(-1)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1012)"/></g>
+<g transform="translate(208 160)"><linearGradient id="g1013"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(1px)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1013)"/></g>
+<g transform="translate(224 160)"><linearGradient id="g1014"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="abs(-.5)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1014)"/></g>
+<g transform="translate(240 160)"><linearGradient id="g1015"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(1/2)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1015)"/></g>
+<g transform="translate(256 160)"><linearGradient id="g1016"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(1/0)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1016)"/></g>
+<g transform="translate(272 160)"><linearGradient id="g1017"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(-1/0)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1017)"/></g>
+<g transform="translate(288 160)"><linearGradient id="g1018"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(0/0)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1018)"/></g>
+<g transform="translate(304 160)"><linearGradient id="g1019"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="CALC(.5)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1019)"/></g>
+<g transform="translate(320 160)"><linearGradient id="g1020"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc( .5 )"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1020)"/></g>
+<g transform="translate(336 160)"><linearGradient id="g1021"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(.5"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1021)"/></g>
+<g transform="translate(352 160)"><linearGradient id="g1022"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(1 - 2*.2)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1022)"/></g>
+<g transform="translate(368 160)"><linearGradient id="g1023"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc((1 - .2)*.5)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1023)"/></g>
+<g transform="translate(384 160)"><linearGradient id="g1024"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(1 -.3)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1024)"/></g>
+<g transform="translate(400 160)"><linearGradient id="g1025"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(5e-1)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1025)"/></g>
+<g transform="translate(416 160)"><linearGradient id="g1026"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="-webkit-calc(.5)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1026)"/></g>
+<g transform="translate(432 160)"><linearGradient id="g1027"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(.5)!important"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1027)"/></g>
+<g transform="translate(448 160)"><linearGradient id="g1028"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(.5) x"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1028)"/></g>
+<g transform="translate(464 160)"><linearGradient id="g1029"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc()"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1029)"/></g>
+<g transform="translate(480 160)"><linearGradient id="g1030"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="min(.5)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1030)"/></g>
+<g transform="translate(496 160)"><linearGradient id="g1031"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(1 - var(--a)*.29)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1031)"/></g>
+<g transform="translate(512 160)"><linearGradient id="g1032"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(1 - var(--n,2)*.29)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1032)"/></g>
+<g transform="translate(528 160)"><linearGradient id="g1033"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(1 - var(--n)*.29)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1033)"/></g>
+<g transform="translate(544 160)"><linearGradient id="g1034"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="var(--c)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1034)"/></g>
+<g transform="translate(560 160)"><linearGradient id="g1035"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(min(.9,.7) - .3)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1035)"/></g>
+<g transform="translate(576 160)"><linearGradient id="g1036"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(50%*.5)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1036)"/></g>
+<g transform="translate(592 160)"><linearGradient id="g1037"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(1e9*0 + .4)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1037)"/></g>
+<g transform="translate(608 160)"><linearGradient id="g1038"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(.3 * 100%)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1038)"/></g>
+<g transform="translate(624 160)"><linearGradient id="g1039"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="inherit"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1039)"/></g>
+<g transform="translate(640 160)"><linearGradient id="g1040"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="0px"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1040)"/></g>
+<g transform="translate(656 160)"><linearGradient id="g1041"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="0em"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1041)"/></g>
+<g transform="translate(672 160)"><linearGradient id="g1042"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(0px)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1042)"/></g>
+<g transform="translate(688 160)"><linearGradient id="g1043"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(1px - 1px)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1043)"/></g>
+<g transform="translate(704 160)"><linearGradient id="g1044"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="0deg"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1044)"/></g>
+<g transform="translate(720 160)"><linearGradient id="g1045"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="0%"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1045)"/></g>
+<g transform="translate(736 160)"><linearGradient id="g1046"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(0%)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1046)"/></g>
+<g transform="translate(752 160)"><linearGradient id="g1047"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="calc(50% + 0px)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1047)"/></g>
+<g transform="translate(768 160)"><linearGradient id="g1048"><stop stop-color="#fff"/><stop style="--a:1;--c:calc(.25)" offset="min(50%,0px)"/></linearGradient><rect x="2" y="2" width="12" height="12" fill="url(#g1048)"/></g>
+<g transform="translate(0 176)"><style>@keyframes k1100{from,to{fill-opacity:.5}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1100 9s infinite"/></g>
+<g transform="translate(16 176)"><style>@keyframes k1101{from,to{fill-opacity:calc(.5)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1101 9s infinite"/></g>
+<g transform="translate(32 176)"><style>@keyframes k1102{from,to{fill-opacity:calc(1 - .3)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1102 9s infinite"/></g>
+<g transform="translate(48 176)"><style>@keyframes k1103{from,to{fill-opacity:calc(50%)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1103 9s infinite"/></g>
+<g transform="translate(64 176)"><style>@keyframes k1104{from,to{fill-opacity:calc(50% + .1)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1104 9s infinite"/></g>
+<g transform="translate(80 176)"><style>@keyframes k1105{from,to{fill-opacity:calc(.1 + 50%)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1105 9s infinite"/></g>
+<g transform="translate(96 176)"><style>@keyframes k1106{from,to{fill-opacity:calc(20% + 30%)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1106 9s infinite"/></g>
+<g transform="translate(112 176)"><style>@keyframes k1107{from,to{fill-opacity:min(.5,.8)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1107 9s infinite"/></g>
+<g transform="translate(128 176)"><style>@keyframes k1108{from,to{fill-opacity:min(20%,.8)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1108 9s infinite"/></g>
+<g transform="translate(144 176)"><style>@keyframes k1109{from,to{fill-opacity:max(.2,30%)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1109 9s infinite"/></g>
+<g transform="translate(160 176)"><style>@keyframes k1110{from,to{fill-opacity:clamp(0,.4,1)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1110 9s infinite"/></g>
+<g transform="translate(176 176)"><style>@keyframes k1111{from,to{fill-opacity:calc(2)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1111 9s infinite"/></g>
+<g transform="translate(192 176)"><style>@keyframes k1112{from,to{fill-opacity:calc(-1)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1112 9s infinite"/></g>
+<g transform="translate(208 176)"><style>@keyframes k1113{from,to{fill-opacity:calc(1px)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1113 9s infinite"/></g>
+<g transform="translate(224 176)"><style>@keyframes k1114{from,to{fill-opacity:abs(-.5)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1114 9s infinite"/></g>
+<g transform="translate(240 176)"><style>@keyframes k1115{from,to{fill-opacity:calc(1/2)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1115 9s infinite"/></g>
+<g transform="translate(256 176)"><style>@keyframes k1116{from,to{fill-opacity:calc(1/0)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1116 9s infinite"/></g>
+<g transform="translate(272 176)"><style>@keyframes k1117{from,to{fill-opacity:calc(-1/0)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1117 9s infinite"/></g>
+<g transform="translate(288 176)"><style>@keyframes k1118{from,to{fill-opacity:calc(0/0)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1118 9s infinite"/></g>
+<g transform="translate(304 176)"><style>@keyframes k1119{from,to{fill-opacity:CALC(.5)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1119 9s infinite"/></g>
+<g transform="translate(320 176)"><style>@keyframes k1120{from,to{fill-opacity:calc( .5 )}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1120 9s infinite"/></g>
+<g transform="translate(336 176)"><style>@keyframes k1121{from,to{fill-opacity:calc(.5}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1121 9s infinite"/></g>
+<g transform="translate(352 176)"><style>@keyframes k1122{from,to{fill-opacity:calc(1 - 2*.2)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1122 9s infinite"/></g>
+<g transform="translate(368 176)"><style>@keyframes k1123{from,to{fill-opacity:calc((1 - .2)*.5)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1123 9s infinite"/></g>
+<g transform="translate(384 176)"><style>@keyframes k1124{from,to{fill-opacity:calc(1 -.3)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1124 9s infinite"/></g>
+<g transform="translate(400 176)"><style>@keyframes k1125{from,to{fill-opacity:calc(5e-1)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1125 9s infinite"/></g>
+<g transform="translate(416 176)"><style>@keyframes k1126{from,to{fill-opacity:-webkit-calc(.5)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1126 9s infinite"/></g>
+<g transform="translate(432 176)"><style>@keyframes k1127{from,to{fill-opacity:calc(.5)!important}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1127 9s infinite"/></g>
+<g transform="translate(448 176)"><style>@keyframes k1128{from,to{fill-opacity:calc(.5) x}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1128 9s infinite"/></g>
+<g transform="translate(464 176)"><style>@keyframes k1129{from,to{fill-opacity:calc()}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1129 9s infinite"/></g>
+<g transform="translate(480 176)"><style>@keyframes k1130{from,to{fill-opacity:min(.5)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1130 9s infinite"/></g>
+<g transform="translate(496 176)"><style>@keyframes k1131{from,to{fill-opacity:calc(1 - var(--a)*.29)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1131 9s infinite"/></g>
+<g transform="translate(512 176)"><style>@keyframes k1132{from,to{fill-opacity:calc(1 - var(--n,2)*.29)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1132 9s infinite"/></g>
+<g transform="translate(528 176)"><style>@keyframes k1133{from,to{fill-opacity:calc(1 - var(--n)*.29)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1133 9s infinite"/></g>
+<g transform="translate(544 176)"><style>@keyframes k1134{from,to{fill-opacity:var(--c)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1134 9s infinite"/></g>
+<g transform="translate(560 176)"><style>@keyframes k1135{from,to{fill-opacity:calc(min(.9,.7) - .3)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1135 9s infinite"/></g>
+<g transform="translate(576 176)"><style>@keyframes k1136{from,to{fill-opacity:calc(50%*.5)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1136 9s infinite"/></g>
+<g transform="translate(592 176)"><style>@keyframes k1137{from,to{fill-opacity:calc(1e9*0 + .4)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1137 9s infinite"/></g>
+<g transform="translate(608 176)"><style>@keyframes k1138{from,to{fill-opacity:calc(.3 * 100%)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1138 9s infinite"/></g>
+<g transform="translate(624 176)"><style>@keyframes k1139{from,to{fill-opacity:inherit}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1139 9s infinite"/></g>
+<g transform="translate(640 176)"><style>@keyframes k1140{from,to{fill-opacity:0px}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1140 9s infinite"/></g>
+<g transform="translate(656 176)"><style>@keyframes k1141{from,to{fill-opacity:0em}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1141 9s infinite"/></g>
+<g transform="translate(672 176)"><style>@keyframes k1142{from,to{fill-opacity:calc(0px)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1142 9s infinite"/></g>
+<g transform="translate(688 176)"><style>@keyframes k1143{from,to{fill-opacity:calc(1px - 1px)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1143 9s infinite"/></g>
+<g transform="translate(704 176)"><style>@keyframes k1144{from,to{fill-opacity:0deg}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1144 9s infinite"/></g>
+<g transform="translate(720 176)"><style>@keyframes k1145{from,to{fill-opacity:0%}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1145 9s infinite"/></g>
+<g transform="translate(736 176)"><style>@keyframes k1146{from,to{fill-opacity:calc(0%)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1146 9s infinite"/></g>
+<g transform="translate(752 176)"><style>@keyframes k1147{from,to{fill-opacity:calc(50% + 0px)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1147 9s infinite"/></g>
+<g transform="translate(768 176)"><style>@keyframes k1148{from,to{fill-opacity:min(50%,0px)}}</style><rect x="2" y="2" width="12" height="12" style="--a:1;--c:calc(.25);animation:k1148 9s infinite"/></g>
+<g transform="translate(0 192)"><style>@supports (fill-opacity:.5){#s1200{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1200"/></g>
+<g transform="translate(16 192)"><style>@supports (fill-opacity:calc(.5)){#s1201{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1201"/></g>
+<g transform="translate(32 192)"><style>@supports (fill-opacity:calc(1 - .3)){#s1202{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1202"/></g>
+<g transform="translate(48 192)"><style>@supports (fill-opacity:calc(50%)){#s1203{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1203"/></g>
+<g transform="translate(64 192)"><style>@supports (fill-opacity:calc(50% + .1)){#s1204{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1204"/></g>
+<g transform="translate(80 192)"><style>@supports (fill-opacity:calc(.1 + 50%)){#s1205{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1205"/></g>
+<g transform="translate(96 192)"><style>@supports (fill-opacity:calc(20% + 30%)){#s1206{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1206"/></g>
+<g transform="translate(112 192)"><style>@supports (fill-opacity:min(.5,.8)){#s1207{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1207"/></g>
+<g transform="translate(128 192)"><style>@supports (fill-opacity:min(20%,.8)){#s1208{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1208"/></g>
+<g transform="translate(144 192)"><style>@supports (fill-opacity:max(.2,30%)){#s1209{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1209"/></g>
+<g transform="translate(160 192)"><style>@supports (fill-opacity:clamp(0,.4,1)){#s1210{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1210"/></g>
+<g transform="translate(176 192)"><style>@supports (fill-opacity:calc(2)){#s1211{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1211"/></g>
+<g transform="translate(192 192)"><style>@supports (fill-opacity:calc(-1)){#s1212{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1212"/></g>
+<g transform="translate(208 192)"><style>@supports (fill-opacity:calc(1px)){#s1213{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1213"/></g>
+<g transform="translate(224 192)"><style>@supports (fill-opacity:abs(-.5)){#s1214{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1214"/></g>
+<g transform="translate(240 192)"><style>@supports (fill-opacity:calc(1/2)){#s1215{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1215"/></g>
+<g transform="translate(256 192)"><style>@supports (fill-opacity:calc(1/0)){#s1216{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1216"/></g>
+<g transform="translate(272 192)"><style>@supports (fill-opacity:calc(-1/0)){#s1217{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1217"/></g>
+<g transform="translate(288 192)"><style>@supports (fill-opacity:calc(0/0)){#s1218{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1218"/></g>
+<g transform="translate(304 192)"><style>@supports (fill-opacity:CALC(.5)){#s1219{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1219"/></g>
+<g transform="translate(320 192)"><style>@supports (fill-opacity:calc( .5 )){#s1220{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1220"/></g>
+<g transform="translate(336 192)"><style>@supports (fill-opacity:calc(.5){#s1221{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1221"/></g>
+<g transform="translate(352 192)"><style>@supports (fill-opacity:calc(1 - 2*.2)){#s1222{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1222"/></g>
+<g transform="translate(368 192)"><style>@supports (fill-opacity:calc((1 - .2)*.5)){#s1223{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1223"/></g>
+<g transform="translate(384 192)"><style>@supports (fill-opacity:calc(1 -.3)){#s1224{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1224"/></g>
+<g transform="translate(400 192)"><style>@supports (fill-opacity:calc(5e-1)){#s1225{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1225"/></g>
+<g transform="translate(416 192)"><style>@supports (fill-opacity:-webkit-calc(.5)){#s1226{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1226"/></g>
+<g transform="translate(432 192)"><style>@supports (fill-opacity:calc(.5)){#s1227{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1227"/></g>
+<g transform="translate(448 192)"><style>@supports (fill-opacity:calc(.5) x){#s1228{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1228"/></g>
+<g transform="translate(464 192)"><style>@supports (fill-opacity:calc()){#s1229{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1229"/></g>
+<g transform="translate(480 192)"><style>@supports (fill-opacity:min(.5)){#s1230{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1230"/></g>
+<g transform="translate(496 192)"><style>@supports (fill-opacity:calc(1 - var(--a)*.29)){#s1231{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1231"/></g>
+<g transform="translate(512 192)"><style>@supports (fill-opacity:calc(1 - var(--n,2)*.29)){#s1232{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1232"/></g>
+<g transform="translate(528 192)"><style>@supports (fill-opacity:calc(1 - var(--n)*.29)){#s1233{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1233"/></g>
+<g transform="translate(544 192)"><style>@supports (fill-opacity:var(--c)){#s1234{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1234"/></g>
+<g transform="translate(560 192)"><style>@supports (fill-opacity:calc(min(.9,.7) - .3)){#s1235{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1235"/></g>
+<g transform="translate(576 192)"><style>@supports (fill-opacity:calc(50%*.5)){#s1236{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1236"/></g>
+<g transform="translate(592 192)"><style>@supports (fill-opacity:calc(1e9*0 + .4)){#s1237{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1237"/></g>
+<g transform="translate(608 192)"><style>@supports (fill-opacity:calc(.3 * 100%)){#s1238{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1238"/></g>
+<g transform="translate(624 192)"><style>@supports (fill-opacity:inherit){#s1239{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1239"/></g>
+<g transform="translate(640 192)"><style>@supports (fill-opacity:0px){#s1240{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1240"/></g>
+<g transform="translate(656 192)"><style>@supports (fill-opacity:0em){#s1241{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1241"/></g>
+<g transform="translate(672 192)"><style>@supports (fill-opacity:calc(0px)){#s1242{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1242"/></g>
+<g transform="translate(688 192)"><style>@supports (fill-opacity:calc(1px - 1px)){#s1243{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1243"/></g>
+<g transform="translate(704 192)"><style>@supports (fill-opacity:0deg){#s1244{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1244"/></g>
+<g transform="translate(720 192)"><style>@supports (fill-opacity:0%){#s1245{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1245"/></g>
+<g transform="translate(736 192)"><style>@supports (fill-opacity:calc(0%)){#s1246{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1246"/></g>
+<g transform="translate(752 192)"><style>@supports (fill-opacity:calc(50% + 0px)){#s1247{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1247"/></g>
+<g transform="translate(768 192)"><style>@supports (fill-opacity:min(50%,0px)){#s1248{fill:#888}}</style><rect x="2" y="2" width="12" height="12" id="s1248"/></g>
+</svg>

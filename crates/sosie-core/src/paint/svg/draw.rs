@@ -1728,7 +1728,7 @@ impl<'a> Renderer<'a> {
                 }
                 let offset = self
                     .attr(k, "offset")
-                    .and_then(style::opacity)
+                    .and_then(style::portion)
                     .unwrap_or(0.0);
                 let offset = stops.last().map_or(offset, |&(o, _)| offset.max(o));
                 let color = match self.svg.value(k, "stop-color") {

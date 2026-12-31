@@ -678,6 +678,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A `width` or `height` without a unit counts in a `style` and is invalid in a rule, and `auto` for one of `rx` and `ry` takes the other.
   A negative `rx` or `ry` attribute takes the other one too, and an invalid one such as `ry="auto"` is 0, as `an_invalid_or_a_negative_radius_is_that_of_chromium` checks: an `ellipse` is then absent and a `rect` has square corners.
   On an inner `svg`, a negative or an invalid `width` or `height` attribute is 100 %, and a negative function in CSS is 0, as `an_inner_svg_with_a_negative_side_is_as_large_as_in_chromium` checks.
+  `opacity`, `fill-opacity`, `stroke-opacity`, `stop-opacity` and `flood-opacity` have the same functions with numbers or with percentages, also in `@keyframes`, and the result is between 0 and 1.
+  One with both or with a unit such as `0px` is invalid, and `offset` on a `stop` has no functions, as `an_opacity_with_a_function_is_that_of_chromium` checks.
   A length in an attribute or in CSS has every unit of Chromium 141 and the functions `calc()`, `min()`, `max()`, `clamp()` and `abs()`, also inside each other, as `lengths_in_every_unit_and_function_are_those_of_chromium` checks.
   A viewport or container unit is a share of the box of the image, and `ex`, `ch`, `cap`, `ic` and `lh` follow the font of the element.
   A `letter-spacing` attribute with a function has no effect, as in Chromium.

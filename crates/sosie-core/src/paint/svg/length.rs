@@ -291,6 +291,7 @@ impl Scale {
 pub(super) struct Read {
     pub length: Length,
     pub is_number: bool,
+    pub is_percent: bool,
     pub is_function: bool,
 }
 
@@ -442,6 +443,7 @@ impl<'s> Reader<'s> {
             let signed = by.length.scaled(sign);
             let length = signed.and_then(|by| total.length.plus(by));
             total.length = length.ok_or(Unusable::Unsupported)?;
+            total.is_percent &= by.is_percent;
         }
         Ok(total)
     }
@@ -497,6 +499,7 @@ impl<'s> Reader<'s> {
         if args.iter().any(|arg| arg.is_number != is_number) {
             return Err(Unusable::Invalid);
         }
+        let is_percent = args.iter().all(|arg| arg.is_percent);
         let args: Vec<Length> = args.iter().map(|arg| arg.length).collect();
         let length = match (name, &args[..]) {
             ("" | "calc" | "-webkit-calc", &[own]) => Some(own),
@@ -514,6 +517,7 @@ impl<'s> Reader<'s> {
         Ok(Read {
             length,
             is_number,
+            is_percent,
             is_function: true,
         })
     }
@@ -544,6 +548,7 @@ impl<'s> Reader<'s> {
         Ok(Read {
             length: length?,
             is_number: unit.is_empty(),
+            is_percent: unit == "%",
             is_function: false,
         })
     }

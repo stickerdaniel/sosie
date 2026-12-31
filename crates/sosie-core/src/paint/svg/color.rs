@@ -1,4 +1,4 @@
-use super::style::{number, opacity};
+use super::style::{number, portion};
 use crate::color::Rgba;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -226,7 +226,7 @@ fn arguments(s: &str) -> Option<Arguments<'_>> {
     let alpha = match alpha {
         None => 1.0,
         Some("none") if !commas => 0.0,
-        Some(v) => opacity(v)?,
+        Some(v) => portion(v)?,
     };
     Some(Arguments {
         parts,

@@ -210,7 +210,7 @@ impl Renderer<'_> {
             "text" | "foreignObject" => return None,
             _ if !style.visible => {}
             "image" => {
-                if let Some(area) = self.bbox(id, style).ok()? {
+                if let Some(area) = self.bbox(id, style).ok()?.and_then(|b| b.rect()) {
                     extent.draw(at, area, 1);
                 }
             }

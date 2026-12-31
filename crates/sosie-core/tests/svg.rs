@@ -3946,3 +3946,8 @@ fn a_shape_with_a_fallback_is_a_part_of_its_faded_group() {
     assert!(draw("url(#gone) teal") == draw("teal"));
     assert!(draw("url(#gone) teal") != draw("none"));
 }
+
+#[test]
+fn rules_and_declarations_end_where_they_do_in_chromium() {
+    every_channel_is_within(2, "rule-ends");
+}

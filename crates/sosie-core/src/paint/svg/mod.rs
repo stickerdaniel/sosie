@@ -22,6 +22,7 @@ mod selector;
 mod sight;
 mod sine;
 mod style;
+mod syntax;
 mod tangent;
 mod text;
 mod timed;
@@ -42,6 +43,7 @@ use super::images::{Bitmap, ImageError};
 use crate::fonts::{Face, FaceId, FamilyList, Fonts, EMBEDDED};
 use crate::github::html::{Node, NodeId, Tree};
 use crate::limits::{LimitError, Limits};
+use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
 use std::ops::Range;
 use std::rc::Rc;
@@ -205,6 +207,9 @@ impl Svg {
                     style::sheet(&css, unread, scheme, &mut sheet);
                 }
             }
+            if let Some(Cow::Owned(css)) = tree.attr(id, "style").map(syntax::closed) {
+                tree.set_attr(id, "style", css);
+            }
             if tree.name(id).is_some_and(timed::is_timed) {
                 timed.push(id);
             }
@@ -267,7 +272,11 @@ impl Svg {
             let above = tree.parent(id).and_then(|parent| scopes.get(&parent));
             let sheet = matched.iter().flat_map(|r| &custom[r.vars.clone()]);
             let sheet = sheet.map(|(name, value, first)| (name.as_str(), value.as_str(), *first));
-            let own = sheet.chain(inline.into_iter().flat_map(vars::declared));
+            let own = sheet.chain(
+                inline
+                    .into_iter()
+                    .flat_map(|css| vars::declared(css, false)),
+            );
             let scope = vars.scope(above, own);
             if let Some(scope) = &scope {
                 scopes.insert(id, Rc::clone(scope));

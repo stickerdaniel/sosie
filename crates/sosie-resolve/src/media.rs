@@ -6,7 +6,7 @@ use base64::engine::general_purpose::STANDARD;
 use base64::Engine;
 use sosie_core::github::media::{key, sources};
 use sosie_core::Limits;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 pub const MEDIA_HOSTS: [&str; 4] = [
     "https://camo.githubusercontent.com/",
@@ -117,7 +117,7 @@ pub fn redacted(mut resolved: Resolved) -> Resolved {
 
 pub fn with_media(resolved: Resolved, fetch: &dyn Fetch, cache: &dyn Cache) -> Resolved {
     let urls = addresses(&resolved);
-    with_own_media(resolved, urls, fetch, cache, &|_| None)
+    with_own_media(resolved, urls, &HashMap::new(), fetch, cache, &|_| None)
 }
 
 pub(crate) fn addresses(resolved: &Resolved) -> Vec<String> {
@@ -133,6 +133,7 @@ pub(crate) fn addresses(resolved: &Resolved) -> Vec<String> {
 pub(crate) fn with_own_media(
     resolved: Resolved,
     urls: Vec<String>,
+    local: &HashMap<String, Vec<u8>>,
     fetch: &dyn Fetch,
     cache: &dyn Cache,
     own: &dyn Fn(&str) -> Option<Request>,
@@ -141,6 +142,15 @@ pub(crate) fn with_own_media(
     let mut images: Vec<Option<Image>> = vec![None; urls.len()];
     let mut wanted: Vec<(usize, bool, Request)> = Vec::new();
     for (i, url) in urls.iter().enumerate() {
+        if let Some(bytes) = local.get(url) {
+            images[i] = Some(match bytes.starts_with(LFS_POINTER) {
+                true => Image::Unfetched,
+                false => Image::Loaded {
+                    bytes: STANDARD.encode(bytes),
+                },
+            });
+            continue;
+        }
         let hosted = is_media(url);
         let request = match hosted {
             true => Some(get_request(url.clone(), Accept::Any)),
@@ -157,7 +167,7 @@ pub(crate) fn with_own_media(
         }
     }
     wanted.truncate(MEDIA_REQUESTS);
-    let mut fetched = 0;
+    let mut fetched: usize = local.values().map(Vec::len).sum();
     for wave in wanted.chunks(MEDIA_WAVE) {
         if fetched >= MEDIA_STOP_BYTES {
             break;

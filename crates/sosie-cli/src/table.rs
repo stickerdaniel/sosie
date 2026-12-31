@@ -200,6 +200,12 @@ Replies and other URLs are refused."#,
                 help: "the branch or tag of the file",
             },
             Opt {
+                name: "--local-image",
+                value: "<path>",
+                default: "none",
+                help: "with --file, one more image from the disk; repeat it for more",
+            },
+            Opt {
                 name: "--width",
                 value: "<css px>",
                 default: "800",
@@ -226,8 +232,12 @@ Markdown from stdin with --repo and JSON without.
 With --repo and --file, <input> is a Markdown file that is not pushed yet,
 and preview draws it as github.com draws the file at that path, 838 px wide
 unless --width says otherwise.
-A relative image comes from the repository at --ref, so a new image needs a
-pushed branch. A file has no author: --issue, --login and
+A relative image comes from the disk when Git tracks it in the work tree
+of <input> and a remote of that tree is --repo, so `git add` is enough for a
+new image. Any other image on the disk needs --local-image with its path.
+stderr names each image from the disk. All other relative images come from
+the repository at --ref. With --ref or with stdin, only --local-image reads
+an image from the disk. A file has no author: --issue, --login and
 --author-association do not apply. GitHub's Markdown API reads at most
 399,999 bytes. stderr names what the drawing lacks: Mermaid, GeoJSON,
 TopoJSON, STL, math, front matter, footnotes and videos.

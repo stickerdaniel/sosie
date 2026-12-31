@@ -189,7 +189,7 @@ impl Pack {
                     }
                     _ if matches!(c, '\u{fe0f}' | '\u{20e3}') => (*emoji).then_some(Pack::Emoji),
                     _ if is_emoji_presentation(c)
-                        || ('\u{1f1e6}'..='\u{1f1ff}').contains(&c)
+                        || is_regional_indicator(c)
                         || only_emoji_covers(c) =>
                     {
                         Some(Pack::Emoji)
@@ -1241,7 +1241,8 @@ pub(crate) fn emoji_cuts(cluster: &str) -> Vec<usize> {
     use icu_properties::props::{EmojiModifier, ExtendedPictographic, GraphemeClusterBreak};
     use icu_properties::{CodePointMapData, CodePointSetData};
     let mut cuts = Vec::new();
-    if cluster.chars().nth(1).is_none() || emoji_prefix(cluster).is_none() {
+    let text = text_emoji(cluster);
+    if cluster.chars().nth(1).is_none() || text.is_none() && emoji_prefix(cluster).is_none() {
         return cuts;
     }
     let pictures = CodePointSetData::new::<ExtendedPictographic>();
@@ -1252,7 +1253,7 @@ pub(crate) fn emoji_cuts(cluster: &str) -> Vec<usize> {
         picture(c)
             || modifiers.contains(c)
             || matches!(c, '\u{200d}' | '\u{fe0e}' | '\u{fe0f}')
-            || ('\u{1f1e6}'..='\u{1f1ff}').contains(&c)
+            || is_regional_indicator(c)
             || ('\u{e0020}'..='\u{e007f}').contains(&c)
     };
     let mut chars = cluster.char_indices().peekable();
@@ -1262,12 +1263,16 @@ pub(crate) fn emoji_cuts(cluster: &str) -> Vec<usize> {
     {}
     let mut previous = chars.next().map_or('\0', |(_, c)| c);
     let keycap = matches!(previous, '0'..='9' | '#' | '*');
-    let mut emoji = true;
-    for (at, c) in chars {
+    let mut emoji = text.is_none();
+    if chars.next_if(|_| text == Some('\u{fe0e}')).is_some() {
+        cuts.extend(chars.peek().map(|&(at, _)| at));
+    }
+    while let Some((at, c)) = chars.next() {
+        let mut selected = || chars.peek().is_some_and(|&(_, next)| next == '\u{fe0f}');
         if emoji && !joins(c) && !(keycap && previous == '\u{fe0f}' && c == '\u{20e3}') {
             cuts.push(at);
             emoji = false;
-        } else if !emoji && picture(c) {
+        } else if !emoji && picture(c) && (is_emoji_presentation(c) || selected()) {
             cuts.push(at);
             emoji = true;
         }
@@ -1276,8 +1281,28 @@ pub(crate) fn emoji_cuts(cluster: &str) -> Vec<usize> {
     cuts
 }
 
+fn text_emoji(cluster: &str) -> Option<char> {
+    let mut chars = cluster.chars();
+    let (base, next) = (chars.next()?, chars.next()?);
+    let emoji = icu_properties::CodePointSetData::new::<icu_properties::props::Emoji>();
+    let keycap = matches!(base, '0'..='9' | '#' | '*') && cluster.contains('\u{20e3}');
+    let sequence = match next {
+        '\u{20e0}' => true,
+        '\u{fe0e}' => !keycap && !is_regional_indicator(base),
+        _ => false,
+    };
+    (sequence && emoji.contains(base)).then_some(next)
+}
+
+fn is_regional_indicator(c: char) -> bool {
+    ('\u{1f1e6}'..='\u{1f1ff}').contains(&c)
+}
+
 pub(crate) fn emoji_prefix(cluster: &str) -> Option<&str> {
     let first = cluster.chars().next()?;
+    if text_emoji(cluster) == Some('\u{20e0}') {
+        return None;
+    }
     let keycap = cluster.contains('\u{20e3}');
     if keycap || cluster.contains('\u{fe0f}') {
         use icu_properties::props::{Emoji, EmojiModifier, GraphemeClusterBreak};
@@ -1309,8 +1334,11 @@ pub(crate) fn emoji_prefix(cluster: &str) -> Option<&str> {
     if cluster.contains('\u{fe0e}') {
         return None;
     }
-    (('\u{1f1e6}'..='\u{1f1ff}').contains(&first)
-        || is_emoji_presentation(first)
+    if is_regional_indicator(first) {
+        let next = cluster.chars().nth(1);
+        return next.is_none_or(is_regional_indicator).then_some(cluster);
+    }
+    (is_emoji_presentation(first)
         || is_emoji_modifier_base(first)
         || (cluster.contains('\u{200d}') && cluster.chars().any(is_emoji_presentation)))
     .then_some(cluster)

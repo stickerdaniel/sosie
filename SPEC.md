@@ -112,12 +112,16 @@ Both are lossless and decode to the pixmap byte for byte, checked by `encoded_im
   In a single style, U+20E3 directly after the base or its VS15 draws as a missing-glyph box in the primary face, even with the emoji pack loaded.
   U+20E3 on its own or in a different face or size directly after the base uses Noto Color Emoji.
   A skin tone between VS15 and U+20E3 also uses Noto Color Emoji with the mark, leaving the base in the text face.
-  Without a keycap or variation selector, a cluster goes to Noto Color Emoji when it starts with emoji presentation, an emoji modifier base or a regional indicator, or is a ZWJ sequence with an emoji presentation character.
+  Without a keycap or variation selector, a cluster goes to Noto Color Emoji when it starts with emoji presentation, an emoji modifier base or two regional indicators, or is a ZWJ sequence with an emoji presentation character.
   If Noto Color Emoji lacks a base character, the primary text face shapes that base and its marks.
   Supported parts of the same grapheme keep their emoji ligatures.
   Every run of combining marks after an emoji draws after it in the text face of each mark's span, with that span's style and color.
   U+0301 and U+0341 add no advance there.
   A ZWJ between the marks and the next pictograph stays with the marks, so `👨` with U+0301, U+200D and `👩` draws two emoji.
+  A next pictograph with text presentation and without VS16, such as `➡`, is part of the marks and has their face, a missing-glyph box in Noto Sans.
+  An emoji with U+20E0 directly after it is text, so both characters draw as missing-glyph boxes of the primary face.
+  A single regional indicator with a mark is text too: `🇩` with U+0301 is a missing-glyph box with an acute, and a `🇪` after it is a color letter.
+  An emoji or a digit with VS15 ends before the marks after it: the base has the face it has without the marks, and the marks have their own.
   A mark no face covers draws as a missing-glyph box of the text face, and the report counts it as missing.
   A change of face inside a grapheme never adds a line break opportunity.
   Other clusters try the primary face, then the families the list names, then in the regular face the script face of the cluster's resolved script (Noto Sans Armenian, Bengali, Devanagari, Georgian, Khmer, Lao, Tamil or Thai).
@@ -229,6 +233,7 @@ Both are lossless and decode to the pixmap byte for byte, checked by `encoded_im
   `overflow-wrap: anywhere` can still split them.
 - Shaping: harfrust per run of face, size, script and direction.
   A span boundary splits a run only when padding sits at it, so equal adjacent spans keep kerning and Arabic joining.
+  Each run is shaped with the five characters before and after it as context, so Arabic letters join across a mark in another face, a span and a line end as in Blink.
   Paint splits each shaped run back into its spans.
   A span piece starts at the leftmost layout position of all graphemes its glyph clusters cover, so an RTL ligature paints from its visual left edge.
   The CJK face gets the `chws` feature.
@@ -244,6 +249,7 @@ Both are lossless and decode to the pixmap byte for byte, checked by `encoded_im
   `tests/golden/synthetic/rows` holds the Chromium rows and widths that `text_sits_on_chromiums_baseline_row_and_width_at_every_font_scale_and_dpr` checks.
 - Sizes are truncated to 26.6 fixed point (`floor64(size * dpr)`).
   Advances come from that size, or from the strike ppem for a bitmap face.
+  A glyph with zero advance after shaping, such as a mark or a hidden variation selector, has exactly zero here too.
   `Paragraph::advances` picks the outline advance: `Advances::Exact` scales the font units by the 26.6 size, `Advances::FreeType` takes FreeType's fixed-point `linearHoriAdvance` as Chromium does, `FT_MulDiv(units, FT_DivFix(floor(size × 64), upem), 64)`, rounded at both steps.
   The Markdown engine uses `FreeType`.
   The chart and the synthetic gates use `Exact`.

@@ -669,6 +669,16 @@ fn a_marked_character_has_chromiums_faces_and_width_whatever_another_text_loads(
 }
 
 #[test]
+fn a_hidden_variation_selector_adds_no_width_to_an_emoji() {
+    let fonts = all_fonts();
+    let width = |text: &str| line_width(&fonts, text, style(SANS, 400, false));
+    let alone = width("👍");
+    for text in ["👍\u{fe0e}", "👍\u{fe0e}\u{301}", "👍\u{fe0f}"] {
+        assert_eq!(width(text), alone, "{text:?}");
+    }
+}
+
+#[test]
 fn a_symbol_has_chromiums_face_and_width_whatever_packs_another_text_loads() {
     let all = all_fonts();
     let captured: SymbolFaces = json("crates/sosie-core/tests/symbol-faces.json");

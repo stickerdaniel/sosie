@@ -554,7 +554,7 @@ fn space_width(fonts: &Fonts, face: FaceId, size: f32, advances: Advances) -> f3
     let mut gl = Vec::new();
     shape::shape(
         fonts.expect(face),
-        " ",
+        " ".into(),
         size,
         advances,
         false,
@@ -1086,14 +1086,15 @@ impl<'a> Para<'a> {
     fn shape_into(&self, a: usize, b: usize, glyphs: &mut Vec<shape::ShapedGlyph>) {
         let first = &self.g[a];
         let st = &self.styles[first.span];
-        let mut sub = &self.text[first.start..self.g[b - 1].end];
+        let mut end = self.g[b - 1].end;
         if self.g.get(b).is_some_and(|g| g.continues_grapheme) {
-            sub = sub.trim_end_matches('\u{200d}');
+            let sub = &self.text[first.start..end];
+            end = first.start + sub.trim_end_matches('\u{200d}').len();
         }
         glyphs.clear();
         shape::shape(
             self.fonts.expect(first.face),
-            sub,
+            shape::Excerpt::of(&self.text, first.start..end),
             st.size,
             self.advances,
             first.level % 2 == 1,

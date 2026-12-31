@@ -49,6 +49,7 @@ fn a_glyph_covers_its_pixels_like_chromium() {
             tab_size: 8,
             background: None,
             vertical_align: 0.0,
+            inline_block: false,
         };
         let para = Paragraph {
             width: WIDTH,

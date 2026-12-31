@@ -22,6 +22,7 @@ fn style(family: &str, white_space: WhiteSpace) -> TextStyle {
         tab_size: 8,
         background: None,
         vertical_align: 0.0,
+        inline_block: false,
     }
 }
 

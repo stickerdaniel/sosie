@@ -416,6 +416,7 @@ impl<'b, 'a> Breaker<'b, 'a> {
                 !g[k - 1].cr
                     && !g[k].cr
                     && match (&self.initial, &self.restart) {
+                        _ if self.beside_inline_block(k) => true,
                         (Some(b), _) if k == self.ls + 1 => *b,
                         (_, Some((until, breaks))) if k < *until => {
                             breaks.binary_search(&k).is_ok()
@@ -424,6 +425,12 @@ impl<'b, 'a> Breaker<'b, 'a> {
                     }
             }
         }
+    }
+
+    fn beside_inline_block(&self, k: usize) -> bool {
+        let (before, after) = (self.p.g[k - 1].span, self.p.g[k].span);
+        let block = |span: usize| self.p.styles[span].inline_block;
+        before != after && (block(before) || block(after))
     }
 
     fn restarted_run(&self) -> Option<(usize, Vec<usize>)> {

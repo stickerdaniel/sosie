@@ -469,15 +469,19 @@ impl<'a> Renderer<'a> {
         style::length(own.or_else(|| self.attr(id, name))?, em, base)
     }
 
-    fn stated(&self, id: NodeId, name: &str, axis: u8, em: f32) -> Option<f32> {
-        let side = self.len(id, name, axis, em);
+    fn size(&self, id: NodeId, name: &str, axis: u8, em: f32) -> Option<f32> {
+        let side = self.len(id, name, axis, em)?;
         let styled = self.svg.declared(id, name);
-        if side.is_none() && styled.is_none() && self.attr(id, name).is_some() {
-            return Some(0.0);
-        }
         let computed = styled.is_some_and(length::is_function);
-        let side = side.map(|side| if computed { side.max(0.0) } else { side });
-        side.filter(|side| *side >= 0.0)
+        let side = if computed { side.max(0.0) } else { side };
+        (side >= 0.0).then_some(side)
+    }
+
+    fn stated(&self, id: NodeId, name: &str, axis: u8, em: f32) -> Option<f32> {
+        let written = self.svg.declared(id, name).is_none() && self.attr(id, name).is_some();
+        let invalid = written && self.len(id, name, axis, em).is_none();
+        let zero = invalid.then_some(0.0);
+        zero.or_else(|| self.size(id, name, axis, em))
     }
 
     pub fn document(&mut self, base: Space, size: (f32, f32), canvas: &mut Canvas) -> Done {
@@ -849,7 +853,7 @@ impl<'a> Renderer<'a> {
 
     pub fn window(&mut self, id: NodeId, style: &Style) -> Result<Option<Window>, ImageError> {
         let cuts = self.cuts(id)?;
-        let at = |name: &str, axis: u8| self.len(id, name, axis, style.size);
+        let at = |name: &str, axis: u8| self.size(id, name, axis, style.size);
         let place = |name: &str, percent: f32| {
             let own = self.attr(id, name);
             own.and_then(|v| style::length(v, style.size, percent))

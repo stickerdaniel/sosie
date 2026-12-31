@@ -244,6 +244,8 @@ Both are lossless and decode to the pixmap byte for byte, checked by `encoded_im
   A span piece starts at the leftmost layout position of all graphemes its glyph clusters cover, so an RTL ligature paints from its visual left edge.
   The CJK face gets the `chws` feature.
   A CJK open bracket after punctuation, and a CJK closing bracket or full stop before punctuation, lose half of their own font size in advance, at most their whole advance.
+  The punctuation beside them counts in any face: full-width signs, `·`, `‧`, narrow brackets and `“”‘’`, an open bracket only after an opening, middle or full-width closing sign, a closing one only before a closing or middle sign.
+  An SVG text has the same rule across its elements, up to a character with an `x` or `y` of its own.
   Paint removes the trim on the glyph's blank side: the left of an open bracket and the right of a closing bracket or full stop.
   A right-to-left run mirrors brackets, so their sides swap there; full stops and commas keep theirs.
   A closing bracket at the end of an overflowing line loses half its size too, on any line under a wrapping strut and on a soft-wrapped line under a `pre` strut.

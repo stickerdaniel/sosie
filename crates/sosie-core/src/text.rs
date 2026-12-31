@@ -7,6 +7,7 @@ use crate::display::{DisplayList, GlyphPos, Item, Notdef, Radii};
 use crate::fonts::{
     effective_size, is_default_ignorable, Around, FaceId, Family, FamilyList, Fonts, Run as FontRun,
 };
+use crate::punctuation::Sign;
 use crate::{linebreak, script, shape};
 use std::ops::Range;
 use unicode_bidi::{BidiClass, BidiInfo, Level};
@@ -1224,45 +1225,26 @@ impl<'a> Para<'a> {
     }
 
     fn han_trim(&self, ls: usize, le: usize) -> Vec<(f32, f32)> {
-        #[derive(PartialEq, Clone, Copy)]
-        enum K {
-            Open,
-            Close,
-            Dot,
-            Middle,
-            Other,
-        }
-        let kind = |k: usize| -> K {
-            if !self.is_cjk(k) {
-                return K::Other;
-            }
+        let sign = |k: usize| {
             let g = &self.g[k];
-            match &self.text[g.start..g.end] {
-                "「" | "『" | "（" | "【" | "〔" | "〈" | "《" | "［" | "｛" | "〘" | "〖" => {
-                    K::Open
-                }
-                "」" | "』" | "）" | "】" | "〕" | "〉" | "》" | "］" | "｝" | "〙" | "〗" => {
-                    K::Close
-                }
-                "、" | "。" | "，" | "．" => K::Dot,
-                "・" | "：" | "；" => K::Middle,
-                _ => K::Other,
+            if g.atom {
+                Sign::Other
+            } else {
+                Sign::of(&self.text[g.start..g.end])
             }
         };
         let mut trim = vec![(0.0f32, 0.0f32); le.saturating_sub(ls)];
         for k in ls + 1..le {
-            let (a, b) = (kind(k - 1), kind(k));
             let half = |k: usize| effective_size(self.styles[self.g[k].span].size) / 2.0;
-            if b == K::Open && a != K::Other {
+            if self.is_cjk(k) && sign(k).closes_up_to(sign(k - 1)) {
                 trim[k - ls].0 += half(k);
-            } else if matches!(a, K::Close | K::Dot) && matches!(b, K::Close | K::Dot | K::Middle) {
+            } else if self.is_cjk(k - 1) && sign(k - 1).closes_up_before(sign(k)) {
                 trim[k - 1 - ls].1 += half(k - 1);
             }
         }
-        for k in ls..le {
-            if self.g[k].level % 2 == 1 && matches!(kind(k), K::Open | K::Close) {
-                let (lead, tail) = trim[k - ls];
-                trim[k - ls] = (tail, lead);
+        for (k, (lead, tail)) in (ls..le).zip(&mut trim) {
+            if self.g[k].level % 2 == 1 && self.is_cjk(k) && sign(k).mirrors() {
+                std::mem::swap(lead, tail);
             }
         }
         trim

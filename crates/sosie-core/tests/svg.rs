@@ -3896,6 +3896,33 @@ fn a_mark_has_the_face_of_the_letters_in_its_run_in_an_svg() {
 }
 
 #[test]
+fn full_width_punctuation_closes_up_across_elements_of_an_svg_text() {
+    let fonts = all_fonts();
+    let draw = |text: &str| {
+        let svg = format!(
+            r#"<svg width="120" height="40"><text x="10" y="25" font-size="16">{text}</text></svg>"#
+        );
+        image(&fonts, svg.as_bytes()).unwrap()
+    };
+    for (text, placed) in [
+        (
+            "测））测",
+            "测）<tspan x='34'>）</tspan><tspan x='50'>测</tspan>",
+        ),
+        ("测）·", "测）<tspan x='34'>·</tspan>"),
+        ("测）<tspan>）</tspan>", "测）<tspan x='34'>）</tspan>"),
+        (
+            "测）<tspan dx='5'>）</tspan>",
+            "测）<tspan x='39'>）</tspan>",
+        ),
+        ("测（（", "测（<tspan x='34'>（</tspan>"),
+    ] {
+        assert!(draw(text) == draw(placed), "{text}");
+    }
+    assert!(draw("测）<tspan y='25'>）</tspan>") == draw("测）<tspan x='42'>）</tspan>"));
+}
+
+#[test]
 fn bold_fallback_text_counts_toward_the_work_limit() {
     let fonts = all_fonts();
     let badge = |n: usize| {

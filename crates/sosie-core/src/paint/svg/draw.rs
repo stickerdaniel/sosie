@@ -1,13 +1,13 @@
 use super::basic::{self, Around};
 use super::bounds::Bounds;
 use super::canvas::{
-    self, levels, over_dithered, rect_path, Budget, Canvas, Clip, Cover, Frame, Region, Solid,
-    Source,
+    self, over_dithered, rect_path, Budget, Canvas, Clip, Cover, Frame, Region, Solid, Source,
 };
 use super::color::{self, Color};
 use super::combine;
 use super::length::{self, Scale};
 use super::marker::{self, Orient, Vertex};
+use super::mix::Tone;
 use super::outline::Outline;
 use super::picture::Place;
 use super::scheme::Scheme;
@@ -1005,9 +1005,9 @@ impl<'a> Renderer<'a> {
             None => self.extent(id, tag, style),
             Some(_) => None,
         };
+        let drawn = extent.as_ref().map(|extent| extent.joined(None));
         let source = match filter.as_mut().zip(filter_ref) {
             Some((filter, f)) => {
-                let drawn = extent.as_ref().map(|extent| extent.joined(None));
                 let mut at = filter.source(shown, drawn);
                 if let Some(share) = filter.share_of(at, shown) {
                     let smaller = self.at_home(f, |this| this.filter(f, bbox, space, share))?;
@@ -1059,17 +1059,21 @@ impl<'a> Renderer<'a> {
                 self.budget.free(window);
             }
             layer.end_at(None);
-            let (at, mut shade) = match &filter {
-                Some(filter) => self.filtered(filter, &mut layer, at, shown)?,
+            let (at, mut tone) = match &filter {
+                Some(filter) => {
+                    let (at, tone) = self.filtered(filter, &mut layer, (at, shown), drawn)?;
+                    let plain = tone.is_plain() && !filter.is_turned();
+                    (at, (!plain).then_some(tone))
+                }
                 None => (at, None),
             };
             let alpha = (opacity * 255.0).round() as u32;
             let layered = mask_ref.is_some() || alpha < 255;
             let turned = filter.as_ref().and_then(|f| f.turned);
             let cut = clip.is_some() || turned.is_some();
-            if let Some(kept) = shade.filter(|_| layered || cut) {
-                layer.each(|p| kept(p).map(|v| v.round() as u8));
-                shade = (!layered).then_some(levels);
+            if let Some(kept) = tone.take_if(|_| layered || cut) {
+                kept.settle(&mut layer);
+                tone = (!layered).then(Tone::default);
             }
             if let Some(turned) = turned {
                 let cut = canvas.window(turned, ctm, None, self.budget)?;
@@ -1088,7 +1092,7 @@ impl<'a> Renderer<'a> {
             if let Some(clip) = clip {
                 layer.multiply(clip, &at);
             }
-            canvas.composite(&layer, &at, alpha, shade);
+            canvas.composite(&layer, &at, alpha, tone.as_ref());
             canvas.shown(clip);
             self.budget.release(layer.bytes());
         }

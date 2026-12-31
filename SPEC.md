@@ -755,7 +755,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   sosie converts each to sRGB and clips each channel, as Chromium 141 does on an sRGB page.
   When a gradient has a stop in `lab()`, `lch()`, `oklab()`, `oklch()` or `color()`, its stops mix in Oklab, in 256 steps per pair of stops, and otherwise in sRGB.
   A declaration with an invalid color, such as `stop-color: none`, counts as absent, so the one before it or the attribute applies.
-  The same holds for a valid color sosie cannot read, and it adds `unsupported-element` with `svg[fill]`, `svg[stroke]`, `svg[stop-color]` or `svg[color]`, as `a_color_sosie_cannot_read_adds_a_warning` checks.
+  The same holds for a valid color sosie cannot read, and it adds `unsupported-element` with `svg[fill]`, `svg[stroke]`, `svg[stop-color]`, `svg[flood-color]` or `svg[color]`, as `a_color_sosie_cannot_read_adds_a_warning` checks.
   `svg_colors_match_chromium` keeps every channel of 218 swatches and 6 gradients within 6 levels of Chromium.
   A gradient has the 8 x 8 dither pattern of Skia, from the corner of its image, layer, mask or `pattern`.
   `gradients_have_the_dither_pattern_of_chromium` compares 20 gradients of `gradient-dither.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: at most 1 of 3,000 pixels differs, by 1 level.
@@ -931,7 +931,12 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A filter of `feColorMatrix` primitives that change no color cuts its shape at the filter region, and a filter without primitives or with a region without an area draws nothing.
   In a turned space the cut is along the turned sides of the region, and Blink softens those sides more than sosie.
   `a_filter_that_changes_no_color_cuts_its_shape` compares `idle-filters.svg` in `tests/fixtures/svg` with Chromium's capture in the same way: every pixel is within 2 levels.
-  Two chains draw as in Chromium 141, in linear RGB: a `feGaussianBlur` with the source over it in `feMerge`, and a `feTurbulence` with one octave of `fractalNoise` that moves the source through `feDisplacementMap`.
+  sosie reads `feBlend`, `feColorMatrix`, `feComposite`, `feDropShadow`, `feFlood`, `feGaussianBlur`, `feMerge`, `feMorphology` and `feOffset` one by one, each with its `in`, `in2`, `result`, color space and `x`, `y`, `width` and `height`.
+  An `in` that names no earlier `result` is the result before it, and the parts that do not lead to the last result have no effect.
+  A chain of color changes keeps its fractions, up to 8 in a row, until a blur, a `feMorphology` or a mix, as in Skia.
+  A `feOffset` moves its input by whole pixels, half a pixel up, and at the end of an upright filter the edge of the image that it leaves has the coverage of the exact move.
+  `shadows_and_other_filter_chains_are_those_of_chromium` compares `shadows.svg` in `tests/fixtures/svg`, 65 shapes with the drop shadows and inner shadows of Figma and each of these primitives, with Chromium's capture at dpr 1 and 2 in light and dark: all but 12 pixels are within 2 levels.
+  A `feTurbulence` with one octave of `fractalNoise` that moves the source through `feDisplacementMap` draws as in Chromium 141 in linear RGB, as the only two parts of an upright filter.
   The noise is that of SVG 1.1 at the center of each device pixel plus half a unit, and each pixel takes the color of the nearest pixel it points to.
   Text takes `x`, `y`, `dx`, `dy`, `text-anchor`, `letter-spacing` and `textLength` with `lengthAdjust="spacing"`: each letter after the first moves by its index times the length difference over the letter count minus 1, before the anchor applies.
   A ligature, a letter with its accents and an emoji of several code points are one letter each, and the text of each element starts a new one, also inside a ligature.
@@ -1547,7 +1552,7 @@ A review with the `APPROVE` or `REQUEST_CHANGES` event draws its summary line fr
 - README files
 - The frames after the first of an animated GIF
 - Videos: sosie fetches none and draws the panel around it as github.com does before the first data arrive, with the warning `missing-media`
-- In SVG images: symbols, `foreignObject` with more than one line of text, scripts, `calc()` and other functions, colors from `color-mix()` or another color, system colors, `color()` in other spaces, the animations named above, filters other than a lone `feGaussianBlur` and the two chains above, selectors with an attribute or a pseudo-class other than `:root`, at-rules, embedded fonts in WOFF 2, emoji with an em square of more than 3,200 device px on a side, and the CSS properties in `UNREAD` of `unread.rs`, such as `word-spacing`.
+- In SVG images: symbols, `foreignObject` with more than one line of text, scripts, `calc()` and other functions, colors from `color-mix()` or another color, system colors, `color()` in other spaces, the animations named above, filters with another primitive than those above, with `FillPaint` or `StrokePaint`, with a `flood-color` of `currentcolor` or with a `feBlend` in the modes `color`, `color-burn`, `color-dodge`, `hue`, `luminosity`, `saturation` and `soft-light`, selectors with an attribute or a pseudo-class other than `:root`, at-rules, embedded fonts in WOFF 2, emoji with an em square of more than 3,200 device px on a side, and the CSS properties in `UNREAD` of `unread.rs`, such as `word-spacing`.
   When such a part changes the image in Chromium 141, the image adds `unsupported-element` with its name, such as `svg[foreignObject]`, `svg[word-spacing]` or `svg[@font-face]`.
 - Right-to-left block layout: list markers, indents and quote borders stay on the left, and the render warns `rtl-unsupported`
 - Characters no pinned font covers: the render reports `glyph-missing` for visible `.notdef` ink, with the exceptions under [Fonts](#fonts)

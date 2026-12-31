@@ -411,7 +411,7 @@ fn paint_order(v: &str) -> Option<(bool, usize)> {
     (known > 0 && known == names.len()).then_some((first, marks_at))
 }
 
-const PROPERTIES: [&str; 72] = [
+const PROPERTIES: [&str; 73] = [
     "alignment-baseline",
     "animation",
     "animation-composition",
@@ -439,6 +439,7 @@ const PROPERTIES: [&str; 72] = [
     "fill-opacity",
     "fill-rule",
     "filter",
+    "flood-color",
     "flood-opacity",
     "font-family",
     "font-size",
@@ -638,7 +639,7 @@ fn declared(
         ("stroke", "initial") => "none",
         ("color", "initial") => FIRST_COLOR,
         ("color-scheme", _) => Tone::read(value).map_or(value, |tone| tone.name()),
-        ("fill" | "stop-color", "initial") => "black",
+        ("fill" | "flood-color" | "stop-color", "initial") => "black",
         _ => value,
     };
     let open = vars::varies(value);
@@ -997,7 +998,14 @@ fn plain(s: &str) -> Option<Paint> {
     }
 }
 
-pub(super) const COLORS: [&str; 5] = ["background-color", "color", "fill", "stop-color", "stroke"];
+pub(super) const COLORS: [&str; 6] = [
+    "background-color",
+    "color",
+    "fill",
+    "flood-color",
+    "stop-color",
+    "stroke",
+];
 pub(super) const FIRST_COLOR: &str = "light-dark(black, white)";
 const PAINTS: [&str; 3] = ["context-fill", "context-stroke", "none"];
 const KEYWORDS: [&str; 5] = ["currentcolor", "inherit", "revert", "revert-layer", "unset"];
@@ -1042,7 +1050,12 @@ fn support(prop: &str, value: &str, origin: Origin) -> Support {
     }
     let value = value.to_ascii_lowercase();
     let paint = PAINTS.contains(&value.as_str()) || value.starts_with("url(");
-    if paint && matches!(prop, "background-color" | "color" | "stop-color") {
+    if paint
+        && matches!(
+            prop,
+            "background-color" | "color" | "flood-color" | "stop-color"
+        )
+    {
         return Support::Invalid;
     }
     let color = match target(&value) {

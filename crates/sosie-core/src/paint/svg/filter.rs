@@ -1,6 +1,8 @@
 use super::bounds::Bounds;
-use super::canvas::{levels, rect_path, Canvas, Region, Shade, Source, WIDEST};
+use super::canvas::{rect_path, Canvas, Region, Source};
 use super::draw::{mapped, Renderer};
+use super::graph::Graph;
+use super::mix::{Hue, Tone};
 use super::transform::Space;
 use super::{layer, noise, style};
 use crate::github::html::NodeId;
@@ -9,7 +11,7 @@ use tiny_skia::{FillRule, Point, Rect, Transform};
 
 const SAMPLE_WORK: u64 = 8;
 const LAYER_SIDE: u32 = 2_048;
-const SHARP: f32 = 0.03;
+pub(super) const SHARP: f32 = 0.03;
 
 pub(super) struct Filter {
     kind: Kind,
@@ -45,7 +47,8 @@ struct Turned<'c> {
     layer: &'c Canvas,
     frame: Region,
     back: Transform,
-    linear: bool,
+    tone: Tone,
+    rest: Option<(f32, f32)>,
 }
 
 impl Source for Turned<'_> {
@@ -59,22 +62,18 @@ impl Source for Turned<'_> {
         let texel = |x: u32, y: u32| texels[y as usize * self.layer.w as usize + x as usize];
         let column = |v| within(v, self.frame.left, self.frame.w);
         let row = |v| within(v, self.frame.top, self.frame.h);
-        let color = images::bilinear(texel, (column, p.x), (row, p.y));
-        let [r, g, b, a] = color;
-        if !self.linear || a <= 0.0 {
-            return color;
-        }
-        let [r, g, b] = [r, g, b].map(|c| noise::curve(c / a) * a);
-        [r, g, b, a]
+        self.tone.shown(match self.rest {
+            Some((dx, dy)) => {
+                let (x, y) = ((p.x - dx).floor(), (p.y - dy).floor());
+                texel(column(x), row(y)).map(f32::from)
+            }
+            None => images::bilinear(texel, (column, p.x), (row, p.y)),
+        })
     }
 }
 
-#[derive(Clone, Copy)]
 enum Kind {
-    Keep,
-    Blur(f32, f32),
-    Layer(f32, f32),
-    Glow(f32, f32),
+    Graph(Graph),
     Shake(Shake),
 }
 
@@ -94,30 +93,24 @@ impl Filter {
         too_large.then(|| (share(at.w), share(at.h)))
     }
 
-    pub fn source(&self, shown: Region, drawn: Option<Option<Rect>>) -> Region {
+    fn drawn(&self, drawn: Option<Option<Rect>>) -> Option<Region> {
         let ctm = self.space.rounded();
-        let drawn =
-            drawn.map(|area| area.map_or(Region::default(), |area| layer::pixels(area, ctm)));
-        match self.kind {
-            Kind::Keep => {
-                let shown = shown.shared(&self.region);
-                drawn.map_or(shown, |drawn| drawn.shared(&shown))
-            }
-            Kind::Blur(x, y) | Kind::Glow(x, y) | Kind::Layer(x, y) => {
+        drawn.map(|area| area.map_or(Region::default(), |area| layer::pixels(area, ctm)))
+    }
+
+    pub fn is_turned(&self) -> bool {
+        self.turn.is_some()
+    }
+
+    pub fn source(&self, shown: Region, drawn: Option<Option<Rect>>) -> Region {
+        let drawn = self.drawn(drawn);
+        match &self.kind {
+            Kind::Graph(graph) => {
                 let (shown, drawn) = match &self.turn {
                     Some(turn) => (turn.source(shown), drawn.map(|drawn| drawn.wider(1, 1))),
                     None => (shown, drawn),
                 };
-                let [x, y] = [x, y].map(|sigma| (3.0 * sigma.min(WIDEST)).ceil() as u32);
-                let shown = shown.shared(&self.region);
-                let at = match drawn {
-                    Some(drawn) => drawn.blurred_in(shown, x, y),
-                    None => shown.wider(x, y),
-                };
-                match self.kind {
-                    Kind::Layer(..) => at.shared(&self.region),
-                    _ => at,
-                }
+                graph.source(shown, drawn)
             }
             Kind::Shake(shake) => {
                 let [x, y] = shake.margin();
@@ -144,7 +137,7 @@ impl Renderer<'_> {
         let parts: Vec<NodeId> = self.primitives(id).collect();
         if parts.is_empty() || self.is_flat(id, bbox) {
             return Ok(Some(Filter {
-                kind: Kind::Keep,
+                kind: Kind::Graph(Graph::source_in(Region::default())),
                 linear: false,
                 region: Region::default(),
                 space: space.settled(),
@@ -158,25 +151,52 @@ impl Renderer<'_> {
             Some((space, turn)) => (space, Some(turn)),
             None => (space.settled(), None),
         };
-        let Some(mut filter) = self.chain(id, bbox, space) else {
+        let ctm = space.rounded();
+        let Some(own) = self.user_region(id, "filterUnits", bbox, 16.0) else {
             return Ok(None);
         };
-        if matches!(filter.kind, Kind::Keep) {
-            filter.linear = false;
-            return Ok(Some(filter));
-        }
-        if turn.is_some() && matches!(filter.kind, Kind::Shake(_)) {
+        let boxed = self.attr(id, "primitiveUnits") == Some("objectBoundingBox");
+        let units = match (boxed, bbox) {
+            (false, _) => ctm,
+            (true, Some(bbox)) => ctm.pre_concat(bbox.units().into()),
+            (true, None) => return Ok(None),
+        };
+        let shake = self.shake(&parts, units);
+        let kind = match shake {
+            Some(_) if turn.is_some() => return Ok(None),
+            Some(shake) => {
+                for &part in &parts {
+                    if !self.linear(part)? {
+                        return Ok(None);
+                    }
+                }
+                Kind::Shake(shake)
+            }
+            None => match self.graph(&parts, (units, bbox.filter(|_| boxed)), own, ctm)? {
+                Some(graph) => Kind::Graph(graph),
+                None => return Ok(None),
+            },
+        };
+        let Some(region) = mapped(own, ctm) else {
             return Ok(None);
-        }
-        filter.turn = turn;
-        let blurs = matches!(filter.kind, Kind::Blur(..) | Kind::Layer(..));
-        let first = if blurs { parts.len() - 1 } else { 0 };
-        for &part in &parts[first..] {
-            filter.linear &= self.linear(part)?;
-        }
-        let known = filter.linear || blurs;
-        filter.linear &= !matches!(filter.kind, Kind::Blur(x, y) if x.max(y) <= SHARP);
-        Ok(known.then_some(filter))
+        };
+        let (linear, region) = match &kind {
+            Kind::Graph(graph) => {
+                let last = graph.last();
+                let region = last.region.unwrap_or(Region::around(&region));
+                (last.linear, region)
+            }
+            Kind::Shake(_) => (true, Region::around(&region)),
+        };
+        let turned = ctm.has_skew() && (ctm.sx != 0.0 || ctm.sy != 0.0);
+        Ok(Some(Filter {
+            kind,
+            linear,
+            region,
+            space,
+            turn,
+            turned: turned.then_some(own),
+        }))
     }
 
     fn primitives(&self, id: NodeId) -> impl Iterator<Item = NodeId> + use<'_> {
@@ -196,7 +216,7 @@ impl Renderer<'_> {
         flat("width") || flat("height") || (of_box && flat_box)
     }
 
-    fn linear(&mut self, id: NodeId) -> Result<bool, ImageError> {
+    pub(super) fn linear(&mut self, id: NodeId) -> Result<bool, ImageError> {
         let mut at = Some(id);
         while let Some(id) = at {
             self.budget.spend(self.svg.weight(id))?;
@@ -208,77 +228,6 @@ impl Renderer<'_> {
             }
         }
         Ok(true)
-    }
-
-    fn chain(&self, id: NodeId, bbox: Option<Bounds>, space: Space) -> Option<Filter> {
-        let ctm = space.rounded();
-        let units = match self.attr(id, "primitiveUnits") {
-            Some("objectBoundingBox") => ctm.pre_concat(bbox?.units().into()),
-            _ => ctm,
-        };
-        let kind = self.kind(id, units)?;
-        let own = self.user_region(id, "filterUnits", bbox, 16.0)?;
-        let turned = ctm.has_skew() && (ctm.sx != 0.0 || ctm.sy != 0.0);
-        Some(Filter {
-            kind,
-            linear: true,
-            region: Region::around(&mapped(own, ctm)?),
-            space,
-            turn: None,
-            turned: turned.then_some(own),
-        })
-    }
-
-    fn kind(&self, id: NodeId, space: Transform) -> Option<Kind> {
-        let tree = &self.svg.tree;
-        let parts: Vec<NodeId> = self.primitives(id).take(4).collect();
-        let names: Vec<&str> = parts.iter().filter_map(|&k| tree.name(k)).collect();
-        let of_source =
-            |k: NodeId, name: &str| matches!(self.attr(k, name), None | Some("SourceGraphic"));
-        let linked = |k: NodeId, name: &str, to: NodeId| {
-            let result = self.attr(to, "result");
-            result.is_some() && self.attr(k, name) == result
-        };
-        let follows =
-            |k: NodeId, name: &str, to: NodeId| self.attr(k, name).is_none() || linked(k, name, to);
-        let clear = |k: NodeId| {
-            let opacity = self.svg.value(k, "flood-opacity");
-            opacity.and_then(style::opacity) == Some(0.0)
-        };
-        let plain = parts.iter().all(|&k| self.has_no_box(k));
-        match (&names[..], &parts[..]) {
-            (["feGaussianBlur"], &[blur]) if of_source(blur, "in") => {
-                let (x, y) = self.deviation(blur, space)?;
-                Some(Kind::Blur(x, y))
-            }
-            (["feFlood", "feBlend", "feGaussianBlur"], &[flood, blend, blur])
-                if plain
-                    && clear(flood)
-                    && matches!(self.attr(blend, "mode"), None | Some("normal"))
-                    && self.attr(blend, "in") == Some("SourceGraphic")
-                    && follows(blend, "in2", flood)
-                    && follows(blur, "in", blend) =>
-            {
-                let (x, y) = self.deviation(blur, space)?;
-                Some(Kind::Layer(x, y))
-            }
-            (["feGaussianBlur", "feMerge"], &[blur, merge]) if plain && of_source(blur, "in") => {
-                let nodes: Vec<NodeId> = self.primitives(merge).take(3).collect();
-                let &[below, above] = &nodes[..] else {
-                    return None;
-                };
-                let source = self.attr(above, "in") == Some("SourceGraphic");
-                let (x, y) = self.deviation(blur, space)?;
-                (linked(below, "in", blur) && source).then_some(Kind::Glow(x, y))
-            }
-            (["feTurbulence", "feDisplacementMap"], &[noise, map])
-                if plain && of_source(map, "in") && linked(map, "in2", noise) =>
-            {
-                self.shake(noise, map, space).map(Kind::Shake)
-            }
-            _ if self.primitives(id).all(|k| self.keeps_colors(k)) => Some(Kind::Keep),
-            _ => None,
-        }
     }
 
     fn has_no_box(&self, part: NodeId) -> bool {
@@ -295,13 +244,17 @@ impl Renderer<'_> {
             && values.is_none_or(|v| v.into_iter().eq(identity))
     }
 
-    fn deviation(&self, blur: NodeId, space: Transform) -> Option<(f32, f32)> {
-        let (x, y) = pair(self.attr(blur, "stdDeviation").unwrap_or("0"))?;
-        let (sx, sy) = scales(space);
-        Some((x * sx, y * sy))
-    }
-
-    fn shake(&self, noise: NodeId, map: NodeId, space: Transform) -> Option<Shake> {
+    fn shake(&self, parts: &[NodeId], space: Transform) -> Option<Shake> {
+        let &[noise, map] = parts else {
+            return None;
+        };
+        let named = |id: NodeId, name: &str| self.svg.tree.name(id) == Some(name);
+        let result = self.attr(noise, "result");
+        let of_source = matches!(self.attr(map, "in"), None | Some("SourceGraphic"));
+        let linked = result.is_some() && self.attr(map, "in2") == result;
+        let plain = parts.iter().all(|&part| self.has_no_box(part));
+        let chain = named(noise, "feTurbulence") && named(map, "feDisplacementMap");
+        (chain && plain && of_source && linked).then_some(())?;
         let is = |name: &str, default: &str| {
             let value = self.attr(noise, name).unwrap_or(default);
             value.trim() == default
@@ -335,25 +288,18 @@ impl Renderer<'_> {
         &mut self,
         filter: &Filter,
         layer: &mut Canvas,
-        at: Region,
-        shown: Region,
-    ) -> Result<(Region, Option<Shade>), ImageError> {
-        let linear = filter.linear && !matches!(filter.kind, Kind::Shake(_));
-        if linear {
-            self.budget.spend(layer.bytes() / 4)?;
-            layer.each(noise::linear);
-        }
-        let at = match filter.kind {
-            Kind::Keep => at,
-            Kind::Blur(x, y) | Kind::Layer(x, y) => {
-                layer.blur(x, y, self.budget)?;
-                at
-            }
-            Kind::Glow(x, y) => {
-                let source = layer.copy(self.budget)?;
-                layer.blur(x, y, self.budget)?;
-                layer.composite(&source, &source.whole(), 255, None);
-                self.budget.release(source.bytes());
+        (at, shown): (Region, Region),
+        drawn: Option<Option<Rect>>,
+    ) -> Result<(Region, Tone), ImageError> {
+        let drawn = filter.drawn(drawn);
+        let (mut tone, mut rest) = (Tone::default(), None);
+        let at = match &filter.kind {
+            Kind::Graph(graph) => {
+                let blank = Canvas::reserve(0, 0, self.budget)?;
+                let source = std::mem::replace(layer, blank);
+                let edges = drawn.filter(|_| !filter.is_turned());
+                let drawn = graph.draw(source, (at, edges), self.budget)?;
+                (*layer, tone, rest) = (drawn.canvas, drawn.tone, drawn.rest);
                 at
             }
             Kind::Shake(shake) => {
@@ -370,23 +316,25 @@ impl Renderer<'_> {
                     )
                 };
                 layer.displace(shake.margin(), self.budget, moved)?;
-                layer.each(noise::linear);
+                layer.each(|p| noise::linear(p).map(|v| v.round() as u8));
                 shown
             }
         };
+        if filter.linear {
+            tone.then(Hue::Encoded);
+        }
         if let Some(turn) = &filter.turn {
-            let at = self.turned(filter, turn, layer, (at, shown))?;
-            return Ok((at, Some(levels)));
+            let at = self.turned(filter, (turn, tone, rest), layer, (at, shown))?;
+            return Ok((at, Tone::default()));
         }
         layer.keep(&filter.region.moved(-at.left, -at.top));
-        let shaken = matches!(filter.kind, Kind::Shake(_));
-        Ok((at, (linear || shaken).then_some(noise::encoded)))
+        Ok((at, tone))
     }
 
     fn turned(
         &mut self,
         filter: &Filter,
-        turn: &Turn,
+        (turn, tone, rest): (&Turn, Tone, Option<(f32, f32)>),
         layer: &mut Canvas,
         (at, shown): (Region, Region),
     ) -> Result<Region, ImageError> {
@@ -404,7 +352,8 @@ impl Renderer<'_> {
                     .back
                     .pre_translate(left, top)
                     .post_translate(-at.left as f32, -at.top as f32),
-                linear: filter.linear,
+                tone,
+                rest,
             };
             self.budget.spend(SAMPLE_WORK * out.area())?;
             drawn.fill(&path, FillRule::Winding, false, None, &source, self.budget)?;
@@ -415,12 +364,12 @@ impl Renderer<'_> {
     }
 }
 
-fn scales(space: Transform) -> (f32, f32) {
+pub(super) fn scales(space: Transform) -> (f32, f32) {
     let Transform { sx, ky, kx, sy, .. } = space;
     ((sx * sx + ky * ky).sqrt(), (kx * kx + sy * sy).sqrt())
 }
 
-fn pair(value: &str) -> Option<(f32, f32)> {
+pub(super) fn pair(value: &str) -> Option<(f32, f32)> {
     match style::numbers(value)?[..] {
         [both] => Some((both, both)),
         [x, y] => Some((x, y)),

@@ -2,6 +2,7 @@ use super::super::walk::{self, Pairs};
 use super::super::{coverage, curve, glyph};
 use super::draw::premul;
 use super::hair;
+use super::mix::Tone;
 use super::outline::Outline;
 use crate::limits::LimitError;
 use crate::paint::curve::Figure;
@@ -365,7 +366,6 @@ fn mix_in_tile(dst: &mut [u8; 4], s: u64, c: u32) {
     }
 }
 
-pub(super) type Shade = fn([u8; 4]) -> [f32; 4];
 pub(super) type Cover = (Region, Vec<u8>);
 pub(super) type Pixels = (Range<u32>, Range<u32>);
 
@@ -431,17 +431,6 @@ impl Region {
     fn sides(&self) -> curve::Sides {
         let (right, bottom) = (self.left + i64::from(self.w), self.top + i64::from(self.h));
         [self.left, self.top, right, bottom].map(|v| v as f32)
-    }
-
-    pub fn blurred_in(&self, shown: Region, x: u32, y: u32) -> Region {
-        if self.area() == 0 {
-            return *self;
-        }
-        let shown = self.wider(x, y).shared(&shown);
-        if shown.area() == 0 {
-            return shown;
-        }
-        shown.joined(&shown.wider(x, y).shared(self))
     }
 
     pub fn wider(&self, x: u32, y: u32) -> Region {
@@ -547,6 +536,10 @@ impl Canvas {
 
     pub fn of_tile(self, tile: bool) -> Canvas {
         Canvas { tile, ..self }
+    }
+
+    pub fn is_tile(&self) -> bool {
+        self.tile
     }
 
     pub fn bytes(&self) -> u64 {
@@ -994,7 +987,7 @@ impl Canvas {
         }
     }
 
-    pub fn composite(&mut self, layer: &Canvas, at: &Region, alpha: u32, shade: Option<Shade>) {
+    pub fn composite(&mut self, layer: &Canvas, at: &Region, alpha: u32, tone: Option<&Tone>) {
         let shown = self.whole().shared(at);
         let own = shown.moved(-at.left, -at.top);
         let over: fn(&mut [u8; 4], [u8; 4], u32) = match self.tile {
@@ -1005,12 +998,12 @@ impl Canvas {
         for (y, from) in shown.rows().zip(own.rows()) {
             let above = layer.row(from, &own);
             for (d, s) in self.row_mut(y, &shown).iter_mut().zip(above) {
-                match shade {
+                match tone {
                     _ if s[3] == 0 => {}
-                    Some(shade) => {
+                    Some(tone) => {
                         if last.0 != (*d, *s) {
                             last = ((*d, *s), *d);
-                            over_float(&mut last.1, shade(*s), alpha);
+                            over_float(&mut last.1, tone.of(*s), alpha);
                         }
                         *d = last.1;
                     }
@@ -1154,7 +1147,7 @@ impl Canvas {
     }
 
     pub fn each(&mut self, change: impl Fn([u8; 4]) -> [u8; 4]) {
-        let mut last = ([0; 4], [0; 4]);
+        let mut last = ([0; 4], change([0; 4]));
         for pixel in self.px.as_chunks_mut::<4>().0 {
             if *pixel != last.0 {
                 last = (*pixel, change(*pixel));

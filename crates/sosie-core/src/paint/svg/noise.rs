@@ -97,13 +97,16 @@ fn through(cells: &Cells, curve: fn(f32) -> f32, [r, g, b, a]: [u8; 4]) -> [f32;
     [color[0], color[1], color[2], f32::from(a)]
 }
 
-pub(super) fn linear(pixel: [u8; 4]) -> [u8; 4] {
+pub(super) fn linear(pixel: [u8; 4]) -> [f32; 4] {
     static CELLS: Cells = [const { AtomicU32::new(0) }; 1 << 16];
-    let curve = |v: f32| match v <= 0.040_45 {
+    through(&CELLS, exact_line, pixel)
+}
+
+fn exact_line(v: f32) -> f32 {
+    match v <= 0.040_45 {
         true => v / 12.92,
         false => libm::powf((v + 0.055) / 1.055, 2.4),
-    };
-    through(&CELLS, curve, pixel).map(|v| v.round() as u8)
+    }
 }
 
 pub(super) fn encoded(pixel: [u8; 4]) -> [f32; 4] {
@@ -118,14 +121,25 @@ fn exact_curve(v: f32) -> f32 {
     }
 }
 
-pub(super) fn curve(v: f32) -> f32 {
-    const STEPS: usize = 4_096;
-    static POINTS: OnceLock<Vec<f32>> = OnceLock::new();
-    let points = POINTS.get_or_init(|| {
+const STEPS: usize = 4_096;
+type Points = OnceLock<Vec<f32>>;
+
+fn read(points: &'static Points, exact: fn(f32) -> f32, v: f32) -> f32 {
+    let points = points.get_or_init(|| {
         let share = |i: usize| i as f32 / STEPS as f32;
-        (0..=STEPS).map(|i| exact_curve(share(i))).collect()
+        (0..=STEPS).map(|i| exact(share(i))).collect()
     });
     let at = v.clamp(0.0, 1.0) * STEPS as f32;
     let i = (at as usize).min(STEPS - 1);
     points[i] + (points[i + 1] - points[i]) * (at - i as f32)
+}
+
+pub(super) fn curve(v: f32) -> f32 {
+    static POINTS: Points = OnceLock::new();
+    read(&POINTS, exact_curve, v)
+}
+
+pub(super) fn straight(v: f32) -> f32 {
+    static POINTS: Points = OnceLock::new();
+    read(&POINTS, exact_line, v)
 }

@@ -5,6 +5,7 @@ use sosie_resolve::{
     Resolved, Response, Target,
 };
 use std::cell::RefCell;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 pub const API: &str = "https://api.github.com";
@@ -58,6 +59,38 @@ pub fn comment_url(repo: &str, id: u64) -> String {
 
 pub fn issue_url(repo: &str, n: u64) -> String {
     format!("{API}/repos/{repo}/issues/{n}")
+}
+
+pub const REPO: &str = "https://api.github.com/repos/stickerdaniel/sosie-canary";
+
+pub fn named(repo: &str) -> Response {
+    ok(format!(r#"{{"full_name":"{repo}"}}"#).into_bytes())
+}
+
+pub struct Answers {
+    pub known: BTreeMap<String, Response>,
+    pub seen: RefCell<Vec<Request>>,
+}
+
+impl Answers {
+    pub fn new<const N: usize>(known: [(&str, Response); N]) -> Answers {
+        Answers {
+            known: known.map(|(url, r)| (url.to_string(), r)).into(),
+            seen: RefCell::default(),
+        }
+    }
+}
+
+impl Fetch for Answers {
+    fn fetch(&self, request: &Request) -> Result<Response, FetchError> {
+        self.seen.borrow_mut().push(request.clone());
+        let missing = || answer(404, b"{}".to_vec(), Rate::default());
+        Ok(self
+            .known
+            .get(&request.url)
+            .cloned()
+            .unwrap_or_else(missing))
+    }
 }
 
 pub struct Recorded {

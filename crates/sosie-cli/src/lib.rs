@@ -16,8 +16,8 @@ use sosie_core::{
 use sosie_resolve::draw::{self, DrawError, Finding, Layout};
 use sosie_resolve::model;
 use sosie_resolve::{
-    AnySpec, Clock, Fetch, FetchError, FileTarget, NoCache, Request, ResolveError, Resolved,
-    Response, Spec, Target,
+    AnySpec, Clock, Fetch, FetchError, FileDraft, FileTarget, NoCache, Repo, RepoPath, Request,
+    ResolveError, Resolved, Response, Spec, Target,
 };
 use std::cell::OnceCell;
 use std::ffi::{OsStr, OsString};
@@ -589,8 +589,12 @@ fn pick<T>([light, dark]: &[T; 2], theme: Theme) -> &T {
 }
 
 fn options(p: &Parsed, theme: Theme) -> Result<Options, Error> {
+    let width = match (p.value("--file"), p.value("--width")) {
+        (Some(_), None) => FILE_WIDTH,
+        _ => p.number("--width")?,
+    };
     Ok(Options {
-        width: p.number("--width")?,
+        width,
         dpr: p.number("--dpr")?,
         font_scale: p.number("--font-scale")?,
         page_y: 0.0,
@@ -800,6 +804,7 @@ enum Source {
     Spec(AnySpec),
     Link(Target),
     File(FileTarget),
+    FileDraft(FileDraft),
 }
 
 fn read_source(p: &Parsed, stdin: &mut dyn Read) -> Result<(String, Source), Error> {
@@ -841,6 +846,9 @@ fn resolve_source(
             sosie_resolve::resolve_url_with_media(target, fetch, &NoCache, clock)
         }
         Source::File(target) => sosie_resolve::resolve_file(target, fetch, &NoCache, clock),
+        Source::FileDraft(draft) => {
+            sosie_resolve::resolve_file_draft(draft, fetch, &NoCache, clock)
+        }
     }
 }
 
@@ -897,6 +905,7 @@ fn resolve_command(
     Ok(())
 }
 
+const FILE_WIDTH: f32 = 838.0;
 const ASSOCIATIONS: [&str; 5] = ["OWNER", "MEMBER", "COLLABORATOR", "CONTRIBUTOR", "NONE"];
 
 fn preview_command(
@@ -915,17 +924,25 @@ fn preview_command(
         .and_then(|()| first.limits.dpr(first.dpr))
         .map_err(|e| limit(&e, p.command.name))?;
     let drafted = p.value("--repo").is_some();
-    if drafted && p.value("--ref").is_some() {
-        return Err(usage(Some(p.command), "--ref", "needs a link to a file"));
+    let in_file = p.value("--file").is_some();
+    if in_file && !drafted {
+        return Err(usage(Some(p.command), "--file", "needs --repo"));
     }
-    let (name, source) = if drafted {
+    if drafted && !in_file && p.value("--ref").is_some() {
+        return Err(usage(
+            Some(p.command),
+            "--ref",
+            "needs --file or a link to a file",
+        ));
+    }
+    let (name, source) = if in_file {
+        let (name, draft) = file_draft(p, stdin)?;
+        (name, Source::FileDraft(draft))
+    } else if drafted {
         let (name, spec) = draft_spec(p, stdin)?;
         (name, Source::Spec(AnySpec::Comment(spec)))
     } else {
-        if let Some(flag) = ["--issue", "--login", "--author-association"]
-            .into_iter()
-            .find(|flag| p.value(flag).is_some())
-        {
+        if let Some(flag) = comment_flag(p) {
             return Err(usage(Some(p.command), flag, "needs --repo"));
         }
         read_source(p, stdin)?
@@ -959,6 +976,50 @@ fn preview_command(
     drawn
 }
 
+fn comment_flag(p: &Parsed) -> Option<&'static str> {
+    ["--issue", "--login", "--author-association"]
+        .into_iter()
+        .find(|flag| p.value(flag).is_some())
+}
+
+fn draft_text(p: &Parsed, stdin: &mut dyn Read) -> Result<(String, String), Error> {
+    let (bytes, name) = read_input(
+        &p.positionals[0],
+        stdin,
+        Some(sosie_resolve::MAX_SPEC_BYTES),
+    )?;
+    let text = String::from_utf8(bytes)
+        .map_err(|_| input(&name, "invalid-input: the Markdown body is not UTF-8"))?;
+    Ok((text, name))
+}
+
+fn file_draft(p: &Parsed, stdin: &mut dyn Read) -> Result<(String, FileDraft), Error> {
+    let wrong = |name: &str, reason: &str| Err(usage(Some(p.command), name, reason));
+    if let Some(flag) = comment_flag(p) {
+        return wrong(flag, "draws a comment, and --file draws a file");
+    }
+    let Some(path) = RepoPath::parse(&p.text("--file")?) else {
+        return wrong(
+            "--file",
+            "needs a path in the repository without .., backslash and control character",
+        );
+    };
+    let reference = p.given("--ref")?;
+    if reference.as_deref() == Some("") {
+        return wrong("--ref", "needs a branch, a tag or a commit");
+    }
+    let repo = p.text("--repo")?;
+    let (text, name) = draft_text(p, stdin)?;
+    let repo = Repo::parse(&repo).map_err(|e| input(&name, e))?;
+    let draft = FileDraft {
+        repo,
+        path,
+        reference,
+        text,
+    };
+    Ok((name, draft))
+}
+
 fn draft_spec(p: &Parsed, stdin: &mut dyn Read) -> Result<(String, Spec), Error> {
     let repo = p.given("--repo")?;
     let login = p.given("--login")?;
@@ -978,13 +1039,7 @@ fn draft_spec(p: &Parsed, stdin: &mut dyn Read) -> Result<(String, Spec), Error>
         .map(|n| n.parse::<u64>())
         .transpose()
         .map_err(|_| usage(Some(p.command), "--issue", "needs a whole number"))?;
-    let (bytes, name) = read_input(
-        &p.positionals[0],
-        stdin,
-        Some(sosie_resolve::MAX_SPEC_BYTES),
-    )?;
-    let body = String::from_utf8(bytes)
-        .map_err(|_| input(&name, "invalid-input: the Markdown body is not UTF-8"))?;
+    let (body, name) = draft_text(p, stdin)?;
     let object = |fields: Vec<(&str, Option<serde_json::Value>)>| {
         serde_json::Value::Object(
             fields

@@ -1633,7 +1633,11 @@ impl<'a> Engine<'a> {
                 spec.background = Some((self.pal.hr, 0.0));
                 spec.min_height = rules::HR_HEIGHT * s;
             }
-            "pre" if self.endpoint && self.tree.attr(id, "lang") == Some("suggestion") => {
+            "pre"
+                if self.endpoint
+                    && self.surface != Surface::File
+                    && self.tree.attr(id, "lang") == Some("suggestion") =>
+            {
                 if let Some(sug) = self.suggestions.get(self.next_suggestion) {
                     self.next_suggestion += 1;
                     for k in std::iter::once(id).chain(self.descendants(id)) {

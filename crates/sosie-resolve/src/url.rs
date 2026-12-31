@@ -11,8 +11,9 @@ use crate::review::{
 };
 use crate::titles::titled;
 use crate::{
-    avatar, checked, cost, field, parse_json, string, until, valid_part, Accept, Answer, Cache,
-    Clock, Fetch, LinkRefusal, PageKind, Preview, ResolveError, Resolved, Response, Session, API,
+    avatar, check_repo, checked, cost, field, parse_json, string, until, valid_part, Accept,
+    Answer, Cache, Clock, Fetch, LinkRefusal, ModelError, PageKind, Preview, ResolveError,
+    Resolved, Response, Session, API,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -48,6 +49,15 @@ pub struct Repo {
 impl Repo {
     pub fn new(owner: &str, name: &str) -> Option<Repo> {
         (valid_part(owner) && valid_part(name)).then(|| Repo {
+            owner: owner.to_string(),
+            name: name.to_string(),
+        })
+    }
+
+    pub fn parse(repo: &str) -> Result<Repo, ModelError> {
+        check_repo(repo)?;
+        let (owner, name) = repo.split_once('/').unwrap_or_default();
+        Ok(Repo {
             owner: owner.to_string(),
             name: name.to_string(),
         })

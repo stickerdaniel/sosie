@@ -273,6 +273,11 @@ pub fn follow(
             method = Method::Get;
             body = None;
         }
+        if body.is_some() && check_url(&next)? != API_HOST {
+            return Err(
+                Refusal(format!("{} redirects a text to another host", redact(&url))).into(),
+            );
+        }
         url = next;
     }
     Err(FetchError {
@@ -1082,6 +1087,54 @@ mod tests {
     }
 
     #[test]
+    fn a_redirect_takes_the_text_of_a_draft_to_no_other_host() {
+        let sent = |status, location: &str| {
+            let draft = Request {
+                method: Method::Post,
+                url: "https://api.github.com/markdown".to_string(),
+                body: Some(b"UNSENT".to_vec()),
+                accept: Accept::Json,
+            };
+            let mut seen = Vec::new();
+            let out = follow(&draft, None, Instant::now() + TOTAL_TIMEOUT, |hop| {
+                seen.push((hop.url.to_string(), hop.body.map(<[u8]>::to_vec)));
+                Ok(Raw {
+                    status: if seen.len() == 1 { status } else { 200 },
+                    location: Some(location.to_string()),
+                    body: Vec::new(),
+                    rate: Rate::default(),
+                })
+            });
+            assert_eq!(seen[0].1.as_deref(), Some(&b"UNSENT"[..]));
+            (out.map(|r| r.status).map_err(|e| e.code), seen.split_off(1))
+        };
+        let api = "https://api.github.com/markdown/raw";
+        let others = [
+            "https://evil.example/x",
+            "https://github.com/x",
+            "https://raw.githubusercontent.com/x",
+            "https://api.github.com.evil.example/x",
+            "//evil.example/x",
+        ];
+        for status in [301, 302, 303] {
+            for location in [api, others[0]] {
+                let gone = vec![(location.to_string(), None)];
+                assert_eq!(sent(status, location), (Ok(200), gone), "{status}");
+            }
+        }
+        for status in [307, 308] {
+            for location in [api, "/markdown/raw"] {
+                let kept = vec![(api.to_string(), Some(b"UNSENT".to_vec()))];
+                assert_eq!(sent(status, location), (Ok(200), kept), "{status}");
+            }
+            for location in others {
+                let refused = (Err("fetch-refused"), Vec::new());
+                assert_eq!(sent(status, location), refused, "{status} {location}");
+            }
+        }
+    }
+
+    #[test]
     fn a_moved_file_keeps_the_token_only_for_the_same_path() {
         let asked = Request {
             method: Method::Get,
@@ -1116,6 +1169,26 @@ mod tests {
                 "https://raw.githubusercontent.com/o/r/main/docs/a%20b.md",
                 false,
             ),
+        ] {
+            let (_, seen) = hops_of(&asked, vec![(302, Some(location)), (200, None)]);
+            let tokens: Vec<bool> = seen.iter().map(|(_, token, _)| token.is_some()).collect();
+            assert_eq!(tokens, [true, token], "{location}");
+        }
+    }
+
+    #[test]
+    fn a_moved_file_without_a_ref_keeps_the_token_only_without_a_ref() {
+        let asked = Request {
+            method: Method::Get,
+            url: "https://api.github.com/repos/o/r/contents/docs/b.png".to_string(),
+            body: None,
+            accept: Accept::Raw,
+        };
+        for (location, token) in [
+            ("/repositories/211666/contents/docs/b.png", true),
+            ("/repositories/211666/contents/docs/b.png?ref=dev", false),
+            ("/repositories/211666/contents/docs/c.png", false),
+            ("/user", false),
         ] {
             let (_, seen) = hops_of(&asked, vec![(302, Some(location)), (200, None)]);
             let tokens: Vec<bool> = seen.iter().map(|(_, token, _)| token.is_some()).collect();

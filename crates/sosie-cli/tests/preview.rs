@@ -429,6 +429,15 @@ fn wrong_input_exits_2_before_any_fetch() {
             .as_bytes(),
     );
     let latin1_line = format!("sosie: {latin1}: invalid-input: the Markdown body is not UTF-8");
+    let large = case.file("large.md", &[b'a'; 400_000]);
+    let large_line = format!(
+        "sosie: {large}: file-too-large: the text of 400000 bytes exceeds the 399999 bytes that GitHub's Markdown API reads"
+    );
+    let no_repo =
+        format!("sosie: {body}: invalid-input: repo \"canary\" is not of the form owner/name");
+    let climbs =
+        "sosie: --file: needs a path in the repository without .., backslash and control character";
+    let in_file = ["preview", &body, "--repo", CANARY, "--file", "docs/a.md"];
     for (args, first) in [
         (
             vec![
@@ -465,7 +474,49 @@ fn wrong_input_exits_2_before_any_fetch() {
         ),
         (
             vec!["preview", &body, "--repo", CANARY, "--ref", "dev"],
-            "sosie: --ref: needs a link to a file",
+            "sosie: --ref: needs --file or a link to a file",
+        ),
+        (
+            vec!["preview", &body, "--file", "README.md"],
+            "sosie: --file: needs --repo",
+        ),
+        (
+            vec!["preview", COMMENT_LINK, "--file", "README.md"],
+            "sosie: --file: needs --repo",
+        ),
+        (
+            [&in_file[..], &["--issue", "3"]].concat(),
+            "sosie: --issue: draws a comment, and --file draws a file",
+        ),
+        (
+            [&in_file[..], &["--login", "octocat"]].concat(),
+            "sosie: --login: draws a comment, and --file draws a file",
+        ),
+        (
+            [&in_file[..], &["--author-association", "MEMBER"]].concat(),
+            "sosie: --author-association: draws a comment, and --file draws a file",
+        ),
+        (
+            [&in_file[..], &["--ref", ""]].concat(),
+            "sosie: --ref: needs a branch, a tag or a commit",
+        ),
+        (
+            [&in_file[..], &["--file", "docs/../../a.md"]].concat(),
+            climbs,
+        ),
+        ([&in_file[..], &["--file", "docs\\a.md"]].concat(), climbs),
+        ([&in_file[..], &["--file", ""]].concat(), climbs),
+        (
+            vec!["preview", &latin1, "--repo", CANARY, "--file", "a.md"],
+            latin1_line.as_str(),
+        ),
+        (
+            vec!["preview", &body, "--repo", "canary", "--file", "a.md"],
+            no_repo.as_str(),
+        ),
+        (
+            vec!["preview", &large, "--repo", CANARY, "--file", "a.md"],
+            large_line.as_str(),
         ),
         (
             vec!["resolve", &spec, "-", "--ref", "dev"],
@@ -662,6 +713,46 @@ fn out_writes_like_render() {
     assert!(names(&case.tmp()).is_empty(), "{:?}", names(&case.tmp()));
 }
 
+fn png_width(path: &Path) -> u32 {
+    let bytes = fs::read(path).unwrap();
+    u32::from_be_bytes(bytes[16..20].try_into().unwrap())
+}
+
+fn a_file_draft_is_838_px_wide_without_a_width() {
+    let case = Case::new("file");
+    let body = case.file("body.md", BODY.as_bytes());
+    let base = ["--repo", CANARY, "--file", "docs/a.md", "--format", "png"];
+    for (input, stdin, flags, width) in [
+        (body.as_str(), &b""[..], &[][..], 1676),
+        ("-", BODY.as_bytes(), &["--ref", "dev"], 1676),
+        (&body, b"", &["--width", "500"], 1000),
+    ] {
+        let run = case.run(
+            &[&["preview", input][..], &base, flags].concat(),
+            stdin,
+            &[],
+        );
+        assert_eq!(run.code, Some(0), "{flags:?}: {}", run.stderr);
+        assert_eq!(run.stderr, "", "{flags:?}");
+        for path in run.printed() {
+            assert_eq!(png_width(&path), width, "{flags:?}");
+        }
+        let asked: Vec<_> = run
+            .seen
+            .iter()
+            .map(|r| (r["method"].as_str().unwrap(), r["url"].as_str().unwrap()))
+            .collect();
+        let repo = format!("{API}/repos/{CANARY}");
+        let markdown = format!("{API}/markdown");
+        assert_eq!(asked, [("GET", repo.as_str()), ("POST", &markdown)]);
+        let sent: Value = serde_json::from_str(run.seen[1]["body"].as_str().unwrap()).unwrap();
+        assert_eq!(
+            sent,
+            json!({ "text": BODY, "mode": "markdown", "context": CANARY })
+        );
+    }
+}
+
 fn defaults_equal_the_stated_values() {
     let case = Case::new("defaults");
     let body = case.file("body.md", BODY.as_bytes());
@@ -729,7 +820,7 @@ fn main() -> ExitCode {
     if std::env::var_os(CHILD).is_some() {
         return child();
     }
-    let tests: [(&str, fn()); 9] = [
+    let tests: [(&str, fn()); 10] = [
         ("comment", comment_matches_resolve_and_render),
         ("inputs", other_inputs_match_resolve_and_render),
         ("refusals", wrong_input_exits_2_before_any_fetch),
@@ -740,6 +831,7 @@ fn main() -> ExitCode {
             a_tokenless_comment_asks_for_login_and_leaves_no_directory,
         ),
         ("out", out_writes_like_render),
+        ("file", a_file_draft_is_838_px_wide_without_a_width),
         ("defaults", defaults_equal_the_stated_values),
         (
             "tall",

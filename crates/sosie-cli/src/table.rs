@@ -164,6 +164,12 @@ Replies and other URLs are refused."#,
                 help: "read <input> as the Markdown body of a draft in this repository",
             },
             Opt {
+                name: "--file",
+                value: "<path>",
+                default: "off",
+                help: "read <input> as the Markdown file at this path of --repo",
+            },
+            Opt {
                 name: "--issue",
                 value: "<number>",
                 default: "the body of a new issue or pull request",
@@ -187,8 +193,18 @@ Replies and other URLs are refused."#,
                 default: "a new sosie-preview-N directory in the temp directory",
                 help: "write <prefix>-light.<ext> and <prefix>-dark.<ext>",
             },
-            REF,
-            PAGE_WIDTH,
+            Opt {
+                name: "--ref",
+                value: "<ref>",
+                default: "the first part after /blob/, with --file the default branch",
+                help: "the branch or tag of the file",
+            },
+            Opt {
+                name: "--width",
+                value: "<css px>",
+                default: "800",
+                help: "page width for a comment, body width for markdown, 838 with --file",
+            },
             DPR,
             FONT_SCALE,
             FORMAT,
@@ -207,6 +223,15 @@ apply. Without --repo, <input> is anything resolve reads: a spec.json of a
 comment, review or review comment, or a GitHub link. An <input> of - reads
 Markdown from stdin with --repo and JSON without.
 
+With --repo and --file, <input> is a Markdown file that is not pushed yet,
+and preview draws it as github.com draws the file at that path, 838 px wide
+unless --width says otherwise.
+A relative image comes from the repository at --ref, so a new image needs a
+pushed branch. A file has no author: --issue, --login and
+--author-association do not apply. GitHub's Markdown API reads at most
+399,999 bytes. stderr names what the drawing lacks: Mermaid, GeoJSON,
+TopoJSON, STL, math, front matter, footnotes and videos.
+
 Without --out, preview creates a new directory sosie-preview-N in the
 system temp directory (TMPDIR on Unix, TMP or TEMP on Windows) and writes
 draft-light.<ext> and draft-dark.<ext> there, so each run gets new files.
@@ -224,6 +249,8 @@ Examples:
     sosie preview body.md --repo owner/name --issue 12 --login octocat --author-association MEMBER
   A new issue or pull request body, an image without the title:
     sosie preview body.md --repo owner/name
+  A README on your disk, as its page will show it:
+    sosie preview README.md --repo owner/name --file README.md
   A review or review comment spec:
     sosie preview spec.json
   A posted comment:

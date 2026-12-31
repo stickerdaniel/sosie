@@ -4,7 +4,7 @@ use crate::path::percent_encoded;
 use crate::url::{named_today, posted, rate_limited, renamed, segments, Repo};
 use crate::{
     checked, get_request, Accept, Answer, Cache, Clock, Fetch, LinkRefusal, RepoPath, Request,
-    ResolveError, Resolved, Session, API,
+    ResolveError, Resolved, Response, Session, API,
 };
 use sosie_core::Limits;
 
@@ -67,22 +67,45 @@ impl FileTarget {
             ))),
         })
     }
+}
 
-    fn contents(&self, repo: &Repo, path: &RepoPath) -> String {
-        format!(
-            "{API}/repos/{repo}/contents/{}?ref={}",
-            path.encoded(),
-            percent_encoded(&self.reference)
-        )
+pub(crate) struct Place<'a> {
+    pub(crate) repo: &'a Repo,
+    pub(crate) reference: Option<&'a str>,
+    pub(crate) path: &'a RepoPath,
+}
+
+impl Place<'_> {
+    fn contents(&self, path: &RepoPath) -> String {
+        let url = format!("{API}/repos/{}/contents/{}", self.repo, path.encoded());
+        match self.reference {
+            Some(reference) => format!("{url}?ref={}", percent_encoded(reference)),
+            None => url,
+        }
     }
 
-    fn image(&self, repo: &Repo, address: &str) -> Option<Request> {
+    fn image(&self, address: &str) -> Option<Request> {
         let first = address.split(['/', '?', '#']).next()?;
         let path = self
             .path
             .resolve(address)
             .filter(|_| !first.contains(':'))?;
-        Some(get_request(self.contents(repo, &path), Accept::Raw))
+        Some(get_request(self.contents(&path), Accept::Raw))
+    }
+
+    pub(crate) fn with_images(
+        &self,
+        resolved: Resolved,
+        (url, response): (String, &Response),
+        fetch: &dyn Fetch,
+        cache: &dyn Cache,
+        clock: &dyn Clock,
+    ) -> Result<Resolved, ResolveError> {
+        let own = |address: &str| self.image(address);
+        let urls = addresses(&resolved);
+        let images = urls.iter().filter_map(|url| own(url)).count();
+        rate_limited(response, images.min(MEDIA_REQUESTS) as u64, url, clock)?;
+        checked(with_own_media(resolved, urls, fetch, cache, &own))
     }
 }
 
@@ -106,7 +129,12 @@ pub fn resolve_file(
     rate_limited(&response, 1, url, clock)?;
     let mut warnings = Vec::new();
     renamed(&target.repo, &repo, &mut warnings);
-    let url = target.contents(&repo, &target.path);
+    let place = Place {
+        repo: &repo,
+        reference: Some(&target.reference),
+        path: &target.path,
+    };
+    let url = place.contents(&target.path);
     let response = session
         .fetch(url.clone(), Accept::Html)
         .map_err(|e| match e {
@@ -137,9 +165,5 @@ pub fn resolve_file(
         resolve: Some(posted(&session, clock, start, &repo, warnings)),
         media: Default::default(),
     });
-    let own = |address: &str| target.image(&repo, address);
-    let urls = addresses(&resolved);
-    let images = urls.iter().filter_map(|url| own(url)).count();
-    rate_limited(&response, images.min(MEDIA_REQUESTS) as u64, url, clock)?;
-    checked(with_own_media(resolved, urls, fetch, cache, &own))
+    place.with_images(resolved, (url, &response), fetch, cache, clock)
 }

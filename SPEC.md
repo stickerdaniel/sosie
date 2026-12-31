@@ -1050,7 +1050,7 @@ Before them, `Fetch::open_avatars` opens the connection to `avatars.githubuserco
 The answers are read in the order of this paragraph, so the first failure in that order is the error, also when a later request failed sooner.
 The association badge follows `preview.author_association` alone; without it no association badge is drawn and the report warns `author-association-unknown`.
 A body whose answer holds a `<pre lang="…">` lost its highlighting and is rendered once more; a second loss adds `highlight-unavailable`.
-GitHub never colours `log`, `mermaid`, `none`, `output`, `plain`, `plaintext`, `release-note`, `release-notes`, `suggestion`, `terminal` and `text`, so these names keep the first answer.
+GitHub never colours `log`, `math`, `mermaid`, `none`, `output`, `plain`, `plaintext`, `release-note`, `release-notes`, `suggestion`, `terminal` and `text`, so these names keep the first answer.
 A `div.highlight` without `pl-` spans is code that has no colours on GitHub, and it keeps the first answer too.
 Every answer must fit the render limits: HTML up to 1 MiB, except the highlight answer of a review below, the avatar up to 5 MiB, the resolved JSON up to 32 MiB (`resolved-too-large`).
 An answer outside 200 to 299 fails with the name that a link gives it below.
@@ -1136,6 +1136,7 @@ A spec has no cap, so these limits never apply to it.
 The URL of each call of a link starts with `https://api.github.com/` or `https://avatars.githubusercontent.com/`; any other URL fails with `fetch-refused` before it is sent.
 A request that the transport refuses with `fetch-refused`, as the browser driver refuses every `POST` outside `/markdown` and `/graphql` and a `POST /graphql` without a token, counts as no call.
 The native transport follows a redirect inside a call to another public HTTPS host, without the token.
+Only a request with a body, such as the text of a draft, stays on `api.github.com`: where a 307 or 308 leads it to another host, the call ends with `fetch-refused`.
 Answers outside 200 to 299 take the first matching row: 403 or 429 with `Retry-After` fails with `rate-limited-secondary` and that wait; a 403 or 429 whose message names the secondary rate limit with `rate-limited-secondary`, until `X-RateLimit-Reset` when `X-RateLimit-Remaining` is 0 and the reset is valid, else 60 s; with `X-RateLimit-Remaining: 0` with `rate-limited` until `X-RateLimit-Reset`, 3,600 s without a valid reset; any other 429 with `rate-limited-secondary` and 60 s; another 403 with `forbidden`; a 404 with `not-found-or-private`.
 Other statuses keep `github-status`.
 A comment answer with `X-RateLimit-Remaining: 0` fails with `rate-limited` before the issue request.
@@ -1221,6 +1222,53 @@ The addresses stay in the HTML as the API returns them, and they are the keys of
 A file asks for no titles, because its page shows none in front of the references in its lists.
 The API answers a symbolic link with the content of its target, while GitHub's page shows the path of the target.
 `tests/fixtures/github/files` holds the answers for five files, a folder and a source file of the canary with the HTML of their pages, recorded by `tools/canary/record-files.mjs`, and `a_recorded_file_draws_like_the_html_of_its_page` compares the drawings.
+
+`resolve_file_draft` resolves a Markdown file that is not pushed: its text, the repository, the path the file will have there and an optional ref (`--repo`, `--file` and `--ref` of `sosie preview`, 838 px wide like a README on the page of its repository).
+The caller reads the text, and `sosie-resolve` opens no file.
+A text of 400,000 bytes or more fails with `file-too-large` before any request, because GitHub's API refuses it.
+The API also refuses a request body over about 401 KiB, in which each line break and quote of the text takes two bytes, and that fails with the same name.
+
+1. `GET /repos/<owner>/<repo>` and `POST /markdown` with `mode: markdown` go out together.
+   Another name than the draft's adds `repository-renamed`.
+2. `github::file_page::from_markdown` turns the answer into the HTML of the file's page, with the text of the draft beside it.
+   The result has the limit of every other body, 1 MiB.
+3. Each image with a relative address follows step 3 above, from the ref, or from the default branch without one.
+   An image that is not pushed there is `broken`.
+
+The page of a file differs from the answer in six ways, and `from_markdown` applies them:
+
+- **Alert:** a `blockquote` outside every other element whose first paragraph starts with a line that holds only `[!NOTE]`, `[!TIP]`, `[!IMPORTANT]`, `[!WARNING]` or `[!CAUTION]`, in any case, becomes a `div.markdown-alert` with its title and icon.
+  One with nothing after the marker stays a quote.
+- **Title of a panel:** a `details` without a `summary` among its children gets `<summary>Details</summary>`.
+- **Linked picture:** in the answer, the image of a `picture` inside a link stands behind that link in a link of its own.
+  It moves back into the `picture`.
+  Where the text has a space between `</picture>` and `</a>`, the link gets it back, because GitHub underlines it.
+  This needs as many `</picture>` in the text as in the answer; otherwise the space stays outside the link.
+- **Round corners:** an image outside a `picture` whose address is on a host under `githubusercontent.com` or starts with `https://github.com/user-attachments/assets/`, with a `width` and a `height` of digits only, gets their ratio, a muted background and corners of 6 px.
+- **Clean picture:** an image inside a `picture` has no link of its own and no `style`.
+- **Table:** a `table` outside every other table stands in a `markdown-accessiblity-table`, so the last one of the file keeps its bottom margin.
+
+GitHub draws some parts with a script or before the Markdown, and the answer holds only their source.
+Each gives a loss, read from the text of the draft:
+
+- `unsupported-element` for `mermaid`, `geojson`, `topojson` and `stl`, as the language of a fenced block or of a `pre`, and for `math`: a `math` block, `$$…$$` and `$…$`.
+  An inline expression counts where GitHub typesets it: after a space, `(`, `*`, `|`, `$` or the start of the text, and in front of anything but a letter or a digit.
+  Of 47 recorded texts, three have math on GitHub without this loss: `$x $`, `<p>$x$</p>` and `\$x$`.
+- `unsupported-element` for `front matter`: a mapping, or broken YAML, between a first line `---` and the next one.
+  GitHub draws a table or an error in its place.
+- `missing-media` for `video`: a link on `github.com/user-attachments/assets/` that shows its own address.
+- A footnote section warns as in every other body, and an uploaded image that GitHub shows only after a login is `unfetched`.
+
+Four differences give no warning:
+
+- the full address of an issue, which the page shortens to `#1750`
+- `&nbsp` without its semicolon
+- a last `<br>` in a paragraph, which the answer drops
+- text between a linked `picture` and the end of its link, which the answer puts behind the link
+
+A `suggestion` block in a file is a code block like any other.
+`tests/fixtures/github/files/drafts.json` holds the text, the answer and the posted HTML of 57 files of the canary, recorded by `tools/canary/record-drafts.mjs`, and `a_draft_draws_like_the_same_file_after_its_push` compares the drawings of 48 of them.
+Of the other 9, 8 differ as listed above, and the page of `attachments.md` has signed addresses.
 
 `sosie-resolve-net` fetches over HTTPS only, follows at most 3 redirects, allows 10 s per request and 30 s in total, connects only to the public address it validated (no loopback, private, link-local or unspecified address, also after a redirect) and sends the token only to `api.github.com`, never with a `.` or `..` in the path, also percent-encoded, and never to a path that is still encoded after 8 rounds of decoding.
 A redirect of a contents request keeps the token only to `/repositories/<number>/contents/` with the same path and ref.

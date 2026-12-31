@@ -1176,6 +1176,7 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (format!(r#"<style>@font-face{{font-family:"Hand";src:url(data:font/woff2;base64,AAAA)}}</style><g font-family="hand, serif">{word}</g>"#), vec!["svg[@font-face]"]),
         (format!(r##"<defs><foreignObject><div>word</div></foreignObject></defs><pattern id="p">{rect}</pattern><symbol>{rect}</symbol>{rect}"##), vec![]),
         (format!(r#"<g word-spacing="2">{rect}</g>"#), vec![]),
+        (r#"<text y="15" word-spacing="normal/**/">word</text>"#.to_string(), vec![]),
         (r#"<text y="15" letter-spacing="0em" font-variant="normal">word</text>"#.to_string(), vec![]),
         (r##"<rect width="9" height="9" filter="url(#none)" clip-path="none"/>"##.to_string(), vec![]),
         (format!("<style>g:hover rect{{fill:red}} .a .b{{fill:red}} g rect{{cursor:pointer}}</style><g>{rect}</g>"), vec![]),
@@ -4001,4 +4002,9 @@ fn chains_of_clips_are_scaled_by_the_exact_box_as_in_chromium() {
 #[test]
 fn units_of_a_flat_box_and_of_a_blur_are_those_of_chromium() {
     every_channel_is_within(2, "box-units");
+}
+
+#[test]
+fn attributes_end_where_they_do_in_chromium() {
+    every_channel_is_within(4, "attribute-ends");
 }

@@ -1,4 +1,4 @@
-use super::cost;
+use super::{cost, syntax, unread};
 use crate::github::html::{self, Node, NodeId, Tree};
 use crate::limits::{LimitError, Limits};
 use crate::paint::images::ImageError;
@@ -217,7 +217,14 @@ fn read(node: roxmltree::Node) -> Node {
     attrs.sort_by_key(|a| a.namespace().is_some());
     let attrs = attrs
         .iter()
-        .map(|a| (name_of(a), a.value().to_string()))
+        .map(|a| {
+            let name = name_of(a);
+            let value = match unread::is_css(&name) {
+                true => syntax::closed(a.value()).into_owned(),
+                false => a.value().to_string(),
+            };
+            (name, value)
+        })
         .collect();
     Node::Element { name, attrs }
 }

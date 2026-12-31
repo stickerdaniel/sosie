@@ -54,7 +54,8 @@ pub(super) fn closed(css: &str) -> Cow<'_, str> {
             let end = css[at + 2..].find("*/");
             at = end.map_or(bytes.len(), |end| at + 2 + end + 2);
             from = at;
-            if word_goes_on(out.as_bytes()) && bytes.get(at).is_some_and(in_word) {
+            let apart = |byte: &u8| in_word(byte) || b"(%".contains(byte);
+            if word_goes_on(out.as_bytes()) && bytes.get(at).is_some_and(apart) {
                 out.push(' ');
             }
         } else {

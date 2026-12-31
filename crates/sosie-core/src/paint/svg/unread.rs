@@ -156,6 +156,12 @@ pub(super) fn property(name: &str) -> &str {
     }
 }
 
+pub(super) fn is_css(attribute: &str) -> bool {
+    let unread = UNREAD.iter().any(|u| u.attribute && u.name == attribute);
+    let read = LENGTHS.contains(&attribute) || style::presentation(attribute).is_some();
+    attribute == "style" || unread || read
+}
+
 pub(super) fn function(value: &str) -> bool {
     FUNCTIONS.iter().any(|f| value.contains(f))
 }

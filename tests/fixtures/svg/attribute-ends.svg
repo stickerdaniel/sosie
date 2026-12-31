@@ -1,0 +1,139 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="300" height="198">
+  <linearGradient id="g"><stop stop-color="#1a7f37"/></linearGradient>
+  <clipPath id="c"><circle cx="10" cy="9" r="6"/></clipPath>
+  <mask id="m"><circle cx="10" cy="9" r="6" fill="#fff"/></mask>
+  <filter id="f"><feGaussianBlur stdDeviation="2"/></filter>
+  <style>@media all and/**/(prefers-color-scheme:light){.m1{fill:#1a7f37}}.m2{fill:rgb/**/(26 127 55)}</style>
+  <defs><path id="u" d="M0 0h9v9H0z" fill="#8250df"/></defs>
+  <g transform="translate(0 0)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="#1a7f37/**/"/></g>
+  <g transform="translate(20 0)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="/**/#1a7f37"/></g>
+  <g transform="translate(40 0)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="/* a */ #1a7f37 /* b */"/></g>
+  <g transform="translate(60 0)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="rgb(26 127/**/55)"/></g>
+  <g transform="translate(80 0)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="rgb(26/**/127/**/55)"/></g>
+  <g transform="translate(100 0)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="rgb(26 127 55"/></g>
+  <g transform="translate(120 0)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="rgb(26,127,55/**/"/></g>
+  <g transform="translate(140 0)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="rgb(/**/26 127 55)"/></g>
+  <g transform="translate(160 0)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="rgb/**/(26 127 55)"/></g>
+  <g transform="translate(180 0)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="#1a7f37;"/></g>
+  <g transform="translate(200 0)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="#1a/**/7f37"/></g>
+  <g transform="translate(220 0)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="gre/**/en"/></g>
+  <g transform="translate(240 0)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="green/**/"/></g>
+  <g transform="translate(260 0)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="green/*"/></g>
+  <g transform="translate(0 18)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="/*green*/"/></g>
+  <g transform="translate(20 18)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="green/**/red"/></g>
+  <g transform="translate(40 18)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="hsl(136 66% 30"/></g>
+  <g transform="translate(60 18)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="url(#g)/**/"/></g>
+  <g transform="translate(80 18)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="/**/url(#g)"/></g>
+  <g transform="translate(100 18)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="url(#g/**/)"/></g>
+  <g transform="translate(120 18)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="url(#g"/></g>
+  <g transform="translate(140 18)" fill="#cf222e"><path d="M2 2h16v14H2z" fill='url("#g"'/></g>
+  <g transform="translate(160 18)" fill="#cf222e"><path d="M2 2h16v14H2z" fill='url("#g'/></g>
+  <g transform="translate(180 18)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="url( #g )/**/ #0969da"/></g>
+  <g transform="translate(200 18)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="url(#none)/**/green"/></g>
+  <g transform="translate(220 18)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="url(#none) green/**/"/></g>
+  <g transform="translate(240 18)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="url(/**/#g)"/></g>
+  <g transform="translate(260 18)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="var(--x,green)"/></g>
+  <g transform="translate(0 36)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="var(--x,/**/green)"/></g>
+  <g transform="translate(20 36)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="var(--x,green"/></g>
+  <g transform="translate(40 36)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="var(--x,rgb(26 127 55"/></g>
+  <g transform="translate(60 36)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="var(--x/**/,green)"/></g>
+  <g transform="translate(80 36)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="currentColor/**/"/></g>
+  <g transform="translate(100 36)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="none/**/"/></g>
+  <g transform="translate(120 36)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="inherit/**/"/></g>
+  <g transform="translate(140 36)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="#1a7f37)"/></g>
+  <g transform="translate(160 36)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="(#1a7f37"/></g>
+  <g transform="translate(180 36)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="#1a7f37 !important"/></g>
+  <g transform="translate(200 36)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="#1a7f37/**/!important"/></g>
+  <g transform="translate(220 36)" fill="#cf222e"><path d="M2 2h16v14H2z" fill='"green'/></g>
+  <g transform="translate(240 36)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="green\"/></g>
+  <g transform="translate(260 36)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="#1a7f37]"/></g>
+  <g transform="translate(0 54)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="{green}"/></g>
+  <g transform="translate(20 54)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="&lt;!--green"/></g>
+  <g transform="translate(40 54)" fill="#cf222e"><path d="M3 9h14" stroke="#0969da" fill="none" stroke-width="8/**/"/></g>
+  <g transform="translate(60 54)" fill="#cf222e"><path d="M3 9h14" stroke="#0969da" fill="none" stroke-width="/**/8"/></g>
+  <g transform="translate(80 54)" fill="#cf222e"><path d="M3 9h14" stroke="#0969da" fill="none" stroke-width="8/**/px"/></g>
+  <g transform="translate(100 54)" fill="#cf222e"><path d="M3 9h14" stroke="#0969da" fill="none" stroke-width="calc(4px + 4px"/></g>
+  <g transform="translate(120 54)" fill="#cf222e"><path d="M3 9h14" stroke="#0969da" fill="none" stroke-width="calc(4px + 4px)/**/"/></g>
+  <g transform="translate(140 54)" fill="#cf222e"><path d="M3 9h14" stroke="#0969da" fill="none" stroke-width="max(8px"/></g>
+  <g transform="translate(160 54)" fill="#cf222e"><path d="M3 9h14" stroke="#0969da" fill="none" stroke-width="8px/**/"/></g>
+  <g transform="translate(180 54)" fill="#cf222e"><path d="M3 9h14" stroke="#0969da" fill="none" stroke-width="8/**/%"/></g>
+  <g transform="translate(200 54)" fill="#cf222e"><path d="M3 9h14" stroke="#0969da" fill="none" stroke-width="4" stroke-dasharray="4/**/2"/></g>
+  <g transform="translate(220 54)" fill="#cf222e"><path d="M3 9h14" stroke="#0969da" fill="none" stroke-width="4" stroke-dasharray="4 2/**/"/></g>
+  <g transform="translate(240 54)" fill="#cf222e"><path d="M3 9h14" stroke="#0969da" fill="none" stroke-width="4" stroke-dasharray="4/**/,2"/></g>
+  <g transform="translate(260 54)" fill="#cf222e"><path d="M3 9h14" stroke="#0969da" fill="none" stroke-width="4" stroke-dasharray="calc(1px + 2px"/></g>
+  <g transform="translate(0 72)" fill="#cf222e"><path d="M3 9h14" stroke="#0969da" fill="none" stroke-width="4" stroke-dasharray="none/**/"/></g>
+  <g transform="translate(20 72)" fill="#cf222e"><path d="M3 9h14" stroke="#0969da" fill="none" stroke-width="4" stroke-dashoffset="2/**/" stroke-dasharray="4 2"/></g>
+  <g transform="translate(40 72)" fill="#cf222e"><path d="M3 9h14" stroke="#0969da" fill="none" stroke-width="4" stroke-linecap="round/**/"/></g>
+  <g transform="translate(60 72)" fill="#cf222e"><path d="M3 9h14" stroke="#0969da" fill="none" stroke-width="4" stroke-linecap="/**/square"/></g>
+  <g transform="translate(80 72)" fill="#cf222e"><path d="M3 9h14" stroke="#0969da" fill="none" stroke-width="4" stroke-opacity=".3/**/"/></g>
+  <g transform="translate(100 72)" fill="#cf222e"><path d="M3 9h14" stroke="#0969da" fill="none" stroke-width="4" stroke-opacity="/**/30%"/></g>
+  <g transform="translate(120 72)" fill="#cf222e"><path d="M3 9h14" stroke="#0969da" fill="none" stroke-width="4" opacity=".3/**/"/></g>
+  <g transform="translate(140 72)" fill="#cf222e"><path d="M3 9h14" stroke="#0969da" fill="none" stroke-width="4" visibility="hidden/**/"/></g>
+  <g transform="translate(160 72)" fill="#cf222e"><path d="M3 9h14" stroke="#0969da" fill="none" stroke-width="4" display="none/**/"/></g>
+  <g transform="translate(180 72)" fill="#cf222e"><path d="M3 9h14" stroke="#0969da" fill="none" stroke-width="4" display="/**/none"/></g>
+  <g transform="translate(200 72)" fill="#cf222e"><path d="M3 9h14" stroke="#1a7f37/**/" fill="none" stroke-width="4"/></g>
+  <g transform="translate(220 72)" fill="#cf222e"><path d="M10 2L15 16L2 7H18L5 16z" fill="#8250df" fill-rule="evenodd/**/"/></g>
+  <g transform="translate(240 72)" fill="#cf222e"><path d="M10 2L15 16L2 7H18L5 16z" fill="#8250df" fill-rule="/**/evenodd"/></g>
+  <g transform="translate(260 72)" fill="#cf222e"><path d="M10 2L15 16L2 7H18L5 16z" fill="#8250df" fill-rule="even/**/odd"/></g>
+  <g transform="translate(0 90)" fill="#cf222e"><path d="M4 15L10 5L16 15" fill="none" stroke="#0969da" stroke-width="5" stroke-linejoin="round/**/"/></g>
+  <g transform="translate(20 90)" fill="#cf222e"><path d="M4 15L10 5L16 15" fill="none" stroke="#0969da" stroke-width="5" stroke-linejoin="/**/bevel"/></g>
+  <g transform="translate(40 90)" fill="#cf222e"><path d="M4 15L10 5L16 15" fill="none" stroke="#0969da" stroke-width="3" stroke-miterlimit="1/**/"/></g>
+  <g transform="translate(60 90)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="#8250df" stroke="#0969da" stroke-width="4" paint-order="stroke/**/"/></g>
+  <g transform="translate(80 90)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="#8250df" stroke="#0969da" stroke-width="4" paint-order="fill/**/stroke"/></g>
+  <g transform="translate(100 90)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="#8250df" clip-path="url(#c)/**/"/></g>
+  <g transform="translate(120 90)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="#8250df" clip-path="/**/url(#c)"/></g>
+  <g transform="translate(140 90)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="#8250df" clip-path="url(#c"/></g>
+  <g transform="translate(160 90)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="#8250df" clip-path="url(#c/**/)"/></g>
+  <g transform="translate(180 90)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="#8250df" mask="url(#m)/**/"/></g>
+  <g transform="translate(200 90)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="#8250df" mask="url(#m"/></g>
+  <g transform="translate(220 90)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="#8250df" filter="url(#f)/**/"/></g>
+  <g transform="translate(240 90)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="#8250df" filter="url(#f"/></g>
+  <g transform="translate(260 90)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="#8250df" filter='/**/url("#f"'/></g>
+  <g transform="translate(0 108)" fill="#cf222e"><text font-family="DejaVu Sans" x="2" y="14" font-size="12px/**/">Ab</text></g>
+  <g transform="translate(20 108)" fill="#cf222e"><text font-family="DejaVu Sans" x="2" y="14" font-size="/**/12px">Ab</text></g>
+  <g transform="translate(40 108)" fill="#cf222e"><text font-family="DejaVu Sans" x="2" y="14" font-size="12/**/px">Ab</text></g>
+  <g transform="translate(60 108)" fill="#cf222e"><text font-family="DejaVu Sans" x="2" y="14" font-size="calc(6px + 6px">Ab</text></g>
+  <g transform="translate(80 108)" fill="#cf222e"><text x="8" y="14" font-size="9" text-anchor="middle/**/">Ab</text></g>
+  <g transform="translate(100 108)" fill="#cf222e"><text x="8" y="14" font-size="9" font-weight="bold/**/">Ab</text></g>
+  <g transform="translate(120 108)" fill="#cf222e"><text x="8" y="14" font-size="9" font-style="italic/**/">Ab</text></g>
+  <g transform="translate(140 108)" fill="#cf222e"><text x="8" y="14" font-size="9" letter-spacing="4px/**/">Ab</text></g>
+  <g transform="translate(160 108)" fill="#cf222e"><text x="8" y="14" font-size="9" font-family="monospace/**/">Ab</text></g>
+  <g transform="translate(180 108)" fill="#cf222e"><text x="8" y="14" font-size="9" dominant-baseline="middle/**/">Ab</text></g>
+  <g transform="translate(200 108)" fill="#cf222e"><text x="8" y="14" font-size="9" direction="rtl/**/">Ab</text></g>
+  <g transform="translate(220 108)" fill="#cf222e"><rect fill="#8250df" x="4/**/" y="2" width="9" height="9"/></g>
+  <g transform="translate(240 108)" fill="#cf222e"><rect fill="#8250df" x="4" y="/**/2" width="9" height="9"/></g>
+  <g transform="translate(260 108)" fill="#cf222e"><rect fill="#8250df" x="4" y="2" width="9/**/" height="9"/></g>
+  <g transform="translate(0 126)" fill="#cf222e"><rect fill="#8250df" x="4" y="2" width="calc(4px + 5px" height="9"/></g>
+  <g transform="translate(20 126)" fill="#cf222e"><rect fill="#8250df" x="4" y="2" width="9" height="9/**/px"/></g>
+  <g transform="translate(40 126)" fill="#cf222e"><rect fill="#8250df" x="4" y="2" width="12" height="12" rx="4/**/"/></g>
+  <g transform="translate(60 126)" fill="#cf222e"><rect fill="#8250df" x="4" y="2" width="12" height="12" rx="/**/4/**/"/></g>
+  <g transform="translate(80 126)" fill="#cf222e"><rect fill="#8250df" x="4" y="2" width="12;" height="12"/></g>
+  <g transform="translate(100 126)" fill="#cf222e"><circle cx="10" cy="9" r="6/**/" fill="#8250df"/></g>
+  <g transform="translate(120 126)" fill="#cf222e"><circle cx="10" cy="9" r="calc(3px + 3px" fill="#8250df"/></g>
+  <g transform="translate(140 126)" fill="#cf222e"><circle cx="10/**/" cy="9" r="6" fill="#8250df"/></g>
+  <g transform="translate(160 126)" fill="#cf222e"><line x1="3/**/" y1="3" x2="17/**/" y2="15" stroke="#0969da" stroke-width="3"/></g>
+  <g transform="translate(180 126)" fill="#cf222e"><text x="2/**/ 11/**/" y="14" font-size="9">Ab</text></g>
+  <g transform="translate(200 126)" fill="#cf222e"><text x="2" y="14" dx="3/**/" font-size="9">Ab</text></g>
+  <g transform="translate(220 126)" fill="#cf222e"><text x="2,/**/11" y="14" font-size="9">Ab</text></g>
+  <g transform="translate(240 126)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="#8250df" transform="translate(4)/**/"/></g>
+  <g transform="translate(260 126)" fill="#cf222e"><path d="M2 2h16v14H2z" fill="#8250df" transform="translate(4"/></g>
+  <g transform="translate(0 144)" fill="#cf222e"><path d="M2 2h16v14H2z/**/" fill="#8250df"/></g>
+  <g transform="translate(20 144)" fill="#cf222e"><polygon points="2,2 18,2/**/ 10,16" fill="#8250df"/></g>
+  <g transform="translate(40 144)" fill="#cf222e"><svg x="2" y="2" width="16" height="14" viewBox="0 0 8 7/**/"><path d="M0 0h8v7H0z" fill="#8250df"/></svg></g>
+  <g transform="translate(60 144)" fill="#cf222e"><svg x="2/**/" y="2" width="8/**/" height="8"><path d="M0 0h20v20H0z" fill="#8250df"/></svg></g>
+  <g transform="translate(80 144)" fill="#cf222e"><use href="#u" x="5/**/" y="3"/></g>
+  <g transform="translate(100 144)" fill="#cf222e"><linearGradient id="s0"><stop offset="0" stop-color="#cf222e"/><stop offset=".5/**/" stop-color="#1a7f37"/></linearGradient><path d="M2 2h16v14H2z" fill="url(#s0)"/></g>
+  <g transform="translate(120 144)" fill="#cf222e"><linearGradient id="s1"><stop offset="0" stop-color="#cf222e"/><stop offset=".5" stop-color="#1a7f37/**/"/></linearGradient><path d="M2 2h16v14H2z" fill="url(#s1)"/></g>
+  <g transform="translate(140 144)" fill="#cf222e"><linearGradient id="s2"><stop offset="0" stop-color="#cf222e"/><stop offset=".5" stop-color="rgb(26 127 55"/></linearGradient><path d="M2 2h16v14H2z" fill="url(#s2)"/></g>
+  <g transform="translate(160 144)" fill="#cf222e"><linearGradient id="s9"><stop offset="0" stop-color="#cf222e"/><stop offset="1" stop-color="#1a7f37" stop-opacity=".2/**/"/></linearGradient><path d="M2 2h16v14H2z" fill="url(#s9)"/></g>
+  <g transform="translate(180 144)" fill="#cf222e"><linearGradient id="s8" x2="50%/**/"><stop offset="0" stop-color="#cf222e"/><stop offset="1" stop-color="#1a7f37"/></linearGradient><path d="M2 2h16v14H2z" fill="url(#s8)"/></g>
+  <g transform="translate(200 144)" fill="#cf222e"><svg width="20" height="18" overflow="visible/**/"><path d="M12 9h12v5H12z" fill="#8250df"/></svg></g>
+  <g transform="translate(220 144)" fill="#cf222e"><radialGradient id="r1" fx="30%/**/"><stop stop-color="#cf222e"/><stop offset="1" stop-color="#1a7f37"/></radialGradient><path d="M2 2h16v14H2z" fill="url(#r1)"/></g>
+  <g transform="translate(240 144)" fill="#cf222e"><g color="#1a7f37/**/"><path d="M2 2h16v14H2z" fill="currentColor"/></g></g>
+  <g transform="translate(260 144)" fill="#cf222e"><path d="M2.4 2.4h15v13H2.4z" fill="#8250df" shape-rendering="crispEdges/**/"/></g>
+  <g transform="translate(0 162)" fill="#cf222e"><path d="M2 2h16v14H2z" style="fill:rgb/**/(26 127 55)"/></g>
+  <g transform="translate(20 162)" fill="#cf222e"><path d="M2 2h16v14H2z" style="fill:rgb(26 127/**/55"/></g>
+  <g transform="translate(40 162)" fill="#cf222e"><path d="M2 2h16v14H2z" style="fill:#1a7f37/**/"/></g>
+  <g transform="translate(60 162)" fill="#cf222e"><path d="M2 2h16v14H2z" class="m1"/></g>
+  <g transform="translate(80 162)" fill="#cf222e"><path d="M2 2h16v14H2z" class="m2"/></g>
+</svg>

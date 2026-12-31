@@ -1163,6 +1163,46 @@ fn a_smaller_jpeg_has_the_pixels_of_chromium() {
 }
 
 #[test]
+fn a_cut_jpeg_has_the_rows_of_chromium() {
+    let fonts = all_fonts();
+    let chromium = decode_png(&read("tests/fixtures/images/arrived-chromium.png"));
+    let cuts = [
+        ("blocks", 1982, 1),
+        ("blocks", 2536, 1),
+        ("blocks", 4225, 1),
+        ("planes", 3229, 1),
+        ("scans", 500, 1),
+        ("scans", 1091, 10),
+        ("scans", 4316, 10),
+        ("scans", 2000, 10),
+    ];
+    let mut off = Vec::new();
+    for (row, (name, end, levels)) in cuts.into_iter().enumerate() {
+        let photo = read(&format!("tests/fixtures/images/{name}.jpg"));
+        for (width, height, left) in [(80, 48, 0), (40, 24, 80), (20, 12, 120), (10, 6, 140)] {
+            let size = format!(r#"width="{width}" height="{height}""#);
+            let image = shown(&fonts, &size, photo[..end].to_vec());
+            let most = levels_off(&fonts, &image, &chromium, (left * 2, row as u32 * 96));
+            if most > levels {
+                off.push((name, end, width, most));
+            }
+        }
+    }
+    assert_eq!(off, []);
+}
+
+#[test]
+fn a_cut_jpeg_with_a_second_frame_is_decoded() {
+    let photo = read("tests/fixtures/images/blocks.jpg");
+    let at = photo.windows(2).position(|m| m == [0xff, 0xc0]).unwrap();
+    let mut taller = photo[at..at + 19].to_vec();
+    taller[5] = 40;
+    let cut = [&photo[..at + 19], &taller, &photo[at + 19..2536]].concat();
+    let decoded = decode_media(&cut, &Limits::default());
+    assert!(decoded.is_err() || decoded.is_ok_and(|image| image.height == 96));
+}
+
+#[test]
 fn a_part_of_a_jpeg_has_the_pixels_of_the_whole_photo() {
     let fonts = all_fonts();
     let jpeg = read("tests/fixtures/images/blocks.jpg");

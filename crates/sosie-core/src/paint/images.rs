@@ -1,3 +1,4 @@
+use super::arrived::Arrived;
 use super::profile::{Chunks, Pixels, Profile};
 use super::rows::{collect, packed, Cut, Halved, Rows, Scaled, Turned, Whole};
 use super::sampler::{blend, blend_level, level_taps, taps, Upright};
@@ -550,6 +551,14 @@ fn jpeg_at(
 ) -> Result<Bitmap, ImageError> {
     let (mut decoder, width, height) = jpeg_header(bytes, limits)?;
     let whole = (width, height);
+    let arrived = Arrived::of(bytes, whole);
+    let read = arrived
+        .as_ref()
+        .map_or(bytes, |arrived| arrived.read(bytes));
+    if read.len() < bytes.len() {
+        (decoder, _, _) = jpeg_header(read, limits)?;
+    }
+    let bytes = read;
     let smaller = level(whole).and_then(|to| Some((to, jpeg_scale(&mut decoder, whole, to)?)));
     let (width, height) = smaller.map_or(whole, |(level, _)| level);
     let (profile, _) = jpeg_profile(&decoder);
@@ -576,6 +585,11 @@ fn jpeg_at(
         )));
     }
     profile.convert(&mut rgba);
+    if let Some(arrived) = arrived {
+        let block = 8 / smaller.map_or(1, |(_, scale)| scale.denominator() as u32);
+        let rows = arrived.rows(block).min(height);
+        rgba[rows as usize * width as usize * 4..].fill(0);
+    }
     Ok(Bitmap {
         width,
         height,

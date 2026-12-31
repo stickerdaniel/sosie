@@ -1246,17 +1246,21 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
 
 #[test]
 fn svg_text_draws_shared_marks_and_emoji_with_the_pack_it_requests() {
-    for (text, pack) in [
-        ("தமிழ்<tspan x='150'>।</tspan>", Pack::Tamil),
-        ("🚀", Pack::Emoji),
+    for (text, packs) in [
+        ("தமிழ்<tspan>।</tspan>", &[Pack::Tamil][..]),
+        (
+            "தமிழ்<tspan x='150'>।</tspan>",
+            &[Pack::Bengali, Pack::Tamil],
+        ),
+        ("🚀", &[Pack::Emoji]),
     ] {
         let svg =
             format!("<svg width='200' height='70'><text y='48' font-size='44'>{text}</text></svg>");
         let svg = svg.as_bytes();
         let preflight = Fonts::preflight();
         let fallback = image(&preflight, svg).unwrap();
-        assert_eq!(preflight.wanted(), [pack]);
-        let drawn = image(&with_packs(&[pack]), svg).unwrap();
+        assert_eq!(preflight.wanted(), packs);
+        let drawn = image(&with_packs(packs), svg).unwrap();
         assert!(drawn != fallback, "{text}");
         assert!(drawn == image(&all_fonts(), svg).unwrap(), "{text}");
     }
@@ -3868,6 +3872,26 @@ fn the_sides_of_an_image_are_as_long_as_in_chromium() {
             .geometry
             .images[0];
         assert_eq!((f64::from(r.w), f64::from(r.h)), size, "{svg} {img}");
+    }
+}
+
+#[test]
+fn a_mark_has_the_face_of_the_letters_in_its_run_in_an_svg() {
+    let fonts = all_fonts();
+    for (text, joins) in [
+        ("عربي \u{64b}عربي", true),
+        ("1\u{20dd}<tspan fill='red'>漢</tspan>", true),
+        ("1\u{20dd}<tspan x='70'>漢</tspan>", false),
+        ("1\u{20dd}<tspan font-size='20'>漢</tspan>", false),
+    ] {
+        let draw = |family: &str| {
+            let svg = format!(
+                r#"<svg width="120" height="40"><text x="60" y="25" text-anchor="middle" font-family="{family}">{text}</text></svg>"#
+            );
+            image(&fonts, svg.as_bytes()).unwrap()
+        };
+        let named = draw("Noto Sans, Noto Sans Arabic, Noto Sans CJK JP");
+        assert_eq!(draw("Noto Sans") == named, joins, "{text:?}");
     }
 }
 

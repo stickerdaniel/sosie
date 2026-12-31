@@ -412,7 +412,7 @@ fn a_broken_dark_picture_needs_the_packs_for_its_alt_text() {
 #[test]
 fn the_same_packs_cover_a_loaded_picture_and_its_wide_alt_text() {
     let mut resolved = markdown(
-        r#"<p><themed-picture><picture><img src="a.png" width="1600" style="aspect-ratio: 1 / 18" alt="हिंदी 🙂"></picture></themed-picture>।</p>"#,
+        r#"<p><themed-picture><picture><img src="a.png" width="1600" style="aspect-ratio: 1 / 18" alt="🙂 हिंदी"></picture></themed-picture>।</p>"#,
     );
     resolved.images_mut().insert(
         "a.png".into(),

@@ -271,14 +271,19 @@ fn script_pack(c: char, face: Option<&ScriptFace>) -> Option<Pack> {
 
 #[derive(Clone, Copy)]
 pub(crate) struct Around {
-    pub(crate) script: Option<Family>,
+    pub(crate) run: Run,
     pub(crate) previous: FaceId,
+}
+
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Run {
+    letter: Option<char>,
+    face: Option<FaceId>,
 }
 
 pub(crate) struct ScriptFace {
     script: icu_properties::props::Script,
     pack: Pack,
-    family: Family,
 }
 
 impl ScriptFace {
@@ -287,55 +292,40 @@ impl ScriptFace {
         let script = icu_properties::props::Script::from_icu4c_value(resolved);
         SCRIPT_FACES.iter().find(|f| f.script == script)
     }
-
-    #[allow(deprecated)]
-    pub(crate) fn family(resolved: u16) -> Option<Family> {
-        let script = icu_properties::props::Script::from_icu4c_value(resolved);
-        let cjk = || CJK_SCRIPTS.contains(&script).then_some(Family::NotoSansCjk);
-        ScriptFace::of(resolved).map(|f| f.family).or_else(cjk)
-    }
 }
 
 static SCRIPT_FACES: [ScriptFace; 8] = [
     ScriptFace {
         script: icu_properties::props::Script::Armenian,
         pack: Pack::Armenian,
-        family: Family::NotoSansArmenian,
     },
     ScriptFace {
         script: icu_properties::props::Script::Bengali,
         pack: Pack::Bengali,
-        family: Family::NotoSansBengali,
     },
     ScriptFace {
         script: icu_properties::props::Script::Devanagari,
         pack: Pack::Devanagari,
-        family: Family::NotoSansDevanagari,
     },
     ScriptFace {
         script: icu_properties::props::Script::Georgian,
         pack: Pack::Georgian,
-        family: Family::NotoSansGeorgian,
     },
     ScriptFace {
         script: icu_properties::props::Script::Khmer,
         pack: Pack::Khmer,
-        family: Family::NotoSansKhmer,
     },
     ScriptFace {
         script: icu_properties::props::Script::Lao,
         pack: Pack::Lao,
-        family: Family::NotoSansLao,
     },
     ScriptFace {
         script: icu_properties::props::Script::Tamil,
         pack: Pack::Tamil,
-        family: Family::NotoSansTamil,
     },
     ScriptFace {
         script: icu_properties::props::Script::Thai,
         pack: Pack::Thai,
-        family: Family::NotoSansThai,
     },
 ];
 
@@ -1035,6 +1025,19 @@ impl Fonts {
             .unwrap_or(0)
     }
 
+    pub(crate) fn run(&self, text: &str) -> Run {
+        let letter = first_letter(text);
+        let face = letter.and_then(|c| self.fallback(c));
+        Run { letter, face }
+    }
+
+    fn fallback(&self, c: char) -> Option<FaceId> {
+        SYSTEM_FALLBACK
+            .iter()
+            .filter_map(|&family| self.matching(family, 400, false))
+            .find(|&id| self.expect(id).covers_text(c))
+    }
+
     pub(crate) fn select(
         &self,
         primary: FaceId,
@@ -1044,7 +1047,7 @@ impl Fonts {
         cluster: &str,
         around: Around,
     ) -> FaceId {
-        let Around { script, previous } = around;
+        let Around { run, previous } = around;
         if emoji_prefix(cluster).is_some() {
             if let Some(e) = self.matching(Family::NotoColorEmoji, 400, false) {
                 return e;
@@ -1079,28 +1082,22 @@ impl Fonts {
         if let Some(id) = named {
             return id;
         }
-        let regular = |&family: &Family| self.matching(family, 400, false);
-        let covering = |family: Family| regular(&family).filter(|&id| covers(id));
-        let (own, last) = match script {
-            Some(Family::NotoSansCjk) => (None, script),
-            _ => (script, None),
-        };
-        let first = || {
-            let base = fallback_base(cluster);
-            let id = SYSTEM_FALLBACK
-                .iter()
-                .filter_map(regular)
-                .find(|&id| self.expect(id).covers_text(base))?;
+        let fitting = |id: FaceId| {
             let whole = SPECS[id as usize].family == Family::NotoSansCjkCore && !covers(id);
             let id = if whole {
-                regular(&Family::NotoSansCjk)?
+                self.matching(Family::NotoSansCjk, 400, false)?
             } else {
                 id
             };
             covers(id).then_some(id)
         };
-        (own.and_then(covering).or_else(first))
-            .or_else(|| last.and_then(covering))
+        let base = cluster.chars().next();
+        if run.letter.is_none() {
+            let pack = base.and_then(|c| script_pack(c, None));
+            pack.into_iter().for_each(|pack| self.mark(pack));
+        }
+        (run.face.and_then(fitting))
+            .or_else(|| base.and_then(|c| self.fallback(c)).and_then(fitting))
             .map_or(primary, drawn)
     }
 }
@@ -1112,12 +1109,11 @@ pub(crate) fn styled(id: FaceId, weight: u16, italic: bool) -> FaceId {
     id | if bold { SYNTHETIC_BOLD } else { 0 } | if slant { SYNTHETIC_SLANT } else { 0 }
 }
 
-fn fallback_base(cluster: &str) -> char {
+fn first_letter(text: &str) -> Option<char> {
     use icu_properties::props::Script;
     let scripts = icu_properties::CodePointMapData::<Script>::new();
-    let definite = |&c: &char| !matches!(scripts.get(c), Script::Common | Script::Inherited);
-    let first = cluster.chars().next().unwrap_or('\0');
-    cluster.chars().skip(1).find(definite).unwrap_or(first)
+    let shared = |c: &char| matches!(scripts.get(*c), Script::Common | Script::Inherited);
+    text.chars().find(|c| !shared(c))
 }
 
 fn closest(
@@ -1524,7 +1520,7 @@ mod tests {
                 false,
                 text,
                 Around {
-                    script: None,
+                    run: Run::default(),
                     previous: primary,
                 },
             ));
@@ -1587,7 +1583,7 @@ mod tests {
                         false,
                         &row.text,
                         Around {
-                            script: None,
+                            run: Run::default(),
                             previous: primary,
                         },
                     ))
@@ -1595,93 +1591,6 @@ mod tests {
                 assert_eq!(drawn, want, "{:?} in {} with {label}", row.text, row.stack);
             }
         }
-    }
-
-    fn family_name(family: Family) -> String {
-        match family {
-            Family::NotoSans => "Noto Sans".into(),
-            Family::LiberationMono => "Liberation Mono".into(),
-            Family::NotoColorEmoji => "Noto Color Emoji".into(),
-            Family::NotoSansCjk => "Noto Sans CJK JP".into(),
-            other => SCRIPT_FACES
-                .iter()
-                .map(|f| f.family)
-                .chain([Family::NotoSansArabic, Family::NotoSansHebrew])
-                .find(|&f| f == other)
-                .map(|f| {
-                    let spec = SPECS.iter().find(|s| s.family == f).unwrap();
-                    let stem = spec.file.trim_end_matches("-Regular.ttf");
-                    format!("Noto Sans {}", &stem["NotoSans".len()..])
-                })
-                .unwrap(),
-        }
-    }
-
-    fn drawn_families(fonts: &Fonts, stack: &FamilyList, text: &str) -> Vec<String> {
-        let resolved = crate::script::resolve(text);
-        let primary = fonts.primary(stack, 400, false);
-        let bounds = crate::linebreak::grapheme_boundaries(text);
-        let mut previous = primary;
-        let mut drawn: Vec<String> = bounds
-            .windows(2)
-            .map(|w| {
-                let cluster = &text[w[0]..w[1]];
-                let face = if cluster == " " {
-                    primary
-                } else {
-                    let script = ScriptFace::family(resolved[w[0]]);
-                    fonts.select(
-                        primary,
-                        stack,
-                        400,
-                        false,
-                        cluster,
-                        Around { script, previous },
-                    )
-                };
-                previous = face;
-                family_name(fonts.expect(face).family())
-            })
-            .collect();
-        drawn.sort();
-        drawn.dedup();
-        drawn
-    }
-
-    #[test]
-    fn script_text_draws_in_the_faces_chromium_draws_with_the_packs_it_requests() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/script-faces.json");
-        let measured: Measured = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
-        let all = pinned_fonts();
-        let mut by_packs: std::collections::HashMap<Vec<Pack>, Fonts> = Default::default();
-        let mut wrong = Vec::new();
-        for row in &measured.rows {
-            let stack = FamilyList::parse(if row.stack == "sans" {
-                &measured.sans
-            } else {
-                &measured.mono
-            });
-            let packs = Pack::needed_by(&row.text);
-            let only = by_packs
-                .entry(packs.clone())
-                .or_insert_with(|| fonts_of(&packs));
-            for (fonts, label) in [(&all, "all packs"), (&*only, "its packs")] {
-                let drawn = drawn_families(fonts, &stack, &row.text);
-                if drawn != row.families {
-                    wrong.push(format!(
-                        "{:?} {} with {label}: sosie {drawn:?}, chromium {:?}",
-                        row.text, row.stack, row.families
-                    ));
-                }
-            }
-        }
-        assert!(
-            wrong.is_empty(),
-            "{} of {} rows differ:\n{}",
-            wrong.len(),
-            measured.rows.len() * 2,
-            wrong.join("\n")
-        );
     }
 
     #[test]
@@ -1693,7 +1602,8 @@ mod tests {
         let tables: Vec<(Pack, Vec<RangeInclusive<char>>)> = SCRIPT_FACES
             .iter()
             .map(|face| {
-                let own = fonts.expect(fonts.matching(face.family, 400, false).unwrap());
+                let spec = SPECS.iter().find(|spec| spec.pack == face.pack).unwrap();
+                let own = fonts.expect(fonts.matching(spec.family, 400, false).unwrap());
                 let mut ranges: Vec<RangeInclusive<char>> = Vec::new();
                 for c in own
                     .font_ref()

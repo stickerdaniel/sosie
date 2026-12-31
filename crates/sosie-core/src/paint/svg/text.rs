@@ -6,7 +6,8 @@ use super::track::Track;
 use super::transform::{Length, Space};
 use super::{path, pen};
 use crate::fonts::{
-    effective_size, fake_bold, Around, Face, FaceId, FamilyList, ScriptFace, Synthetic, EMBEDDED,
+    effective_size, emoji_prefix, fake_bold, Around, Face, FaceId, FamilyList, Run, Synthetic,
+    EMBEDDED,
 };
 use crate::github::html::{Node, NodeId};
 use crate::paint::curve::Figure;
@@ -554,9 +555,12 @@ impl<'a> Renderer<'a> {
         let mut rises = vec![Rise::default(); styles.len()];
         let mut previous = None;
         let mut stack: Option<(usize, Rc<FamilyList>, FaceId, Vec<FaceId>)> = None;
-        for bounds in linebreak::grapheme_boundaries(&text).windows(2) {
-            let start = bounds[0];
-            let cluster = &text[start..bounds[1]];
+        let bounds = linebreak::grapheme_boundaries(&text);
+        let mut run_end = 0;
+        let mut run = Run::default();
+        for (at, pair) in bounds.windows(2).enumerate() {
+            let start = pair[0];
+            let cluster = &text[start..pair[1]];
             let index = chars[selected.len()].style;
             let st = &styles[index];
             if !matches!(stack, Some((i, ..)) if i == index) {
@@ -581,6 +585,25 @@ impl<'a> Renderer<'a> {
             } else if cluster == " " {
                 *primary
             } else {
+                if start >= run_end {
+                    let from = selected.len();
+                    let mut k = from;
+                    let mut last = index;
+                    let clusters = bounds[at..].windows(2).take_while(|w| {
+                        let (ch, cluster) = (&chars[k], &text[w[0]..w[1]]);
+                        let ends = ch.chunk || emoji_prefix(cluster).is_some();
+                        let same = (ch.style == last
+                            || styles[ch.style].has_font_of(&styles[last]))
+                            && levels[k].own == levels[from].own
+                            && scripts[w[0]] == code
+                            && (k == from || !ends);
+                        k += cluster.chars().count();
+                        last = ch.style;
+                        same
+                    });
+                    run_end = clusters.last().map_or(start, |w| w[1]);
+                    run = self.fonts.run(&text[start..run_end]);
+                }
                 self.fonts.select(
                     *primary,
                     families,
@@ -588,7 +611,7 @@ impl<'a> Renderer<'a> {
                     st.italic,
                     cluster,
                     Around {
-                        script: ScriptFace::family(code),
+                        run,
                         previous: previous.unwrap_or(*primary),
                     },
                 )

@@ -31,6 +31,9 @@ const TEXTS = [
   ...SHARING,
   "\u064babc",
   "\u064bعربي",
+  "عربي \u064b",
+  "عربي \u064bعربي",
+  "عربي \u0670عربي",
 ];
 
 const [output] = process.argv.slice(2);

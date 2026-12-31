@@ -40,24 +40,21 @@ fn style(family: &str, weight: u16, italic: bool) -> TextStyle {
 }
 
 fn faces(fonts: &Fonts, text: &str, style: TextStyle) -> Vec<&'static str> {
+    let text = text.to_string();
+    faces_of(fonts, &[Inline::Text { text, style }])
+}
+
+fn faces_of(fonts: &Fonts, inlines: &[Inline]) -> Vec<&'static str> {
     let para = Paragraph {
         width: 400.0,
-        strut: style.clone(),
+        strut: style(SANS, 400, false),
         overflow_wrap: OverflowWrap::Anywhere,
         word_break: WordBreak::Normal,
-        direction: Direction::Auto,
+        direction: Direction::Ltr,
         dpr: 1.0,
         advances: Advances::Exact,
     };
-    let t = layout(
-        fonts,
-        &para,
-        &[Inline::Text {
-            text: text.to_string(),
-            style,
-        }],
-    )
-    .unwrap_or_else(|e| panic!("{e}"));
+    let t = layout(fonts, &para, inlines).unwrap_or_else(|e| panic!("{e}"));
     let mut list = DisplayList::new(400.0, 100.0, hex("#ffffff"));
     t.paint(&mut list, 0.0, 0.0);
     let mut out: Vec<&'static str> = list
@@ -666,6 +663,85 @@ fn a_marked_character_has_chromiums_faces_and_width_whatever_another_text_loads(
         }
     }
     assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+#[derive(Deserialize)]
+struct ScriptRow {
+    text: String,
+    stack: String,
+    families: Vec<String>,
+}
+
+#[derive(Deserialize)]
+struct ScriptFaces {
+    rows: Vec<ScriptRow>,
+}
+
+#[test]
+fn script_text_has_chromiums_faces_with_the_packs_it_requests() {
+    let all = all_fonts();
+    let mut requested = std::collections::HashMap::new();
+    let mut wrong = Vec::new();
+    let captured: ScriptFaces = json("crates/sosie-core/tests/script-faces.json");
+    for row in &captured.rows {
+        let stack = if row.stack == "mono" { MONO } else { SANS };
+        let packs = Pack::needed_by(&row.text);
+        let needed = requested
+            .entry(packs.clone())
+            .or_insert_with(|| with_packs(&packs));
+        let chromium: Vec<String> = row.families.iter().map(|f| f.replace(' ', "")).collect();
+        for (fonts, loaded) in [(&*needed, "needed"), (&all, "all")] {
+            let drawn: Vec<String> = postscript_names(fonts, &row.text, style(stack, 400, false))
+                .iter()
+                .map(|name| name.trim_end_matches("-Regular").replace("jp", "JP"))
+                .collect();
+            if drawn != chromium {
+                wrong.push(format!(
+                    "{:?} in {}, {loaded} packs: {drawn:?}, chromium {chromium:?}",
+                    row.text, row.stack
+                ));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+#[test]
+fn a_run_of_one_font_has_one_fallback_face_across_elements() {
+    let all = all_fonts();
+    let plain = style(SANS, 400, false);
+    let bold = style(SANS, 700, false);
+    let mut red = plain.clone();
+    red.color = hex("#ff0000");
+    let sans = "NotoSans-Regular.ttf";
+    let cjk = "NotoSansCJK-Regular.ttc";
+    let bengali = "NotoSansBengali-Regular.ttf";
+    let tamil = "NotoSansTamil-Regular.ttf";
+    for (first, second, expected) in [
+        (("1\u{20dd}", &red), ("漢", &plain), &[cjk][..]),
+        (
+            ("1\u{20dd}", &bold),
+            ("漢", &plain),
+            &["NotoSans-Bold.ttf", cjk],
+        ),
+        (
+            ("1\u{20dd}", &plain),
+            ("🚀漢", &plain),
+            &[sans, "NotoColorEmoji.ttf", cjk],
+        ),
+        (("தமிழ்", &red), ("।", &plain), &[tamil]),
+        (("தமிழ்", &bold), ("।", &plain), &[tamil, bengali]),
+    ] {
+        let parts = [first, second].map(|(text, style)| Inline::Text {
+            text: text.to_string(),
+            style: style.clone(),
+        });
+        let preflight = Fonts::preflight();
+        faces_of(&preflight, &parts);
+        for fonts in [&with_packs(&preflight.wanted()), &all] {
+            assert_eq!(faces_of(fonts, &parts), expected, "{parts:?}");
+        }
+    }
 }
 
 #[test]

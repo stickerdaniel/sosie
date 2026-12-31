@@ -105,6 +105,14 @@ impl Outline {
         self.points.len()
     }
 
+    pub fn since(&self, mark: usize) -> &[Point] {
+        self.points.get(mark..).unwrap_or_default()
+    }
+
+    pub fn is_shut(&self) -> bool {
+        matches!(self.kinds.last(), None | Some(Kind::Close))
+    }
+
     pub fn pieces(&self) -> impl Iterator<Item = Piece> + '_ {
         let mut points = self.points.iter().copied();
         let mut weights = self.weights.iter().copied();

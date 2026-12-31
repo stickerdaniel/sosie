@@ -13,6 +13,7 @@ mod foreign;
 mod hair;
 mod layer;
 mod length;
+mod marker;
 mod moment;
 mod motion;
 mod noise;

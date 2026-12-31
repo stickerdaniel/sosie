@@ -1,3 +1,4 @@
+use super::marker::{Kind, Step};
 use super::outline::{times, Outline, Piece, NEAR};
 use super::sine::sine_cosine;
 use super::tangent::tangent;
@@ -144,15 +145,21 @@ impl<'a> Scanner<'a> {
 }
 
 pub(super) fn parse(d: &str) -> Option<Outline> {
-    read(d).map(|(outline, _)| outline)?.drawn()
+    read(d, None).map(|(outline, _)| outline)?.drawn()
+}
+
+pub(super) fn steps(d: &str) -> Vec<Step> {
+    let mut steps = Vec::new();
+    read(d, Some(&mut steps));
+    steps
 }
 
 pub(super) fn whole(d: &str) -> Option<Outline> {
-    let (outline, whole) = read(d)?;
+    let (outline, whole) = read(d, None)?;
     (whole && outline.bounds().is_some()).then_some(outline)
 }
 
-fn read(d: &str) -> Option<(Outline, bool)> {
+fn read(d: &str, mut steps: Option<&mut Vec<Step>>) -> Option<(Outline, bool)> {
     let mut sc = Scanner::of(d);
     let mut out = Outline::default();
     let (mut x, mut y) = (0.0f32, 0.0f32);
@@ -166,6 +173,12 @@ fn read(d: &str) -> Option<(Outline, bool)> {
     loop {
         let rel = cmd.is_ascii_lowercase();
         let (ox, oy) = if rel { (x, y) } else { (0.0, 0.0) };
+        let (from, mark, fresh) = (Point::from_xy(x, y), out.mark(), out.is_shut());
+        let kind = match cmd.to_ascii_uppercase() {
+            b'M' => Kind::Move,
+            b'Z' => Kind::Close,
+            _ => Kind::Draw,
+        };
         let ok = (|| -> Option<()> {
             match cmd.to_ascii_uppercase() {
                 b'M' => {
@@ -242,6 +255,14 @@ fn read(d: &str) -> Option<(Outline, bool)> {
         })();
         if ok.is_none() {
             return Some((out, false));
+        }
+        if let Some(steps) = steps.as_deref_mut() {
+            let drawn = out.since(mark + usize::from(fresh));
+            let points = match kind {
+                Kind::Draw if !drawn.is_empty() => drawn,
+                _ => &[(x, y).into()],
+            };
+            steps.push(Step::new(kind, from, points));
         }
         if cmd.eq_ignore_ascii_case(&b'Z') {
             match sc.command() {

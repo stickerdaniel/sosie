@@ -135,6 +135,8 @@ pub(super) struct Style {
     pub stroke_opacity: f32,
     pub stroke_width: Length,
     pub stroke_first: bool,
+    pub marks: [Option<Rc<str>>; 3],
+    pub marks_at: usize,
     pub cap: LineCap,
     pub join: LineJoin,
     pub miter: f32,
@@ -171,6 +173,8 @@ impl Default for Style {
             stroke_opacity: 1.0,
             stroke_width: THIN,
             stroke_first: false,
+            marks: Default::default(),
+            marks_at: 2,
             cap: LineCap::Butt,
             join: LineJoin::Miter,
             miter: 4.0,
@@ -256,8 +260,13 @@ impl Style {
         if let Some(v) = value("stroke-width").and_then(|v| stroke_width(v, &scale).ok()) {
             s.stroke_width = v;
         }
-        if let Some(first) = value("paint-order").and_then(stroke_first) {
-            s.stroke_first = first;
+        if let Some((first, marks_at)) = value("paint-order").and_then(paint_order) {
+            (s.stroke_first, s.marks_at) = (first, marks_at);
+        }
+        for (mark, name) in s.marks.iter_mut().zip(MARKS) {
+            if let Some(own) = value(name).and_then(marked) {
+                *mark = own.map(Rc::from);
+            }
         }
         if let Some(v) = value("stroke-miterlimit").and_then(number) {
             s.miter = v.max(1.0);
@@ -376,19 +385,33 @@ impl Style {
     }
 }
 
-fn stroke_first(v: &str) -> Option<bool> {
+const MARKS: [&str; 3] = ["marker-start", "marker-mid", "marker-end"];
+
+fn marked(v: &str) -> Option<Option<&str>> {
+    if ["none", "initial"]
+        .iter()
+        .any(|k| v.eq_ignore_ascii_case(k))
+    {
+        return Some(None);
+    }
+    let (target, rest) = target(v)?;
+    rest.is_empty().then(|| target.strip_prefix('#'))
+}
+
+fn paint_order(v: &str) -> Option<(bool, usize)> {
     let names: Vec<&str> = v.split_ascii_whitespace().collect();
     let place = |name: &str| names.iter().position(|n| n.eq_ignore_ascii_case(name));
     if let ([_], Some(_)) = (&names[..], place("normal")) {
-        return Some(false);
+        return Some((false, 2));
     }
     let [fill, stroke, markers] = ["fill", "stroke", "markers"].map(place);
     let known = [fill, stroke, markers].into_iter().flatten().count();
     let first = stroke.is_some_and(|stroke| fill.is_none_or(|fill| stroke < fill));
-    (known > 0 && known == names.len()).then_some(first)
+    let marks_at = markers.unwrap_or(2);
+    (known > 0 && known == names.len()).then_some((first, marks_at))
 }
 
-const PROPERTIES: [&str; 69] = [
+const PROPERTIES: [&str; 72] = [
     "alignment-baseline",
     "animation",
     "animation-composition",
@@ -424,6 +447,9 @@ const PROPERTIES: [&str; 69] = [
     "height",
     "letter-spacing",
     "line-height",
+    "marker-end",
+    "marker-mid",
+    "marker-start",
     "mask",
     "mask-type",
     "offset-anchor",
@@ -586,43 +612,57 @@ pub(super) fn declarations<'a>(
         };
         let (value, important) = importance(value);
         let prop = prop.trim().to_ascii_lowercase();
-        let (prop, value) = match prop.as_str() {
-            "background" => background(value),
-            prop => (prop, value),
+        let (names, value) = match prop.as_str() {
+            "background" => {
+                let (name, value) = background(value);
+                (vec![name], value)
+            }
+            "marker" => (MARKS.to_vec(), value),
+            prop => (vec![prop], value),
         };
-        let Some(k) = property(prop) else {
-            continue;
-        };
-        let value = match (name(k), value) {
-            ("stroke", "initial") => "none",
-            ("color", "initial") => FIRST_COLOR,
-            ("color-scheme", _) => Tone::read(value).map_or(value, |tone| tone.name()),
-            ("fill" | "stop-color", "initial") => "black",
-            _ => value,
-        };
-        let open = vars::varies(value);
-        let support = match name(k) {
-            "font" if !open && font::read(value).is_none() => Support::Invalid,
-            name => support(name, value, origin),
-        };
-        if support != Support::Invalid && !longhands(k).is_empty() {
-            let later = out.split_off(start).into_iter();
-            let stays = |d: &Decl| d.important && !important || !longhands(k).contains(&d.prop);
-            out.extend(later.filter(stays));
+        for k in names.into_iter().filter_map(property) {
+            declared(k, value, important, origin, start, out);
         }
-        let decl = Decl {
-            missing: support == Support::Missing,
-            open,
-            important,
-            ..Decl::new(k, value.to_string())
-        };
-        match out[start..].iter_mut().find(|d| d.prop == k) {
-            _ if support == Support::Invalid => {}
-            Some(slot) if slot.important && !important => {}
-            Some(slot) if decl.missing => slot.missing = true,
-            Some(slot) => *slot = decl,
-            None => out.push(decl),
-        }
+    }
+}
+
+fn declared(
+    k: u8,
+    value: &str,
+    important: bool,
+    origin: Origin,
+    start: usize,
+    out: &mut Vec<Decl>,
+) {
+    let value = match (name(k), value) {
+        ("stroke", "initial") => "none",
+        ("color", "initial") => FIRST_COLOR,
+        ("color-scheme", _) => Tone::read(value).map_or(value, |tone| tone.name()),
+        ("fill" | "stop-color", "initial") => "black",
+        _ => value,
+    };
+    let open = vars::varies(value);
+    let support = match name(k) {
+        "font" if !open && font::read(value).is_none() => Support::Invalid,
+        name => support(name, value, origin),
+    };
+    if support != Support::Invalid && !longhands(k).is_empty() {
+        let later = out.split_off(start).into_iter();
+        let stays = |d: &Decl| d.important && !important || !longhands(k).contains(&d.prop);
+        out.extend(later.filter(stays));
+    }
+    let decl = Decl {
+        missing: support == Support::Missing,
+        open,
+        important,
+        ..Decl::new(k, value.to_string())
+    };
+    match out[start..].iter_mut().find(|d| d.prop == k) {
+        _ if support == Support::Invalid => {}
+        Some(slot) if slot.important && !important => {}
+        Some(slot) if decl.missing => slot.missing = true,
+        Some(slot) => *slot = decl,
+        None => out.push(decl),
     }
 }
 
@@ -1027,6 +1067,12 @@ fn support(prop: &str, value: &str, origin: Origin) -> Support {
             } else {
                 Support::Invalid
             };
+        }
+        _ if MARKS.contains(&prop) => {
+            return match marked(&value).is_some() || KEYWORDS[1..].contains(&value.as_str()) {
+                true => Support::Drawn,
+                false => Support::Invalid,
+            }
         }
         "overflow" => {
             return match overflow(&value) {

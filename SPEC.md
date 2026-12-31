@@ -883,6 +883,11 @@ The result holds the display list, a report (width, height, warnings, clipped li
   `svg_shapes_have_the_edges_of_chromium` compares `edges.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
   A crispEdges fill covers a device pixel fully when the antialiased coverage reaches half and leaves it empty otherwise.
   `paint-order` puts the stroke of a shape or of letters under their fill when it names `stroke` before `fill`.
+  `marker-start`, `marker-mid`, `marker-end` and the CSS shorthand `marker` draw a `marker` at the points of a `line`, `path`, `polygon` or `polyline`, after its fill and stroke or where `paint-order` names `markers`.
+  An arc has a marker at its two ends, and the point that closes a contour points between its last and its first line.
+  Text in a marker, `opacity`, `clip-path` and `overflow` on it, markers on its own lines and `orient` in every angle unit count; a marker inside itself draws once.
+  `context-fill` and `context-stroke` are the paint of the line, or of the `use` around the element; a gradient or a `pattern` there adds the warning `svg[context-fill]` or `svg[context-stroke]`.
+  `a_line_has_its_markers_where_chromium_draws_them` compares 146 images in `markers.svg` with Chromium.
   A value with an unknown or a repeated name has no effect.
   `the_stroke_is_under_the_fill_where_chromium_has_it` compares `paint-order.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: at most 1 of 1,000 pixels is more than 8 levels away.
   The letters of a text are above each other in the order of the text, and an emoji is one of them.
@@ -1542,7 +1547,7 @@ A review with the `APPROVE` or `REQUEST_CHANGES` event draws its summary line fr
 - README files
 - The frames after the first of an animated GIF
 - Videos: sosie fetches none and draws the panel around it as github.com does before the first data arrive, with the warning `missing-media`
-- In SVG images: markers, symbols, `foreignObject` with more than one line of text, scripts, `calc()` and other functions, colors from `color-mix()` or another color, system colors, `color()` in other spaces, the animations named above, filters other than a lone `feGaussianBlur` and the two chains above, selectors with an attribute or a pseudo-class other than `:root`, at-rules, embedded fonts in WOFF 2, emoji with an em square of more than 3,200 device px on a side, and the CSS properties in `UNREAD` of `unread.rs`, such as `word-spacing`.
+- In SVG images: symbols, `foreignObject` with more than one line of text, scripts, `calc()` and other functions, colors from `color-mix()` or another color, system colors, `color()` in other spaces, the animations named above, filters other than a lone `feGaussianBlur` and the two chains above, selectors with an attribute or a pseudo-class other than `:root`, at-rules, embedded fonts in WOFF 2, emoji with an em square of more than 3,200 device px on a side, and the CSS properties in `UNREAD` of `unread.rs`, such as `word-spacing`.
   When such a part changes the image in Chromium 141, the image adds `unsupported-element` with its name, such as `svg[foreignObject]`, `svg[word-spacing]` or `svg[@font-face]`.
 - Right-to-left block layout: list markers, indents and quote borders stay on the left, and the render warns `rtl-unsupported`
 - Characters no pinned font covers: the render reports `glyph-missing` for visible `.notdef` ink, with the exceptions under [Fonts](#fonts)

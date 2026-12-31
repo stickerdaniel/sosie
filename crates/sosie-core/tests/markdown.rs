@@ -2688,6 +2688,11 @@ fn a_heading_in_a_list_item_sits_where_github_draws_it() {
 }
 
 #[test]
+fn a_rule_in_a_list_item_sits_where_github_draws_it() {
+    sits_where_github_draws_it("list-rules");
+}
+
+#[test]
 fn a_heading_with_an_emoji_is_as_high_as_on_github() {
     sits_where_github_draws_it("emoji-headings");
 }
@@ -4022,11 +4027,11 @@ fn items_without_their_own_line_keep_their_markers() {
         ),
         (
             "<p>a</p><ul><li><hr></li><li>x</li></ul>",
-            &[[12.0, 53.0, 5.0], [12.0, 98.0, 5.0]],
+            &[[12.0, 53.0, 5.0], [12.0, 93.0, 5.0]],
         ),
         (
             "<p>a</p><ul><li><hr><ul><li></li></ul></li><li>x</li></ul>",
-            &[[12.0, 78.0, 5.0], [39.5, 77.5, 6.0], [12.0, 103.0, 5.0]],
+            &[[12.0, 53.0, 5.0], [39.5, 92.5, 6.0], [12.0, 118.0, 5.0]],
         ),
     ];
     for (body, want) in cases {

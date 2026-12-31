@@ -774,6 +774,53 @@ fn dispatch_and_review_are_independent_facts() {
 }
 
 #[test]
+fn a_formula_is_known_where_github_puts_one() {
+    let math = |kind: &str, display: &str| {
+        format!(
+            r#"<math-renderer class="js-{kind}-math" style="display: {display}" data-run-id="1">$x$</math-renderer>"#
+        )
+    };
+    let (inline, display) = (math("inline", "inline-block"), math("display", "block"));
+    let table = |cell: &str| format!("<table><tbody><tr>{cell}</tr></tbody></table>");
+    let task = |body: &str| {
+        format!(
+            r#"<ul class="contains-task-list"><li class="task-list-item"><input type="checkbox" id="" disabled="" class="task-list-item-checkbox"> a {body}</li></ul>"#
+        )
+    };
+    let within = |tag: &str| format!("<p dir=\"auto\">a <{tag}>{inline}</{tag}></p>");
+    let mut bodies: Vec<String> = [
+        "strong", "i", "del", "s", "strike", "ins", "sub", "sup", "kbd", "samp", "var", "span",
+    ]
+    .map(within)
+    .to_vec();
+    bodies.extend(["h1", "h2", "h3", "h4", "h5", "h6"].map(|h| format!("<{h}>{inline}</{h}>")));
+    bodies.extend([
+        format!("<ul><li>{inline}</li></ul>"),
+        task(&inline),
+        table(&format!("<th>{inline}</th><td>{inline}</td>")),
+        format!("<details open=\"\"><summary>{inline}</summary>{inline}</details>"),
+        display.clone(),
+        format!("<p dir=\"auto\">{display}</p>"),
+        format!("<ul><li>a\n{display}</li></ul>"),
+        task(&display),
+        format!("<blockquote>{display}</blockquote>"),
+        format!(r#"<div dir="auto">{display}</div>"#),
+        format!("<details open=\"\"><summary>a</summary>{display}</details>"),
+        format!("<dl><dt>{display}</dt><dd>{display}</dd></dl>"),
+    ]);
+    for html in bodies {
+        let warnings = warnings(&html);
+        assert_eq!(
+            coded(&warnings, WarningCode::UnknownElement),
+            [""; 0],
+            "{html}"
+        );
+        let lost = coded(&warnings, WarningCode::UnsupportedElement);
+        assert_eq!(lost, ["math-renderer"], "{html}");
+    }
+}
+
+#[test]
 fn unreviewed_attributes_are_red_at_runtime_and_on_replay() {
     for html in [
         r#"<p style="display:none">x</p>"#,

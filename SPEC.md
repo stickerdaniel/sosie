@@ -684,6 +684,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A viewport or container unit is a share of the box of the image, and `ex`, `ch`, `cap`, `ic` and `lh` follow the font of the element.
   A `letter-spacing` attribute with a function has no effect, as in Chromium.
   Another function such as `round()`, one with more than 256 values, `inherit` and a keyword such as `min-content` leave the attribute and add a warning such as `svg[width]`.
+  A name without parentheses such as `NaN` or `pi` is invalid as in Chromium and adds no warning.
   A length in a unit of the font inside the target of a `use` adds that warning too when the `use` has another font than the target.
   `a_shape_with_its_sides_in_css_is_where_chromium_has_it` checks 15 of 1,836 measured shapes.
   A `font-size` or `letter-spacing` without a unit also counts in a `style` and is invalid in a rule.
@@ -1563,6 +1564,8 @@ A review with the `APPROVE` or `REQUEST_CHANGES` event draws its summary line fr
 - Videos: sosie fetches none and draws the panel around it as github.com does before the first data arrive, with the warning `missing-media`
 - In SVG images: symbols, `foreignObject` with more than one line of text, scripts, `calc()` and other functions, colors from `color-mix()` or another color, system colors, `color()` in other spaces, the animations named above, filters with another primitive than those above, with `FillPaint` or `StrokePaint`, with a `flood-color` of `currentcolor` or with a `feBlend` in the modes `color`, `color-burn`, `color-dodge`, `hue`, `luminosity`, `saturation` and `soft-light`, selectors with an attribute or a pseudo-class other than `:root`, at-rules, embedded fonts in WOFF 2, emoji with an em square of more than 3,200 device px on a side, and the CSS properties in `UNREAD` of `unread.rs`, such as `word-spacing`.
   When such a part changes the image in Chromium 141, the image adds `unsupported-element` with its name, such as `svg[foreignObject]`, `svg[word-spacing]` or `svg[@font-face]`.
+  A `zoom` on the outer `svg` has no effect when the `svg` has a ratio, from a `viewBox` or from two sides in px or em, so it adds no warning there, as `a_zoom_of_the_outer_svg_adds_a_warning_when_the_image_has_no_ratio` checks.
+  `tabular-nums` and `lining-nums` are the default of every embedded font, so they add a warning only in an SVG with a font of its own.
 - Right-to-left block layout: list markers, indents and quote borders stay on the left, and the render warns `rtl-unsupported`
 - Characters no pinned font covers: the render reports `glyph-missing` for visible `.notdef` ink, with the exceptions under [Fonts](#fonts)
 - The add-reaction button, which GitHub shows only to signed-in viewers, and the reactions of a review body resolved without a token, with the warning `reactions-unknown`

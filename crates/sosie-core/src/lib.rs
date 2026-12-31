@@ -9,6 +9,7 @@ pub mod github;
 pub mod limits;
 mod linebreak;
 pub mod paint;
+mod punctuation;
 mod script;
 mod shape;
 pub mod text;

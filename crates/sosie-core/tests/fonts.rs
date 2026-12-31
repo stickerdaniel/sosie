@@ -1288,3 +1288,33 @@ fn text_default_symbols_take_the_faces_chromium_draws_beside_an_emoji_only_chara
         }
     }
 }
+
+#[test]
+fn full_width_punctuation_closes_up_like_in_chromium() {
+    let fonts = with_packs(&[Pack::Cjk]);
+    let plain = style(SANS, 400, false);
+    let width = |text: &str| line_width(&fonts, text, plain.clone());
+    let opens = "（「『【《〈〔［｛〖〘〚〝｟";
+    let closes = "）」』】》〉〕］｝〗〙〛〞〟｠、。，．";
+    let signs = "（）「」『』【】《》〈〉〔〕［］｛｝、。，．：；！？・·‧“”‘’…—～()[]!,.:;a1한";
+    let narrow = "·‧“”‘’…—()[]!,.:;a1";
+    let around = width("测测");
+    let alone = |sign: char| width(&format!("测{sign}测")) - around;
+    for first in opens.chars().chain(closes.chars()).chain(signs.chars()) {
+        for second in opens.chars().chain(closes.chars()).chain(signs.chars()) {
+            if narrow.contains(first) && narrow.contains(second) {
+                continue;
+            }
+            let after_open = opens.contains(first) || closes.contains(first);
+            let open = opens.contains(second) && (after_open || "：；・·‧“‘([".contains(first));
+            let before_close = closes.contains(second) || "：；・·‧”’)]".contains(second);
+            let close = closes.contains(first) && (before_close || opens.contains(second));
+            let expected = alone(first) + alone(second) - if open || close { 7.0 } else { 0.0 };
+            let drawn = width(&format!("测{first}{second}测")) - around;
+            assert!(
+                (drawn - expected).abs() < 0.1,
+                "{first}{second}: {drawn}, {expected}"
+            );
+        }
+    }
+}

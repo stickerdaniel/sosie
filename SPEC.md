@@ -735,6 +735,15 @@ The result holds the display list, a report (width, height, warnings, clipped li
   `clips_in_an_svg_are_those_of_chromium` compares `windows.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
   A `transform` on a `clipPath` with `clipPathUnits="objectBoundingBox"` has the units around the shape, and the box of the shape comes after it.
   `clips_in_shares_of_a_shape_move_like_those_of_chromium` compares `shares.svg` the same way: every pixel is within 8 levels.
+  A `clip-path` on a `clipPath` cuts all its shapes, in the space and with the box of the clipped element.
+  The shapes of both are one path, as in Blink, so an edge in both has one coverage value.
+  A `clip-path` on a shape or a `use` in a `clipPath` cuts only that shape.
+  On a `use`, it is in the space after `x` and `y`.
+  A cut shape is also in the `clip-path` of its `clipPath` a second time, in the space of that `clipPath` and with the box of its shapes.
+  One that leads back to an open `clipPath` has no effect.
+  A `clipPath` with a cut shape in it, or in the `clipPath` that cuts it, is a mask in Blink: the content is one layer, and the clip applies to it once.
+  A mask also cuts the content at the box of its shapes, with its sides at whole units of the clipped element.
+  `a_clip_is_cut_by_the_clips_on_it_and_on_its_shapes` compares `nested-clips.svg` the same way: every pixel is within 3 levels.
   A group with `opacity` or a `mask` is a layer with the box of its shapes, their strokes and the region of the `mask`, as in Blink, and with the box of the clip around it as its limit.
   The box of a shape has its sides at whole units of its coordinates, and the layer has its sides at whole pixels around all boxes.
   The shapes of a layer are cut at its box, and their points are 32-bit floats from its corner.

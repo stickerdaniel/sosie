@@ -551,11 +551,20 @@ impl Svg {
         key.and_then(|k| self.styles.get(&id)?.iter().find(|(p, _)| *p == k))
             .map(|&(_, i)| self.decls[i as usize].value.as_str())
             .or_else(|| {
+                if prop == "white-space" {
+                    return self.gaps(id);
+                }
                 self.tree
                     .attr(id, prop)
                     .filter(|v| style::presents(prop, v))
             })
             .map(str::trim)
+    }
+
+    fn gaps(&self, id: NodeId) -> Option<&str> {
+        let kept = self.tree.attr(id, "xml:space")? == "preserve";
+        let text = matches!(self.tree.name(id), Some("text" | "textPath" | "tspan"));
+        text.then_some(if kept { "pre" } else { "nowrap" })
     }
 
     fn weight(&self, id: NodeId) -> u64 {

@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="252" font-family="monospace" font-size="14" fill="#07c">
+<path id="l" d="M6 19H98" fill="none"/>
+<g transform="translate(0 0)"><text x="6" y="19" xml:space="preserve">a    b  = c</text></g>
+<g transform="translate(100 0)"><text x="6" y="19" >a    b  = c</text></g>
+<g transform="translate(200 0)"><text x="6" y="19" xml:space="preserve">   ab</text></g>
+<g transform="translate(300 0)"><text x="90" y="19" xml:space="preserve" text-anchor="end">ab   </text></g>
+<g transform="translate(400 0)"><text x="50" y="19" xml:space="preserve" text-anchor="middle">   ab   </text></g>
+<g transform="translate(500 0)"><text x="6" y="19" xml:space="preserve">a
+   b
+
+c</text></g>
+<g transform="translate(0 28)"><text x="6" y="19" xml:space="preserve">a	b		c</text></g>
+<g transform="translate(100 28)"><text x="50" y="19" xml:space="preserve" text-anchor="middle">
+  ab
+  </text></g>
+<g transform="translate(200 28)"><text x="6" y="19" xml:space="preserve">a  <tspan>  b  </tspan>  c</text></g>
+<g transform="translate(300 28)"><text x="6" y="19" >a  <tspan xml:space="preserve">  b  </tspan>  c</text></g>
+<g transform="translate(400 28)"><text x="6" y="19" xml:space="preserve">a  <tspan xml:space="default">  b  </tspan>  c</text></g>
+<g transform="translate(500 28)"><text x="6" y="19" >a <tspan xml:space="preserve"> b </tspan> c</text></g>
+<g transform="translate(0 56)"><g xml:space="preserve"><text x="6" y="19" >a   b</text></g></g>
+<g transform="translate(100 56)"><g xml:space="preserve"><text x="6" y="19" xml:space="default">a   b</text></g></g>
+<g transform="translate(200 56)"><g xml:space="preserve"><text x="6" y="19" xml:space="nonsense">a   b</text></g></g>
+<g transform="translate(300 56)"><text x="6" y="19" style="white-space:pre">a   b</text></g>
+<g transform="translate(400 56)"><text x="6" y="19" xml:space="preserve" style="white-space:normal">a   b</text></g>
+<g transform="translate(500 56)"><text x="6" y="19" style="white-space:pre">a  
+  b</text></g>
+<g transform="translate(0 84)"><text x="6" y="19" style="white-space:pre-line">a  
+  b</text></g>
+<g transform="translate(100 84)"><text x="6" y="19" style="white-space:pre-wrap">a   b  c</text></g>
+<g transform="translate(200 84)"><text x="6" y="19" style="white-space:break-spaces">a   b  c</text></g>
+<g transform="translate(300 84)"><text x="6" y="19" style="white-space:nowrap">a   b  c</text></g>
+<g transform="translate(400 84)"><g style="white-space:pre"><text x="6" y="19" >a   b</text></g></g>
+<g transform="translate(500 84)"><text x="6" y="19" xml:space="default" style="white-space:pre">a   b</text></g>
+<g transform="translate(0 112)"><g style="white-space:pre"><text x="6" y="19" xml:space="default">a   b</text></g></g>
+<g transform="translate(100 112)"><text x="6" y="19" xml:space="preserve" dx="0 4 4 4">a  b  c</text></g>
+<g transform="translate(200 112)"><text x="6" y="19" xml:space="preserve" data-x="6 20 40 60">a  bc</text></g>
+<g transform="translate(300 112)"><text x="6" y="19" xml:space="preserve" letter-spacing="3">a  b</text></g>
+<g transform="translate(400 112)"><text x="6" y="19" xml:space="preserve" textLength="70">a  b</text></g>
+<g transform="translate(500 112)"><text x="6" y="19" xml:space="preserve" textLength="70" lengthAdjust="spacingAndGlyphs">a  b</text></g>
+<g transform="translate(0 140)"><text x="6" y="19" xml:space="preserve"><tspan>  </tspan>ab</text></g>
+<g transform="translate(100 140)"><text x="6" y="19" xml:space="preserve">  <tspan x="40">  ab</tspan></text></g>
+<g transform="translate(200 140)"><text x="6" y="19" xml:space="preserve">a&#160;&#160;b  c</text></g>
+<g transform="translate(300 140)"><text x="6" y="19" xml:space="preserve">a &#8195; b</text></g>
+<g transform="translate(400 140)"><text x="6" y="19" xml:space="preserve">a  <tspan xml:space="nonsense">  b  </tspan>  c</text></g>
+<g transform="translate(500 140)"><text x="6" y="19" xml:space="preserve" font-weight="700">a   b  </text><rect x="4" y="22" width="60" height="1" fill="#c37"/></g>
+<g transform="translate(0 168)"><text x="6" y="19" xml:space="preserve">  <tspan font-size="20">  A  </tspan>  b</text></g>
+<g transform="translate(100 168)"><text x="6" y="19" xml:space="preserve">  مرحبا  ab  </text></g>
+<g transform="translate(200 168)"><text x="6" y="19" >a  <tspan style="white-space:pre">  b  </tspan>  c</text></g>
+<g transform="translate(300 168)"><text x="6" y="19" space="preserve">a   b</text></g>
+<g transform="translate(400 168)"><text x="6" y="19" style="white-space:PRE">a  <tspan xml:space="default">  b  </tspan>  c</text></g>
+<g transform="translate(500 168)"><text x="6" y="19" >a <a xml:space="preserve">  b  </a> c</text></g>
+<g transform="translate(0 196)"><svg xml:space="preserve"><text x="6" y="19" >a   b</text></svg></g>
+<g transform="translate(100 196)"><text x="6" y="19" xml:space="preserve" style="white-space:inherit">a   b</text></g>
+<g transform="translate(200 196)"><text x="6" y="19" >a <a style="white-space:pre">  b  </a> c</text></g>
+<g transform="translate(300 196)"><text x="6" y="19" xml:space="preserve">a <a xml:space="default">  b  </a> c</text></g>
+<g transform="translate(400 196)"><text x="6" y="19" xml:space="PRESERVE">a   b</text></g>
+<g transform="translate(500 196)"><text x="6" y="19" xml:space="preserve"><textPath href="#l">a   b <tspan xml:space="default">  c</tspan></textPath></text></g>
+<g transform="translate(0 224)"><text x="6" y="19" ><textPath href="#l" xml:space="preserve">  a   b</textPath></text></g>
+<g transform="translate(100 224)"><text x="6" y="19" style="white-space:pre">a <tspan style="white-space:normal">  b </tspan>   c</text></g>
+</svg>

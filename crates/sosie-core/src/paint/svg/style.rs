@@ -141,6 +141,7 @@ pub(super) struct Style {
     pub dash: Rc<[Length]>,
     pub dash_offset: Length,
     pub color: Rgba,
+    pub gaps: bool,
     pub visible: bool,
     pub clip_rule: FillRule,
     pub family: Rc<FamilyList>,
@@ -176,6 +177,7 @@ impl Default for Style {
             dash: Rc::default(),
             dash_offset: Length::default(),
             color: Rgba::BLACK,
+            gaps: false,
             visible: true,
             clip_rule: FillRule::Winding,
             family: Rc::new(FamilyList::parse("")),
@@ -278,6 +280,7 @@ impl Style {
             Some("miter") => LineJoin::Miter,
             _ => s.join,
         };
+        s.gaps = value("white-space").and_then(gaps).unwrap_or(s.gaps);
         s.visible = match value("visibility") {
             Some("hidden" | "collapse") => false,
             Some("visible") => true,
@@ -385,7 +388,7 @@ fn stroke_first(v: &str) -> Option<bool> {
     (known > 0 && known == names.len()).then_some(first)
 }
 
-const PROPERTIES: [&str; 67] = [
+const PROPERTIES: [&str; 68] = [
     "alignment-baseline",
     "animation",
     "animation-composition",
@@ -450,6 +453,7 @@ const PROPERTIES: [&str; 67] = [
     "transform-origin",
     "unicode-bidi",
     "visibility",
+    "white-space",
     "width",
     "x",
     "y",
@@ -887,6 +891,14 @@ pub(super) fn numbers(s: &str) -> Option<Vec<f32>> {
 pub(super) fn items(s: &str) -> impl Iterator<Item = &str> {
     s.split(|c: char| c == ',' || c.is_ascii_whitespace())
         .filter(|p| !p.is_empty())
+}
+
+pub(super) fn gaps(s: &str) -> Option<bool> {
+    match s.to_ascii_lowercase().as_str() {
+        "break-spaces" | "pre" | "pre-wrap" => Some(true),
+        "initial" | "normal" | "nowrap" | "pre-line" => Some(false),
+        _ => None,
+    }
 }
 
 pub(super) fn rule(s: &str) -> Option<FillRule> {

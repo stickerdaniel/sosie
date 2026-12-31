@@ -11,7 +11,6 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 #[derive(Clone, Copy, PartialEq)]
 enum Scope {
     Element,
-    Gaps,
     Inner,
     Root,
     Text,
@@ -42,9 +41,9 @@ const fn read(scope: Scope, name: &'static str, idle: &'static [&'static str]) -
     }
 }
 
-use Scope::{Element, Gaps, Inner, Root, Text};
+use Scope::{Element, Inner, Root, Text};
 
-pub(super) const UNREAD: [Unread; 42] = [
+pub(super) const UNREAD: [Unread; 41] = [
     styled(Root, "background"),
     styled(Root, "background-image"),
     read(Text, "baseline-shift", &["baseline"]),
@@ -86,7 +85,6 @@ pub(super) const UNREAD: [Unread; 42] = [
     styled(Text, "text-transform"),
     styled(Element, "translate"),
     read(Element, "vector-effect", &["non-scaling-size"]),
-    styled(Gaps, "white-space"),
     read(Text, "word-spacing", &[]),
     read(Text, "writing-mode", &["horizontal-tb", "lr", "lr-tb"]),
     styled(Root, "zoom"),
@@ -216,40 +214,25 @@ impl Sheet<'_> {
             .iter()
             .map(|d| self.found(d.prop, &d.value))
             .collect();
-        let mut texts: HashMap<NodeId, bool> = HashMap::new();
+        let mut texts: HashSet<NodeId> = HashSet::new();
         for &id in order.iter().rev() {
-            let children = self.tree.children(id).iter();
-            let gaps = children.clone().filter_map(|k| texts.get(k)).copied();
-            let mut below = gaps.reduce(|a, b| a | b);
-            if matches!(self.tree.name(id), Some("text" | "textPath" | "tspan")) {
-                let own = children.clone().any(|&k| match self.tree.node(k) {
-                    Node::Text(t) => t.contains("  ") || t.starts_with([' ', '\n']),
-                    _ => false,
-                });
-                below = Some(own | below.unwrap_or_default());
+            let own = matches!(self.tree.name(id), Some("text" | "textPath" | "tspan"));
+            let text = own || self.tree.children(id).iter().any(|k| texts.contains(k));
+            if text {
+                texts.insert(id);
             }
-            if let Some(gaps) = below {
-                texts.insert(id, gaps);
-            }
-            self.element(id, below, &found, &mut out);
+            self.element(id, text, &found, &mut out);
         }
         out
     }
 
-    fn element(
-        &self,
-        id: NodeId,
-        text: Option<bool>,
-        found: &[Found],
-        out: &mut BTreeSet<&'static str>,
-    ) {
+    fn element(&self, id: NodeId, text: bool, found: &[Found], out: &mut BTreeSet<&'static str>) {
         let tag = self.tree.name(id).unwrap_or_default();
         let applies = |scope| match scope {
             Element => true,
-            Gaps => text == Some(true),
             Inner => id != self.root,
             Root => id == self.root,
-            Text => text.is_some(),
+            Text => text,
         };
         let own = self.styles.get(&id).map_or(&[][..], Vec::as_slice);
         for &(_, i) in own {
@@ -261,7 +244,7 @@ impl Sheet<'_> {
         };
         for (name, value) in attrs {
             out.extend(length(name, value));
-            out.extend(attribute(tag, name, value, text == Some(true)));
+            out.extend(attribute(tag, name, value));
             let Some(slot) = style::property(name) else {
                 continue;
             };
@@ -289,24 +272,27 @@ impl Sheet<'_> {
             _ if name.starts_with("offset-") => true,
             _ if style::SIDES.contains(&name) || style::COLORS.contains(&name) => true,
             _ if LENGTHS.contains(&name) => length(name, value).is_none(),
+            "white-space" => IDLE.contains(&value) || style::gaps(value).is_some(),
             _ => name.starts_with("animation") || !function(value),
         };
         let lost = (!read).then_some(name);
         let families = name == "font-family" && !self.faces.is_empty();
         let own = families && value.split(',').any(|f| self.faces.contains(&family(f)));
         Found {
-            scope: if families { Text } else { Element },
+            scope: match families || name == "white-space" {
+                true => Text,
+                false => Element,
+            },
             names: [lost, own.then_some("@font-face")],
         }
     }
 }
 
-fn attribute(tag: &str, name: &str, value: &str, gaps: bool) -> Option<&'static str> {
+fn attribute(tag: &str, name: &str, value: &str) -> Option<&'static str> {
     let text = matches!(tag, "text" | "tspan");
     match name {
         "textLength" if matches!(tag, "textPath" | "tspan") => Some("textLength"),
         "rotate" if text && value.contains(|c: char| ('1'..='9').contains(&c)) => Some("rotate"),
-        "space" if value == "preserve" && gaps => Some("xml:space"),
         "systemLanguage" if !value.trim_start().starts_with("en") => Some("systemLanguage"),
         "requiredExtensions" if !value.trim().is_empty() => Some("requiredExtensions"),
         _ => None,

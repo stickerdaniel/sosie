@@ -3082,6 +3082,11 @@ fn video_panels_sit_where_github_draws_them() {
 }
 
 #[test]
+fn a_video_panel_of_a_readme_sits_where_github_draws_it() {
+    sits_where_github_draws_it("video-readme");
+}
+
+#[test]
 fn the_time_in_a_video_panel_has_the_size_of_the_text() {
     let fonts = all_fonts();
     let fixture: PlacedCases = json("tests/fixtures/github/video-panels.json");

@@ -170,7 +170,8 @@ impl Pack {
                 {
                     need(pack);
                 }
-                if resolved[start + offset] == ARABIC {
+                let arabic = |script| script == Script::Arabic;
+                if resolved[start + offset] == ARABIC || crate::script::extensions(c).any(arabic) {
                     need(Pack::Arabic);
                 }
                 match Language::of(c) {

@@ -1,5 +1,5 @@
 use super::style::Rule;
-use super::unread;
+use super::{syntax, unread};
 use crate::github::html::NodeId;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
@@ -109,6 +109,67 @@ impl Selector {
         let step = |step: &Compound| 1 + step.classes.len() + step.above.len();
         self.steps.iter().map(step).fold(0, usize::saturating_add)
     }
+}
+
+pub(super) fn is_valid(selector: &str, nested: bool) -> bool {
+    let joined = |s| str::strip_prefix(s, ['>', '+', '~']).map(str::trim_start);
+    let mut rest = joined(selector).filter(|_| nested).unwrap_or(selector);
+    while let Some(after) = past_compound(rest) {
+        let next = after.trim_start();
+        rest = match joined(next) {
+            _ if next.is_empty() => return true,
+            Some(next) => next,
+            None if next.len() < after.len() => next,
+            None => return false,
+        };
+    }
+    false
+}
+
+fn past_compound(s: &str) -> Option<&str> {
+    let mut rest = past_type(s).unwrap_or(s);
+    if let Some(after) = rest.strip_prefix('|') {
+        rest = past_type(after)?;
+    }
+    while let Some(kind @ ('&' | '.' | '#' | ':' | '[')) = rest.chars().next() {
+        let after = &rest[1..];
+        rest = match kind {
+            '&' => after,
+            '[' => past(after, b"]"),
+            ':' => {
+                let after = past_name(after.strip_prefix(':').unwrap_or(after))?;
+                let inner = after.strip_prefix('(');
+                inner.map_or(after, |inner| past(inner, b")"))
+            }
+            _ => past_name(after)?,
+        };
+    }
+    (rest.len() < s.len()).then_some(rest)
+}
+
+fn past_type(s: &str) -> Option<&str> {
+    s.strip_prefix('*').or_else(|| past_name(s))
+}
+
+fn past_name(s: &str) -> Option<&str> {
+    let in_name = |c: char| c.is_ascii_alphanumeric() || "-_".contains(c) || !c.is_ascii();
+    let at_start = |c: char| in_name(c) && !c.is_ascii_digit() && c != '-' || c == '\\';
+    let first = s.strip_prefix('-').unwrap_or(s);
+    (s.starts_with("--") || first.starts_with(at_start)).then_some(())?;
+    let mut rest = s.trim_start_matches(in_name);
+    while let Some(escape) = rest.strip_prefix('\\') {
+        let digits = escape.bytes().take(6).take_while(u8::is_ascii_hexdigit);
+        let digits = digits.count();
+        let after = &escape[digits..];
+        let ends = |c: char| digits == 0 || c.is_ascii_whitespace();
+        rest = after.strip_prefix(ends).unwrap_or(after);
+        rest = rest.trim_start_matches(in_name);
+    }
+    Some(rest)
+}
+
+fn past<'a>(s: &'a str, end: &[u8]) -> &'a str {
+    s.get(syntax::until(s, end) + 1..).unwrap_or_default()
 }
 
 fn stronger(own: u32, more: u32) -> u32 {

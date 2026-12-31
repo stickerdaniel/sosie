@@ -367,8 +367,23 @@ pub(super) fn family(s: &str) -> String {
     s.trim().trim_matches(['"', '\'']).to_ascii_lowercase()
 }
 
-const DYNAMIC: [&str; 7] = [
-    "::", ":active", ":focus", ":hover", ":target", ":visited", ":link",
+const DYNAMIC: [&str; 16] = [
+    "::-webkit-",
+    "::after",
+    "::backdrop",
+    "::before",
+    "::file-selector-button",
+    "::first-letter",
+    "::first-line",
+    "::marker",
+    "::placeholder",
+    "::selection",
+    ":active",
+    ":focus",
+    ":hover",
+    ":link",
+    ":target",
+    ":visited",
 ];
 
 pub(super) fn subject(selector: &str) -> Option<&str> {

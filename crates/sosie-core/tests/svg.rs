@@ -1161,6 +1161,9 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         ("<text y=\"15\" font-size=\"5000\" fill=\"#0000\">\u{1f600}</text>".to_string(), vec![]),
         (format!("<style>g rect{{fill:red}}</style><g>{rect}</g>"), vec![]),
         (format!("<style>rect:nth-child(2){{fill:red}}</style>{rect}"), vec!["svg[selector]"]),
+        (format!("<style>rect,:nope{{fill:red}}</style>{rect}"), vec!["svg[selector]"]),
+        (format!("<style>rect,::nope{{fill:red}}</style>{rect}"), vec!["svg[selector]"]),
+        (format!("<style>rect,::selection{{fill:red}}</style>{rect}"), vec![]),
         (format!("<style>g{{rect:nth-child(2){{fill:red}}}}</style><g>{rect}</g>"), vec!["svg[selector]"]),
         (format!("<style>g:nth-child(2){{rect{{fill:red}}}}</style><g>{rect}</g>"), vec!["svg[selector]"]),
         (format!("<style>rect{{@media (min-width: 9px){{fill:red}}}}</style>{rect}"), vec!["svg[@media]"]),
@@ -4000,6 +4003,11 @@ fn rules_and_declarations_end_where_they_do_in_chromium() {
 #[test]
 fn rules_in_rules_have_the_elements_of_chromium() {
     every_channel_is_within(0, "nested-rules");
+}
+
+#[test]
+fn a_rule_with_an_invalid_selector_has_no_effect_as_in_chromium() {
+    every_channel_is_within(0, "selector-lists");
 }
 
 #[test]

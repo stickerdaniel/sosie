@@ -656,6 +656,26 @@ fn an_image_takes_its_attribute_size_and_stays_inside_the_container() {
 }
 
 #[test]
+fn an_image_in_em_follows_the_text_around_it() {
+    let mut f = fixture("i02-image-alone");
+    let url = f.media.keys().next().unwrap();
+    let image = |style: &str| {
+        format!(r#"<a href="{url}"><img src="{url}" style="{style}; max-width: 100%;"></a>"#)
+    };
+    let (tall, wide) = (image("height: 1em"), image("width: 3em"));
+    f.body_html = format!(
+        "<p>a {tall}</p><h1>b {tall}</h1><p>c {wide}</p><table><tbody><tr><td>d {tall}</td></tr></tbody></table>"
+    );
+    let out = render(&all_fonts(), &f, Theme::Light, loaded(&f));
+    assert!(out.report.warnings.is_empty(), "{:?}", out.report.warnings);
+    let sizes: Vec<_> = out.geometry.images.iter().map(|r| (r.w, r.h)).collect();
+    assert_eq!(
+        sizes,
+        [(21.0, 14.0), (42.0, 28.0), (42.0, 28.0), (21.0, 14.0)]
+    );
+}
+
+#[test]
 fn an_emoji_image_centers_on_the_middle_of_the_x_height() {
     let fonts = all_fonts();
     let f = fixture("i10-emoji-image");

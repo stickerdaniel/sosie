@@ -1,4 +1,5 @@
-use super::octicon;
+use super::{html, octicon};
+use std::collections::HashMap;
 use std::ops::Range;
 
 struct Alert {
@@ -49,6 +50,8 @@ const TABLE_PARENT: &str = "markdown-accessiblity-table";
 const PICTURE_END: &str = "</picture>";
 const REMOTE_IMAGES: &str = ".githubusercontent.com";
 const ATTACHMENTS: &str = "https://github.com/user-attachments/assets/";
+const CAPPED: &str = "max-width: 100%;";
+const MAX_IMAGE_DEPTH: usize = 512;
 const TORN: [(bool, &str); 6] = [
     (true, "picture"),
     (true, "themed-picture"),
@@ -165,7 +168,32 @@ impl<'a> Tag<'a> {
         }
     }
 
-    fn with_round_corners(&self) -> Option<String> {
+    fn image(&self, in_picture: bool, author: &str) -> String {
+        if in_picture {
+            return match author {
+                "" => self.with_style(""),
+                author => self.with_style(&format!(" style=\"{}\"", escape(author))),
+            };
+        }
+        let answered = self.attribute("style").unwrap_or_default();
+        let size = Size::read(author);
+        let kept = if size.height.is_some() {
+            CAPPED
+        } else {
+            answered
+        };
+        let corners = self.round_corners();
+        if size == Size::default() && corners.is_none() {
+            return self.text.to_string();
+        }
+        self.with_style(&format!(
+            " style=\"{}{kept}{}",
+            size.css(),
+            corners.as_deref().unwrap_or("\"")
+        ))
+    }
+
+    fn round_corners(&self) -> Option<String> {
         let number = |name| {
             self.attribute(name)
                 .filter(|v| !v.is_empty() && v.bytes().all(|b| b.is_ascii_digit()))
@@ -174,13 +202,153 @@ impl<'a> Tag<'a> {
         let source = self.attribute("src")?;
         let host = source.strip_prefix("https://")?.split('/').next()?;
         let hosted = host.ends_with(REMOTE_IMAGES) || source.starts_with(ATTACHMENTS);
-        let style = self.attribute("style")?;
+        self.attribute("style")?;
         hosted.then(|| {
-            self.with_style(&format!(
-                " style=\"{style}; aspect-ratio: {width} / {height}; background-color: var(--bgColor-muted); border-radius: 6px\" class=\"js-gh-image-fallback\""
-            ))
+            format!(
+                "; aspect-ratio: {width} / {height}; background-color: var(--bgColor-muted); border-radius: 6px\" class=\"js-gh-image-fallback\""
+            )
         })
     }
+}
+
+fn escape(value: &str) -> String {
+    value.replace('&', "&amp;").replace('"', "&quot;")
+}
+
+#[derive(Default, PartialEq)]
+struct Size<'a> {
+    width: Option<&'a str>,
+    height: Option<&'a str>,
+}
+
+impl<'a> Size<'a> {
+    fn read(style: &'a str) -> Size<'a> {
+        let mut size = Size::default();
+        for (name, value) in style.split(';').filter_map(|d| d.split_once(':')) {
+            let value = Some(value.trim()).filter(|v| is_length(v));
+            match name.trim().to_ascii_lowercase().as_str() {
+                "width" => size.width = value,
+                "height" => size.height = value,
+                _ => {}
+            }
+        }
+        size
+    }
+
+    fn css(&self) -> String {
+        [("width", self.width), ("height", self.height)]
+            .into_iter()
+            .filter_map(|(name, value)| Some(format!("{name}: {}; ", value?)))
+            .collect()
+    }
+}
+
+fn is_length(value: &str) -> bool {
+    let value = value
+        .strip_suffix("!important")
+        .map_or(value, str::trim_end);
+    let digits = |text: &str| text.bytes().take_while(u8::is_ascii_digit).count();
+    let (whole, rest) = value.split_at(digits(value));
+    let unit = match rest.strip_prefix('.') {
+        Some(rest) if digits(rest) > 0 => &rest[digits(rest)..],
+        Some(_) => return false,
+        None => rest,
+    };
+    !whole.is_empty()
+        && !whole.starts_with('0')
+        && (unit == "%" || !unit.is_empty() && unit.bytes().all(|b| b.is_ascii_alphabetic()))
+}
+
+type Key = (Option<String>, Option<String>);
+
+fn images(html: &str) -> Vec<(Key, String)> {
+    let Ok(tree) = html::parse(html, MAX_IMAGE_DEPTH) else {
+        return Vec::new();
+    };
+    let of = |id, name| tree.attr(id, name).map(str::to_string);
+    tree.elements()
+        .filter(|&id| tree.name(id) == Some("img"))
+        .map(|id| {
+            let address = of(id, "data-canonical-src").or_else(|| of(id, "src"));
+            let key = (address, of(id, "alt"));
+            (key, of(id, "style").unwrap_or_default())
+        })
+        .collect()
+}
+
+struct Author {
+    in_picture: Option<String>,
+    elsewhere: Option<String>,
+}
+
+impl Author {
+    fn common(styles: &[String]) -> Author {
+        let first = styles.first().map(String::as_str).unwrap_or_default();
+        let size = Size::read(first);
+        let same = |yes: bool| yes.then(|| first.to_string());
+        Author {
+            in_picture: same(styles.iter().all(|style| style == first)),
+            elsewhere: same(styles.iter().all(|style| Size::read(style) == size)),
+        }
+    }
+}
+
+struct Authors {
+    images: HashMap<Key, Author>,
+    lost: bool,
+}
+
+impl Authors {
+    fn read<'a>(raw: impl Iterator<Item = &'a str>, answer: &[Tag<'_>]) -> Authors {
+        let mut styles: HashMap<Key, Vec<String>> = HashMap::new();
+        for (key, style) in raw.flat_map(images) {
+            styles.entry(key).or_default().push(style);
+        }
+        styles.retain(|_, styles| styles.iter().any(|s| !s.trim().is_empty()));
+        let mut answered: HashMap<Key, usize> = HashMap::new();
+        if !styles.is_empty() {
+            for tag in answer.iter().filter(|t| !t.closes && t.name == "img") {
+                for (key, _) in images(tag.text) {
+                    *answered.entry(key).or_default() += 1;
+                }
+            }
+        }
+        let mut lost = false;
+        let mut images = HashMap::new();
+        for (key, mut styles) in styles {
+            let Some(count) = answered.get(&key) else {
+                lost |= styles.iter().any(|s| Size::read(s) != Size::default());
+                continue;
+            };
+            if *count != styles.len() {
+                styles.push(String::new());
+            }
+            images.insert(key, Author::common(&styles));
+        }
+        Authors { images, lost }
+    }
+
+    fn draw(&mut self, tag: &Tag<'_>, in_picture: bool) -> String {
+        let key = match self.images.is_empty() {
+            true => None,
+            false => images(tag.text).pop().map(|(key, _)| key),
+        };
+        let Some(author) = key.and_then(|key| self.images.get(&key)) else {
+            return tag.image(in_picture, "");
+        };
+        let style = match in_picture {
+            true => &author.in_picture,
+            false => &author.elsewhere,
+        };
+        self.lost |= style.is_none();
+        tag.image(in_picture, style.as_deref().unwrap_or_default())
+    }
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct FilePage {
+    pub html: String,
+    pub lost_image_size: bool,
 }
 
 struct Marker {
@@ -253,8 +421,13 @@ fn spaces_after_pictures(source: &str) -> Vec<bool> {
         .collect()
 }
 
-pub fn from_markdown(answer: &str, source: &str) -> String {
+pub fn from_markdown<'a>(
+    answer: &str,
+    source: &str,
+    raw_html: impl Iterator<Item = &'a str>,
+) -> FilePage {
     let tags = tags(answer);
+    let mut authors = Authors::read(raw_html, &tags);
     let spaces = spaces_after_pictures(source);
     let pictures = tags.iter().filter(|t| t.closes && t.name == "picture");
     let known = pictures.count() == spaces.len();
@@ -280,7 +453,7 @@ pub fn from_markdown(answer: &str, source: &str) -> String {
                     let space = spaces.next().unwrap_or_default();
                     if let Some((image, link_end, torn)) = torn_image(&tags[i..]) {
                         let start = tag.at.start;
-                        edits.push((start..start, image.with_style("")));
+                        edits.push((start..start, authors.draw(image, true)));
                         if space {
                             edits.push((link_end..link_end, " ".to_string()));
                         }
@@ -319,11 +492,7 @@ pub fn from_markdown(answer: &str, source: &str) -> String {
         };
         match tag.name {
             "a" if in_picture => edits.push((tag.at.clone(), String::new())),
-            "img" if in_picture => edits.push((tag.at.clone(), tag.with_style(""))),
-            "img" => edits.extend(
-                tag.with_round_corners()
-                    .map(|image| (tag.at.clone(), image)),
-            ),
+            "img" => edits.push((tag.at.clone(), authors.draw(tag, in_picture))),
             "summary" => {
                 if let Some(parent) = open.last_mut() {
                     parent.has_summary = true;
@@ -350,5 +519,8 @@ pub fn from_markdown(answer: &str, source: &str) -> String {
         done = at.end;
     }
     out.push_str(&answer[done..]);
-    out
+    FilePage {
+        html: out,
+        lost_image_size: authors.lost,
+    }
 }

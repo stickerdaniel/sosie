@@ -1161,6 +1161,9 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         ("<text y=\"15\" font-size=\"5000\" fill=\"#0000\">\u{1f600}</text>".to_string(), vec![]),
         (format!("<style>g rect{{fill:red}}</style><g>{rect}</g>"), vec![]),
         (format!("<style>rect:nth-child(2){{fill:red}}</style>{rect}"), vec!["svg[selector]"]),
+        (format!("<style>g{{rect:nth-child(2){{fill:red}}}}</style><g>{rect}</g>"), vec!["svg[selector]"]),
+        (format!("<style>g:nth-child(2){{rect{{fill:red}}}}</style><g>{rect}</g>"), vec!["svg[selector]"]),
+        (format!("<style>rect{{@media (min-width: 9px){{fill:red}}}}</style>{rect}"), vec!["svg[@media]"]),
         (format!("<style>@media (min-width: 9px){{rect{{fill:red}}}}</style>{rect}"), vec!["svg[@media]"]),
         (format!("<style>@media (prefers-color-scheme: dark){{rect{{fill:red}}}}</style>{rect}"), vec![]),
         (format!("<style>@supports (fill: red){{rect{{fill:red}}}}</style>{rect}"), vec![]),
@@ -3992,6 +3995,27 @@ fn a_shape_with_a_fallback_is_a_part_of_its_faded_group() {
 #[test]
 fn rules_and_declarations_end_where_they_do_in_chromium() {
     every_channel_is_within(2, "rule-ends");
+}
+
+#[test]
+fn rules_in_rules_have_the_elements_of_chromium() {
+    every_channel_is_within(0, "nested-rules");
+}
+
+#[test]
+fn rules_in_rules_count_toward_the_work_limit() {
+    let fonts = all_fonts();
+    let is_drawn = |inner: &str, count: usize| {
+        let (list, inner) = ("g,".repeat(count), inner.repeat(count));
+        let svg = format!(
+            r#"<svg width="9" height="9"><style>{list}g{{{inner}}}</style><path d="M0 0h9v9H0z"/></svg>"#
+        );
+        image(&fonts, svg.as_bytes()).is_some()
+    };
+    for inner in ["a{}fill:red;", "a{fill:red}"] {
+        assert!(is_drawn(inner, 20));
+        assert!(!is_drawn(inner, 3_000));
+    }
 }
 
 #[test]

@@ -2,7 +2,7 @@ use super::color::{self, Read};
 use super::font::{self, Font};
 use super::length::{self, Scale};
 use super::scheme::Scheme;
-use super::selector::Selector;
+use super::selector::{Above, Selector};
 use super::transform::{self, Length, Matrix, Unusable};
 use super::unread::{self, Condition, UNREAD};
 use super::{moment, motion, syntax, vars, webfont};
@@ -563,9 +563,13 @@ pub(super) fn importance(value: &str) -> (&str, bool) {
     }
 }
 
-pub(super) fn declarations(css: &str, origin: Origin, out: &mut Vec<Decl>) {
+pub(super) fn declarations<'a>(
+    items: impl Iterator<Item = &'a str>,
+    origin: Origin,
+    out: &mut Vec<Decl>,
+) {
     let start = out.len();
-    for d in syntax::items(css, origin == Origin::Sheet) {
+    for d in items {
         let Some((prop, value)) = d.split_once(':') else {
             continue;
         };
@@ -639,7 +643,8 @@ pub(super) fn declaration(slot: u8, value: &str, origin: Origin, out: &mut Vec<D
         "background-color" => "background",
         name => name,
     };
-    declarations(&format!("{name}:{value}"), origin, out);
+    let own = format!("{name}:{value}");
+    declarations(syntax::items(&own, origin == Origin::Sheet), origin, out);
     if name == "font" && out.len() > start {
         font_parts(start, out);
     }
@@ -663,7 +668,7 @@ pub(super) struct Rule {
     pub vars: Range<usize>,
 }
 
-const MAX_RULE_DEPTH: usize = 4;
+const MAX_RULE_DEPTH: usize = 8;
 
 #[derive(Default)]
 pub(super) struct Sheet {
@@ -673,6 +678,8 @@ pub(super) struct Sheet {
     pub faces: HashSet<String>,
     pub fonts: Vec<(String, String)>,
     pub keyframes: moment::Rules,
+    cost: usize,
+    most: usize,
 }
 
 pub(super) fn sheet(css: &str, unread: Option<&'static str>, scheme: &Scheme, out: &mut Sheet) {
@@ -691,29 +698,117 @@ fn blocks(css: &str, unread: Option<&'static str>, level: usize, scheme: &Scheme
         } else if let Some(name) = moment::keyframes_name(prelude) {
             moment::keyframes(name, body, unread, &mut out.decls, &mut out.keyframes);
         } else if prelude.starts_with('@') {
-            let inner = match unread::rule(prelude, scheme) {
-                Condition::Always => Some(unread),
-                Condition::Never => None,
-                Condition::Unread(rule) => Some(Some(rule)),
-            };
+            let inner = condition(prelude, unread, scheme);
             if let Some(unread) = inner.filter(|_| level < MAX_RULE_DEPTH) {
                 blocks(body, unread, level + 1, scheme, out);
             }
         } else {
-            let (start, first) = (out.decls.len(), out.vars.len());
-            declarations(body, Origin::Sheet, &mut out.decls);
-            let own = vars::declared(body, true);
-            out.vars.extend(
-                own.map(|(name, value, first)| (name.to_string(), value.to_string(), first)),
-            );
-            for mut selector in prelude.split(',').filter_map(Selector::read) {
+            let own = out.select(prelude, &Above::default(), unread);
+            nested(body, &own, true, unread, level, scheme, out);
+        }
+    }
+}
+
+fn condition(
+    prelude: &str,
+    unread: Option<&'static str>,
+    scheme: &Scheme,
+) -> Option<Option<&'static str>> {
+    match unread::rule(prelude, scheme) {
+        Condition::Always => Some(unread),
+        Condition::Never => None,
+        Condition::Unread(rule) => Some(Some(rule)),
+    }
+}
+
+fn nested(
+    css: &str,
+    above: &Above,
+    own: bool,
+    unread: Option<&'static str>,
+    level: usize,
+    scheme: &Scheme,
+    out: &mut Sheet,
+) {
+    if above.rules.is_empty() || level > MAX_RULE_DEPTH {
+        return;
+    }
+    let mut own = own;
+    let mut items = Vec::new();
+    for (item, body) in syntax::parts(css, true) {
+        let Some(body) = body else {
+            items.push(item);
+            continue;
+        };
+        out.declare(&items, above, std::mem::take(&mut own), unread);
+        items.clear();
+        if item.starts_with('@') {
+            if let Some(unread) = condition(item, unread, scheme) {
+                nested(body, above, false, unread, level + 1, scheme, out);
+            }
+        } else {
+            let inner = out.select(item, above, unread);
+            nested(body, &inner, true, unread, level + 1, scheme, out);
+        }
+    }
+    out.declare(&items, above, own, unread);
+}
+
+impl Sheet {
+    pub fn within(most: usize) -> Sheet {
+        Sheet {
+            most,
+            ..Sheet::default()
+        }
+    }
+
+    pub fn is_full(&self) -> bool {
+        self.cost > self.most
+    }
+
+    fn add(&mut self, selector: Selector, decls: Range<usize>, vars: Range<usize>) {
+        self.cost = self.cost.saturating_add(selector.cost());
+        if !self.is_full() {
+            self.rules.push(Rule {
+                selector,
+                order: self.rules.len(),
+                decls,
+                vars,
+            });
+        }
+    }
+
+    fn select(&mut self, prelude: &str, above: &Above, unread: Option<&'static str>) -> Above {
+        let start = self.rules.len();
+        for mut selector in prelude.split(',').filter_map(|s| Selector::read(s, above)) {
+            selector.unread = unread.or(selector.unread);
+            self.add(selector, 0..0, 0..0);
+        }
+        Above::of(&self.rules, start)
+    }
+
+    fn declare(&mut self, items: &[&str], above: &Above, own: bool, unread: Option<&'static str>) {
+        let (decls, vars) = (self.decls.len(), self.vars.len());
+        declarations(items.iter().copied(), Origin::Sheet, &mut self.decls);
+        let held = vars::declared(items.iter().copied());
+        self.vars
+            .extend(held.map(|(name, value, first)| (name.to_string(), value.to_string(), first)));
+        let (decls, vars) = (decls..self.decls.len(), vars..self.vars.len());
+        if decls.is_empty() && vars.is_empty() {
+            return;
+        }
+        for at in above.rules.clone() {
+            if self.is_full() {
+                return;
+            }
+            let (decls, vars) = (decls.clone(), vars.clone());
+            let rule = &mut self.rules[at];
+            if own {
+                (rule.decls, rule.vars) = (decls, vars);
+            } else {
+                let mut selector = rule.selector.clone();
                 selector.unread = unread.or(selector.unread);
-                out.rules.push(Rule {
-                    selector,
-                    order: out.rules.len(),
-                    decls: start..out.decls.len(),
-                    vars: first..out.vars.len(),
-                });
+                self.add(selector, decls, vars);
             }
         }
     }

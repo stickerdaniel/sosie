@@ -193,7 +193,7 @@ impl Svg {
     ) -> Result<Svg, ImageError> {
         let (mut tree, root) = xml::parse(bytes, limits, work, |found| xml::tree(found, limits))?;
         let mut ids = HashMap::new();
-        let mut sheet = style::Sheet::default();
+        let mut sheets = Vec::new();
         let mut count = 0usize;
         let mut stack = vec![root];
         let mut order = Vec::new();
@@ -222,7 +222,7 @@ impl Svg {
                 let held = scheme.matches(media);
                 if held != Some(false) {
                     let unread = held.is_none().then_some("@media");
-                    style::sheet(&css, unread, scheme, &mut sheet);
+                    sheets.push((css, unread));
                 }
             }
             if tree.name(id).is_some_and(timed::is_timed) {
@@ -231,6 +231,13 @@ impl Svg {
             order.push(id);
             stack.extend(tree.children(id).iter().rev());
         }
+        let mut sheet = style::Sheet::within(MAX_CASCADE / order.len().max(1));
+        for (css, unread) in sheets {
+            style::sheet(&css, unread, scheme, &mut sheet);
+        }
+        if sheet.is_full() {
+            return Err(ImageError::Limit(LimitError::SvgWork));
+        }
         let style::Sheet {
             rules,
             mut decls,
@@ -238,14 +245,11 @@ impl Svg {
             mut faces,
             fonts: font_rules,
             keyframes,
+            ..
         } = sheet;
         let mut clock = moment::Clock::new(now);
         let targets = timed::apply(&mut tree, root, &ids, &timed, &mut clock);
         let styled = !rules.is_empty();
-        let cost: usize = rules.iter().map(|rule| rule.selector.cost()).sum();
-        if order.len().saturating_mul(cost) > MAX_CASCADE {
-            return Err(ImageError::Limit(LimitError::SvgWork));
-        }
         let mut fonts = Vec::new();
         for (name, rule) in font_rules {
             *work = work
@@ -290,7 +294,7 @@ impl Svg {
             let own = sheet.chain(
                 inline
                     .into_iter()
-                    .flat_map(|css| vars::declared(css, false)),
+                    .flat_map(|css| vars::declared(syntax::items(css, false))),
             );
             let scope = vars.scope(above, own);
             if let Some(scope) = &scope {
@@ -320,7 +324,11 @@ impl Svg {
             };
             let first = decls.len();
             if let Some(css) = inline {
-                style::declarations(css, style::Origin::Attribute, &mut decls);
+                style::declarations(
+                    syntax::items(css, false),
+                    style::Origin::Attribute,
+                    &mut decls,
+                );
             }
             for important in IMPORTANCE {
                 for rule in &matched {

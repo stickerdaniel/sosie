@@ -34,6 +34,8 @@ const TEXTS = [
   "عربي \u064b",
   "عربي \u064bعربي",
   "عربي \u0670عربي",
+  "שלום \u064bשלום",
+  "שלום \u0951שלום",
 ];
 
 const [output] = process.argv.slice(2);

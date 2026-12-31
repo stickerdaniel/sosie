@@ -5,7 +5,7 @@ use crate::{
     coloured, cost, get_request, post_request, Accept, Answer, Cache, Clock, Fetch, RepoPath,
     Request, ResolveError, Resolved, Session, API,
 };
-use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag};
+use pulldown_cmark::{CodeBlockKind, Event, Options, Parser, Tag, TagEnd};
 use serde_json::json;
 use sosie_core::github::{file_page, WarningCode};
 use sosie_core::Limits;
@@ -77,7 +77,15 @@ pub fn resolve_file_draft(
             element: "video".to_string(),
         });
     }
-    let html = file_page::from_markdown(&answer, &draft.text);
+    let raw_html = raw_html(&draft.text);
+    let page = file_page::from_markdown(&answer, &draft.text, raw_html.iter().map(String::as_str));
+    if page.lost_image_size {
+        warnings.push(Note {
+            code: WarningCode::UnsupportedElement,
+            element: "image size".to_string(),
+        });
+    }
+    let html = page.html;
     Limits::default().html(&html).map_err(ResolveError::Limit)?;
     let resolved = Resolved::Markdown(MarkdownSurface {
         page: Some(BodyPage::File),
@@ -107,6 +115,26 @@ fn has_video(answer: &str) -> bool {
                 .is_some_and(|end| end.starts_with("</a>"))
         })
     })
+}
+
+fn raw_html(text: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut block = None;
+    for event in Parser::new_ext(text, Options::ENABLE_TABLES) {
+        match event {
+            Event::Start(Tag::HtmlBlock) => block = Some(String::new()),
+            Event::End(TagEnd::HtmlBlock) => found.extend(block.take()),
+            Event::Html(html) => {
+                if let Some(block) = &mut block {
+                    block.push_str(&html);
+                }
+            }
+            Event::InlineHtml(html) => found.push(html.to_string()),
+            _ => {}
+        }
+    }
+    found.retain(|html| html.to_ascii_lowercase().contains("<im"));
+    found
 }
 
 fn lost_in_source(text: &str) -> Vec<Note> {

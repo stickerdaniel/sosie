@@ -134,7 +134,7 @@ Both are lossless and decode to the pixmap byte for byte, checked by `encoded_im
   A text face must cover the base and its combining marks.
   `−` with U+0301 or U+0300 draws in Noto Sans CJK in the sans stack, and `−` with U+0302 in Noto Sans.
   A cluster has the same faces whatever packs another paragraph loads.
-  `crates/sosie-core/tests/mark-faces.json` holds the faces and widths Chromium 141 draws for 19 characters with 10 marks, for pairs of marks, joined emoji and text in five scripts beside them, captured by `tools/oracle/capture-mark-faces.sh`.
+  `crates/sosie-core/tests/mark-faces.json` holds the faces and widths Chromium 141 draws for 19 characters with 10 marks, for pairs of marks, joined emoji, text in five scripts beside them and four marks with script extensions in ten places, captured by `tools/oracle/capture-mark-faces.sh`.
   `։` (U+0589) draws in Noto Sans Armenian next to every script.
   Coverage skips default ignorables such as U+200C, U+200D and variation selectors.
   If all characters are default ignorable, as with a lone U+061C, coverage requires a mapping for each of them, and such a cluster takes the primary face if it covers it, else the face of the cluster before if that covers it, else the primary face.
@@ -144,7 +144,10 @@ Both are lossless and decode to the pixmap byte for byte, checked by `encoded_im
 - sosie resolves the script of each character over Unicode Script_Extensions.
   A character with a real script continues the run when the run's script is among its extensions, so `।` (U+0964) inside Bengali draws in Noto Sans Bengali.
   Else it takes the extension with the lowest ICU code, so `꣱` (U+A8F1) alone draws in Noto Sans Bengali.
-  A Common or Inherited character with extensions takes the next real script when that script is among its extensions, else the extension with the lowest ICU code.
+  A Common character with extensions takes the next real script when that script is among its extensions, else the extension with the lowest ICU code.
+  An Inherited character takes the script of the character before it, so U+0951 after an Arabic letter is Arabic.
+  After a Common character such as a space, both take the next real script when it is among the extensions of the mark, else the mark alone takes the extension with the lowest ICU code.
+  At the start of a text an Inherited character takes the next real script whatever its extensions are, so U+0951 before an Arabic word has no dotted circle.
   sosie resolves the extensions of each character on its own, where Blink intersects the extension sets along a run, so a run of several such characters can resolve to another script than in Chromium.
   `crates/sosie-core/tests/script-faces.json` holds the faces Chromium 141 draws for every character of the eight scripts' blocks alone, and for 12 shared characters such as `।`, `॥`, `₹` and `։` before, after and between words of the eight scripts and Latin, plus 17 mixed texts, captured by `tools/oracle/capture-script-faces.sh` with the eight fonts in `sosie-ref`.
   The 2,604 rows cover 2,602 distinct text and stack pairs: `।हिंदी` occurs twice in each stack.

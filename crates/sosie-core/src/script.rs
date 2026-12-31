@@ -35,13 +35,23 @@ static EXTENDED_SINCE_UNICODE_15_1: [RangeInclusive<char>; 28] = [
     '\u{31ef}'..='\u{31ef}',
 ];
 
-fn extensions(c: char) -> impl Iterator<Item = Script> {
+pub(crate) fn extensions(c: char) -> impl Iterator<Item = Script> {
     let known = !crate::fonts::in_ranges(&EXTENDED_SINCE_UNICODE_15_1, c);
     let all = icu_properties::script::ScriptWithExtensions::new();
     known
         .then(|| all.get_script_extensions_val(c).iter())
         .into_iter()
         .flatten()
+}
+
+struct Waiting {
+    base: usize,
+    range: std::ops::Range<usize>,
+    scripts: Vec<u16>,
+}
+
+fn takes_a_script(c: char) -> bool {
+    CodePointMapData::<Script>::new().get(c) == Script::Common && extensions(c).count() < 2
 }
 
 #[allow(deprecated)]
@@ -55,14 +65,18 @@ pub fn resolve(text: &str) -> Vec<u16> {
     let mut out = vec![UNRESOLVED; text.len()];
     let mut cur = UNRESOLVED;
     let mut pending_from: Option<(usize, u16)> = None;
-    let mut waiting: Vec<(std::ops::Range<usize>, Vec<u16>)> = Vec::new();
+    let mut waiting: Vec<Waiting> = Vec::new();
     let mut stack: Vec<(char, usize)> = Vec::new();
+    let mut alone = common;
+    let mut previous: Option<(usize, char)> = None;
     for (i, c) in text.char_indices() {
+        let end = i + c.len_utf8();
         let sc = scripts.get(c);
         let ext: Vec<u16> = extensions(c)
             .filter(real)
             .map(Script::to_icu4c_value)
             .collect();
+        let before = previous.replace((i, c));
         let own = if real(&sc) {
             let lowest = ext.iter().copied().min();
             Some(if ext.contains(&cur) {
@@ -74,13 +88,31 @@ pub fn resolve(text: &str) -> Vec<u16> {
             None
         } else if ext.contains(&cur) {
             Some(cur)
+        } else if sc == Script::Inherited {
+            match before {
+                Some((base, c)) if takes_a_script(c) => {
+                    waiting.push(Waiting {
+                        base,
+                        range: i..end,
+                        scripts: ext,
+                    });
+                    continue;
+                }
+                None if ext.len() == 1 => alone = ext[0],
+                _ => {}
+            }
+            None
         } else {
-            waiting.push((i..i + c.len_utf8(), ext));
+            waiting.push(Waiting {
+                base: i,
+                range: i..end,
+                scripts: ext,
+            });
             continue;
         };
         if own.is_none() {
-            if let Some((range, _)) = waiting.last_mut() {
-                range.end = i + c.len_utf8();
+            if let Some(last) = waiting.last_mut() {
+                last.range.end = end;
                 if mirrors.get(c).paired_bracket_type == BidiPairedBracketType::Open
                     && stack.len() < 64
                 {
@@ -142,13 +174,12 @@ pub fn resolve(text: &str) -> Vec<u16> {
                     },
                 );
             }
-            for (range, set) in waiting.drain(..) {
-                let pick = if set.contains(&s) {
-                    s
+            for w in waiting.drain(..) {
+                if w.scripts.contains(&s) {
+                    out[w.base..w.range.end].fill(s);
                 } else {
-                    set.iter().copied().min().unwrap_or(s)
-                };
-                out[range].fill(pick);
+                    out[w.range].fill(w.scripts.iter().copied().min().unwrap_or(s));
+                }
             }
             if cur == UNRESOLVED {
                 for v in out[..i].iter_mut() {
@@ -160,20 +191,19 @@ pub fn resolve(text: &str) -> Vec<u16> {
             cur = s;
             s
         };
-        let end = i + c.len_utf8();
         for v in &mut out[i..end] {
             *v = resolved;
         }
     }
-    for (range, set) in waiting {
-        out[range].fill(set.iter().min().copied().unwrap_or(common));
+    for w in waiting {
+        out[w.range].fill(w.scripts.iter().min().copied().unwrap_or(common));
     }
     if let Some((p, bracket)) = pending_from {
         resolve_pending(&mut out[p..], bracket);
     }
     for v in &mut out {
         if *v == UNRESOLVED {
-            *v = common;
+            *v = alone;
         }
     }
     out
@@ -246,6 +276,14 @@ mod tests {
     fn leading_common_joins_the_first_script() {
         assert_eq!(runs("2026 שלום"), ["2026 שלום"]);
         assert_eq!(runs("🚀 launch"), ["🚀 launch"]);
+    }
+
+    #[test]
+    fn a_shared_mark_joins_the_text_chromium_joins_it_to() {
+        assert_eq!(runs("\u{951}عربي"), ["\u{951}عربي"]);
+        assert_eq!(runs("عربي\u{1cd0}हिंदी"), ["عربي\u{1cd0}", "हिंदी"]);
+        assert_eq!(runs("عربي \u{1cd0}हिंदी"), ["عربي", " \u{1cd0}हिंदी"]);
+        assert_eq!(runs("،\u{1cd0}हिंदी"), ["،\u{1cd0}", "हिंदी"]);
     }
 
     #[test]

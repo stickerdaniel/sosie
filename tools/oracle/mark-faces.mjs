@@ -17,6 +17,9 @@ const CUT = [
   ...["👍", "1", "⚠"].flatMap((base) => [0x301, 0x20d0, 0x20dd].map((mark) => marked(base, [0xfe0e, mark]))),
   "👍\u20e0\u0301", "👍\ufe0e", "🇩\u0301🇪", "🚶\u0301\u200d➡", "🚶\u200d➡\u0301", "👨\u0301\u200d❤\ufe0f", "ب\ua8f1ب", "عربي\ua8f1عربي",
 ];
+const SHARING = [0x951, 0x1cd0, 0x1cd1, 0x3099].flatMap((mark) =>
+  ["*", "*عربي", "**عربي", "* عربي", "عربي*عربي", "عربي*हिंदी", "عربي *عربي", "*abc", "abc *हिंदी", "*漢"].map((text) => text.replaceAll("*", String.fromCodePoint(mark))),
+);
 const STYLED = ["−\u0300", "→\u0301", "1\u20dd", "ა։", "👍\u20d0", "👍\u0301\u20d0", "👨\u0301\u200d👩"];
 const TEXTS = [
   ...BASES,
@@ -25,6 +28,9 @@ const TEXTS = [
   ...SHARED.flatMap((text) => NEAR.flatMap((near) => [text + near, near + text])),
   ...JOINED,
   ...CUT,
+  ...SHARING,
+  "\u064babc",
+  "\u064bعربي",
 ];
 
 const [output] = process.argv.slice(2);

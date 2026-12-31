@@ -107,6 +107,7 @@ impl Entry {
 }
 
 const ROOT: &str = "#root";
+pub(crate) const DISPLAY_FORMULA: &str = "math-renderer.js-display-math";
 const ROW: &str = "#row";
 
 const FLOW: &[&str] = &[
@@ -266,6 +267,46 @@ const INLINE: &[&str] = &[
     "div.email-fragment",
     "div.email-quoted-reply",
     "div.email-signature-reply",
+];
+const INLINE_MATH: &[&str] = &[
+    "p",
+    "li",
+    "li.task-list-item",
+    "h1",
+    "h2",
+    "h3",
+    "h4",
+    "h5",
+    "h6",
+    "th",
+    "td",
+    "strong",
+    "i",
+    "del",
+    "s",
+    "strike",
+    "ins",
+    "sub",
+    "sup",
+    "kbd",
+    "samp",
+    "var",
+    "span",
+    "tt",
+    "summary",
+    "details",
+];
+const DISPLAY_MATH: &[&str] = &[
+    ROOT,
+    "p",
+    "li",
+    "li.task-list-item",
+    "blockquote",
+    "div.markdown-alert",
+    "div",
+    "details",
+    "dd",
+    "dt",
 ];
 const BREAK: &[&str] = &[
     "kbd",
@@ -1160,11 +1201,11 @@ const REGISTRY: &[Entry] = &[
         ("aria-label", Value::Text),
     ]),
     Entry::new("kbd", Drawn, KEY_PARENTS).attrs(&[TEXT_ALIGN]),
-    Entry::new("math-renderer.js-inline-math", UNSUPPORTED, &["p"]).attrs(&[
+    Entry::new("math-renderer.js-inline-math", UNSUPPORTED, INLINE_MATH).attrs(&[
         ("data-run-id", Value::Text),
         ("style", Value::Style(&[("display", &["inline-block"])])),
     ]),
-    Entry::new("math-renderer.js-display-math", UNSUPPORTED, &["p"]).attrs(&[
+    Entry::new(DISPLAY_FORMULA, UNSUPPORTED, DISPLAY_MATH).attrs(&[
         ("data-run-id", Value::Text),
         ("style", Value::Style(&[("display", &["block"])])),
     ]),

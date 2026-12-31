@@ -491,7 +491,7 @@ fn wrong_input_exits_2_before_any_fetch() {
                 "--local-image",
                 "none.png",
             ],
-            "sosie: none.png: is no file",
+            "sosie: \"none.png\": is no file",
         ),
         (
             vec!["preview", &body, "--file", "README.md"],

@@ -218,6 +218,24 @@ fn equal_images_with_two_sizes_keep_the_answer_and_are_named() {
 }
 
 #[test]
+fn equal_images_in_pictures_need_equal_styles() {
+    let answer = r#"<picture><img src="a.png" alt="A" style="max-width: 100%;"></picture>"#;
+    let source = |style: &str| format!(r#"<img src="a.png" alt="A" style="{style}">"#);
+    let page = |style: &str| {
+        answer
+            .replace(r#" style="max-width: 100%;""#, style)
+            .repeat(2)
+    };
+    for (first, second, style, lost) in [
+        ("width: 9px", "width: 9px", r#" style="width: 9px""#, false),
+        ("width: auto", "width: 0.5em", "", true),
+    ] {
+        let drawn = size(&answer.repeat(2), &[&source(first), &source(second)]);
+        assert_eq!(drawn, (page(style), lost), "{first}");
+    }
+}
+
+#[test]
 fn ten_thousand_equal_images_are_compared_once() {
     let answer = r#"<img src="a.png" alt="A" style="max-width: 100%;">"#;
     let count = 10_000;

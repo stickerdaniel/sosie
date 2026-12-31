@@ -160,10 +160,6 @@ pub(super) fn view_box(vb: [f32; 4], par: &str, w: f32, h: f32) -> Matrix {
     Matrix::from_row([s, 0.0, 0.0, s, tx, ty])
 }
 
-fn bbox_transform(b: Rect) -> Transform {
-    Transform::from_row(b.width(), 0.0, 0.0, b.height(), b.x(), b.y())
-}
-
 pub(super) fn union(a: Option<Rect>, b: Option<Rect>) -> Option<Rect> {
     match (a, b) {
         (Some(a), Some(b)) => Rect::from_ltrb(
@@ -667,7 +663,11 @@ impl<'a> Renderer<'a> {
         Some(area.grown(width / 2.0 * share))
     }
 
-    fn clip_box(&mut self, clip: NodeId, bbox: Option<Rect>) -> Result<Option<Sight>, ImageError> {
+    fn clip_box(
+        &mut self,
+        clip: NodeId,
+        bbox: Option<Bounds>,
+    ) -> Result<Option<Sight>, ImageError> {
         let base = self.style_above(clip)?;
         let own = self.own_transform(clip, &base)?.0;
         let Some(space) = self.units_space(clip, "clipPathUnits", own, bbox) else {
@@ -886,7 +886,7 @@ impl<'a> Renderer<'a> {
         }
         let bbox = if clip_ref.is_some() || mask_ref.is_some() || filter_ref.is_some() {
             match letters {
-                Some(letters) => self.frame(letters.laid)?,
+                Some(letters) => self.frame(letters.laid)?.map(Bounds::from),
                 None => self.bbox(id, style)?,
             }
         } else {
@@ -1402,9 +1402,9 @@ impl<'a> Renderer<'a> {
         Ok(b.and_then(|b| b.mapped(own)))
     }
 
-    pub fn bbox(&mut self, id: NodeId, style: &Style) -> Result<Option<Rect>, ImageError> {
+    pub fn bbox(&mut self, id: NodeId, style: &Style) -> Result<Option<Bounds>, ImageError> {
         let bounds = self.bounds(id, style)?;
-        Ok(bounds.and_then(|b| b.rect()))
+        Ok(bounds.filter(|b| b.rect().is_some()))
     }
 
     fn bounds(&mut self, id: NodeId, style: &Style) -> Result<Option<Bounds>, ImageError> {
@@ -1564,7 +1564,7 @@ impl<'a> Renderer<'a> {
         };
         let mut space = ctm;
         if !user {
-            space = space.pre_concat(bbox_transform(bbox));
+            space = space.pre_concat(Bounds::from(bbox).units().into());
         }
         if let Some(t) = self.inherited(id, "gradientTransform") {
             space = space.pre_concat(style::transform(t).into());
@@ -1789,22 +1789,20 @@ impl<'a> Renderer<'a> {
         id: NodeId,
         name: &str,
         own: Matrix,
-        bbox: Option<Rect>,
+        bbox: Option<Bounds>,
     ) -> Option<Transform> {
         if self.attr(id, name) != Some("objectBoundingBox") {
             return Some(own.into());
         }
-        let b = bbox?;
-        let place = Matrix::translate(b.left(), b.top());
-        let units = place.pre_concat(Matrix::scale(b.width(), b.height()));
-        (b.width() > 0.0 && b.height() > 0.0).then(|| own.pre_concat(units).into())
+        let bbox = bbox.filter(|b| !b.is_flat())?;
+        Some(own.pre_concat(bbox.units()).into())
     }
 
     fn clip<'c>(
         &mut self,
         id: NodeId,
         ctm: Transform,
-        bbox: Option<Rect>,
+        bbox: Option<Bounds>,
         canvas: &Canvas,
         outer: Option<&'c Clip<'c>>,
     ) -> Result<Option<Clip<'c>>, ImageError> {
@@ -1919,7 +1917,7 @@ impl<'a> Renderer<'a> {
     fn joined_paths(
         &mut self,
         id: NodeId,
-        bbox: Option<Rect>,
+        bbox: Option<Bounds>,
     ) -> Result<Option<Vec<ClipGroup>>, ImageError> {
         let svg = self.svg;
         let mut seen = HashSet::new();
@@ -1946,7 +1944,7 @@ impl<'a> Renderer<'a> {
         Ok(Some(groups))
     }
 
-    fn clip_lines(&mut self, id: NodeId, bbox: Option<Rect>) -> Result<ClipLines, ImageError> {
+    fn clip_lines(&mut self, id: NodeId, bbox: Option<Bounds>) -> Result<ClipLines, ImageError> {
         let base = self.style_above(id)?;
         let own = self.own_transform(id, &base)?.0;
         let Some(space) = self.units_space(id, "clipPathUnits", own, bbox) else {
@@ -2057,8 +2055,10 @@ impl<'a> Renderer<'a> {
         let base = self.style_above(above)?;
         let own = self.own_transform(above, &base)?.0;
         let space = self.units_space(above, "clipPathUnits", own, bbox);
-        let area = self.bbox(above, &base)?.zip(space);
-        let area = area.and_then(|(area, space)| mapped(area, space));
+        let area = self.bbox(above, &base)?.and_then(|b| b.rect());
+        let area = area
+            .zip(space)
+            .and_then(|(area, space)| mapped(area, space));
         match area.and_then(whole_units) {
             Some(frame) => canvas.window(frame, ctm, None, self.budget).map(Some),
             None => Clip::hold(Region::default(), Vec::new(), self.budget).map(Some),
@@ -2071,7 +2071,7 @@ impl<'a> Renderer<'a> {
         id: NodeId,
         user: NodeId,
         ctm: Transform,
-        bbox: Option<Rect>,
+        bbox: Option<Bounds>,
         canvas: &Canvas,
         outer: Option<&'c Clip<'c>>,
     ) -> Result<Clip<'c>, ImageError> {
@@ -2225,7 +2225,7 @@ impl<'a> Renderer<'a> {
     pub(super) fn mask_region(
         &mut self,
         mask: NodeId,
-        bbox: Option<Rect>,
+        bbox: Option<Bounds>,
         size: f32,
     ) -> Result<Option<Rect>, ImageError> {
         self.at_home(mask, |this| {
@@ -2237,7 +2237,7 @@ impl<'a> Renderer<'a> {
         &self,
         id: NodeId,
         units: &str,
-        bbox: Option<Rect>,
+        bbox: Option<Bounds>,
         size: f32,
     ) -> Option<Rect> {
         let user = self.attr(id, units) == Some("userSpaceOnUse");
@@ -2260,8 +2260,8 @@ impl<'a> Renderer<'a> {
         if user {
             return Some(r);
         }
-        let b = bbox.filter(|b| b.width() > 0.0 && b.height() > 0.0)?;
-        mapped(r, bbox_transform(b))
+        let bbox = bbox.filter(|b| !b.is_flat())?;
+        mapped(r, bbox.units().into())
     }
 
     fn mask(
@@ -2269,7 +2269,7 @@ impl<'a> Renderer<'a> {
         id: NodeId,
         region: Rect,
         space: Space,
-        bbox: Option<Rect>,
+        bbox: Option<Bounds>,
         shown: &Region,
     ) -> Result<Clip<'static>, ImageError> {
         let unit = Matrix::default();

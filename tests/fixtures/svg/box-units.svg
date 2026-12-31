@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="320" height="80" fill="#0969da" stroke="#cf222e" stroke-width="0">
+  <filter id="blur" primitiveUnits="objectBoundingBox"><feGaussianBlur stdDeviation="0.1"/></filter>
+  <filter id="wide" primitiveUnits="objectBoundingBox" x="-0.5" y="-0.5" width="2" height="2"><feGaussianBlur stdDeviation="0.2 0.05"/></filter>
+  <filter id="soft"><feGaussianBlur stdDeviation="2"/></filter>
+  <filter id="page" filterUnits="userSpaceOnUse" x="0" y="0" width="320" height="80"><feGaussianBlur stdDeviation="2"/></filter>
+  <filter id="both" filterUnits="userSpaceOnUse" x="0" y="0" width="320" height="80" primitiveUnits="objectBoundingBox"><feGaussianBlur stdDeviation="0.1"/></filter>
+  <clipPath id="clip" clipPathUnits="objectBoundingBox"><path d="M0 0h1v1H0z"/></clipPath>
+  <clipPath id="open"><path d="M0 0h320v80H0z"/></clipPath>
+  <mask id="mask"><path d="M0 0h320v80H0z" fill="#fff"/></mask>
+  <mask id="share" maskUnits="userSpaceOnUse" x="0" y="0" width="320" height="80" maskContentUnits="objectBoundingBox"><path d="M-9-9H9V9H-9z" fill="#fff"/></mask>
+  <path d="M10 10h20v14H10z" filter="url(#blur)"/>
+  <path d="M50 10h20v14H50z" filter="url(#wide)"/>
+  <path d="M130 10h20v14h-20z" filter="url(#both)"/>
+  <path d="M170 10h20v14h-20z" clip-path="url(#clip)"/>
+  <path d="M210 10h20v14h-20z" mask="url(#share)"/>
+  <g stroke-width="6">
+    <path d="M10 60h20" clip-path="url(#open)"/>
+    <path d="M50 60h20" clip-path="url(#clip)"/>
+    <path d="M90 60h20" mask="url(#mask)"/>
+    <path d="M130 60h20" mask="url(#share)"/>
+    <path d="M170 60h20" filter="url(#soft)"/>
+    <path d="M210 60h20" filter="url(#page)"/>
+    <path d="M250 60h20" filter="url(#both)"/>
+    <path d="M300 50v20" filter="url(#soft)"/>
+  </g>
+</svg>

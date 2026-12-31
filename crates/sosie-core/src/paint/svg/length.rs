@@ -475,10 +475,11 @@ impl<'s> Reader<'s> {
             return self.literal(end);
         }
         let name = self.take(unit_end(self.rest));
-        if UNREAD.contains(&name) {
+        let is_function = self.rest.starts_with('(');
+        if UNREAD.contains(&name) && (is_function || depth > 0) {
             return Err(Unusable::Unsupported);
         }
-        if !self.rest.starts_with('(') {
+        if !is_function {
             return Err(Unusable::Invalid);
         }
         self.take(1);

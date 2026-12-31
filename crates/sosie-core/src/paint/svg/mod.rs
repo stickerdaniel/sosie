@@ -512,6 +512,8 @@ impl Svg {
             styles: &styles,
             decls: &decls,
             faces: &faces,
+            own_fonts: !fonts.is_empty(),
+            has_ratio: intrinsic(&tree, root).ratio.is_some(),
         };
         missing.append(&mut sheet.left_out(&order));
         let mut totals: HashMap<NodeId, u64> = HashMap::new();

@@ -83,7 +83,10 @@ pub(super) const UNREAD: [Unread; 37] = [
     read(Element, "vector-effect", &["non-scaling-size"]),
     read(Text, "word-spacing", &[]),
     read(Text, "writing-mode", &["horizontal-tb", "lr", "lr-tb"]),
-    styled(Root, "zoom"),
+    Unread {
+        idle: &["1", "100%"],
+        ..styled(Root, "zoom")
+    },
 ];
 
 const IDLE: [&str; 10] = [
@@ -98,6 +101,7 @@ const IDLE: [&str; 10] = [
     "transparent",
     "unset",
 ];
+const DIGITS: [&str; 2] = ["lining-nums", "tabular-nums"];
 pub(super) const LENGTHS: [&str; 25] = [
     "cx",
     "cy",
@@ -201,6 +205,8 @@ pub(super) struct Sheet<'a> {
     pub styles: &'a HashMap<NodeId, Vec<(u8, u32)>>,
     pub decls: &'a [Decl],
     pub faces: &'a HashSet<String>,
+    pub own_fonts: bool,
+    pub has_ratio: bool,
 }
 
 impl Sheet<'_> {
@@ -255,11 +261,23 @@ impl Sheet<'_> {
         }
     }
 
+    fn is_idle(&self, name: &str, value: &str) -> bool {
+        let digits = |v: &str| DIGITS.iter().any(|d| v.eq_ignore_ascii_case(d));
+        match name {
+            "font-variant" | "font-variant-numeric" => {
+                !self.own_fonts && value.split_ascii_whitespace().all(digits)
+            }
+            "zoom" => self.has_ratio,
+            _ => false,
+        }
+    }
+
     fn found(&self, slot: u8, value: &str) -> Found {
         if let Some(unread) = style::unread(slot) {
+            let changes = unread.changes(value) && !self.is_idle(unread.name, value);
             return Found {
                 scope: unread.scope,
-                names: [unread.changes(value).then_some(unread.name), None],
+                names: [changes.then_some(unread.name), None],
             };
         }
         let name = style::name(slot);

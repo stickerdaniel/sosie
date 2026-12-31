@@ -1188,6 +1188,26 @@ fn a_box_style_of_the_outer_svg_adds_a_warning_and_none_of_an_inner_one() {
 }
 
 #[test]
+fn a_zoom_of_the_outer_svg_adds_a_warning_when_the_image_has_no_ratio() {
+    let fonts = Fonts::new();
+    for (size, zoom, expected) in [
+        (r#"width="64" height="40""#, "8", false),
+        (r#"width="4em" height="2.5em""#, "8", false),
+        (r#"viewBox="0 0 64 40""#, "8", false),
+        (r#"width="100%" viewBox="0 0 64 40""#, "8", false),
+        (r#"width="64""#, "8", true),
+        (r#"width="100%" height="100%""#, "50%", true),
+        (r#"width="100%" height="100%""#, "100%", false),
+        (r#"width="zz" height="40""#, "8", true),
+    ] {
+        let svg = format!(r#"<svg {size} style="zoom: {zoom}"><rect width="9" height="9"/></svg>"#);
+        let found = render(&fonts, svg.as_bytes()).report.warnings;
+        let warns = found.iter().any(|w| w.element == "svg[zoom]");
+        assert_eq!(warns, expected, "{size} {zoom}");
+    }
+}
+
+#[test]
 fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
     let fonts = all_fonts();
     let rect = r#"<rect width="20" height="20"/>"#;
@@ -1275,6 +1295,11 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (r##"<path id="p" d="M0 15H20"/><text><textPath href="#p" xml:space="preserve">a  b</textPath></text>"##.to_string(), vec![]),
         (r#"<rect width="9" height="9" style="fill-opacity: round(.5, .1)"/>"#.to_string(), vec!["svg[fill-opacity]"]),
         (r#"<rect width="mod(9px,5px)" height="9"/>"#.to_string(), vec!["svg[width]"]),
+        (r#"<rect y="NaN" width="9" height="NaN" rx="round" stroke-width="pi"/>"#.to_string(), vec![]),
+        (r#"<rect width="9" height="calc(NaN * 1px)"/>"#.to_string(), vec!["svg[height]"]),
+        (r#"<text y="15" style="font-variant-numeric: lining-nums Tabular-nums">12</text>"#.to_string(), vec![]),
+        (r#"<text y="15" font-variant="tabular-nums">12</text>"#.to_string(), vec![]),
+        (r#"<text y="15" style="font-variant-numeric: tabular-nums oldstyle-nums">12</text>"#.to_string(), vec!["svg[font-variant-numeric]"]),
         (format!(r#"<rect width="min({}9px)" height="9"/>"#, "9px,".repeat(300)), vec!["svg[width]"]),
         (r#"<path d="M0 9h9" stroke="red" stroke-dasharray="1px hypot(3px,4px)"/>"#.to_string(), vec!["svg[stroke-dasharray]"]),
         (r#"<path d="M0 9h9" stroke="red" style="stroke-dashoffset:rem(9px,5px)"/>"#.to_string(), vec!["svg[stroke-dashoffset]"]),
@@ -3265,6 +3290,11 @@ fn a_font_that_sosie_cannot_use_leaves_a_warning_and_text_in_noto_sans() {
         let svg = with_font(font, "font-weight:normal", word);
         assert_eq!(elements(&svg), [""; 0]);
         assert!(draw(&svg) != sans);
+        let digits = svg.replace(
+            "<text",
+            r#"<text style="font-variant-numeric:tabular-nums""#,
+        );
+        assert_eq!(elements(&digits), ["svg[font-variant-numeric]"]);
     }
     let own = draw(&with_font(&plain, "", word));
     assert!(own == draw(&with_font(&packed(&plain, 9_000), "", word)));

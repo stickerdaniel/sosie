@@ -1,8 +1,10 @@
 mod common;
 
 use common::root;
+use cpu_time::ThreadTime;
 use serde_json::Value;
 use sosie_core::github::file_page::from_markdown;
+use std::time::Duration;
 
 const APART: [&str; 8] = [
     "enriched.md",
@@ -212,5 +214,38 @@ fn equal_images_with_two_sizes_keep_the_answer_and_are_named() {
             (page, lost),
             "{styles:?}"
         );
+    }
+}
+
+#[test]
+fn ten_thousand_equal_images_are_compared_once() {
+    let answer = r#"<img src="a.png" alt="A" style="max-width: 100%;">"#;
+    let count = 10_000;
+    let sources = |style: &dyn Fn(usize) -> String| -> Vec<String> {
+        (1..=count)
+            .map(|n| format!(r#"<img src="a.png" alt="A" style="{}">"#, style(n)))
+            .collect()
+    };
+    let cost = |sources: Vec<String>| {
+        let answer = answer.repeat(count);
+        let start = ThreadTime::now();
+        let page = from_markdown(&answer, "", sources.iter().map(String::as_str));
+        (start.elapsed(), page)
+    };
+    for (style, lost) in [
+        (
+            &(|_| "width: 5px".to_string()) as &dyn Fn(usize) -> String,
+            false,
+        ),
+        (&|n| format!("width: 5px; color: c{n}"), false),
+        (&|n| format!("width: {n}px"), true),
+    ] {
+        let (time, page) = cost(sources(style));
+        let sized = page.html.matches("width: 5px; ").count();
+        assert_eq!(
+            (sized, page.lost_image_size),
+            (if lost { 0 } else { count }, lost)
+        );
+        assert!(time < Duration::from_secs(5), "{time:?}");
     }
 }

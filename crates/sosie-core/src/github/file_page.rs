@@ -276,9 +276,25 @@ fn images(html: &str) -> Vec<(Key, String)> {
         .collect()
 }
 
-#[derive(Default)]
+struct Author {
+    in_picture: Option<String>,
+    elsewhere: Option<String>,
+}
+
+impl Author {
+    fn common(styles: &[String]) -> Author {
+        let first = styles.first().map(String::as_str).unwrap_or_default();
+        let size = Size::read(first);
+        let same = |yes: bool| yes.then(|| first.to_string());
+        Author {
+            in_picture: same(styles.iter().all(|style| style == first)),
+            elsewhere: same(styles.iter().all(|style| Size::read(style) == size)),
+        }
+    }
+}
+
 struct Authors {
-    styles: HashMap<Key, Vec<String>>,
+    images: HashMap<Key, Author>,
     lost: bool,
 }
 
@@ -297,36 +313,35 @@ impl Authors {
                 }
             }
         }
-        let sized = |styles: &[String]| styles.iter().any(|s| Size::read(s) != Size::default());
-        for (key, styles) in &mut styles {
-            if answered.get(key) != Some(&styles.len()) {
+        let mut lost = false;
+        let mut images = HashMap::new();
+        for (key, mut styles) in styles {
+            let Some(count) = answered.get(&key) else {
+                lost |= styles.iter().any(|s| Size::read(s) != Size::default());
+                continue;
+            };
+            if *count != styles.len() {
                 styles.push(String::new());
             }
+            images.insert(key, Author::common(&styles));
         }
-        let lost = styles
-            .iter()
-            .any(|(key, styles)| !answered.contains_key(key) && sized(styles));
-        Authors { styles, lost }
+        Authors { images, lost }
     }
 
     fn draw(&mut self, tag: &Tag<'_>, in_picture: bool) -> String {
-        let plain = tag.image(in_picture, "");
-        if self.styles.is_empty() {
-            return plain;
-        }
-        let Some((key, _)) = images(tag.text).pop() else {
-            return plain;
+        let key = match self.images.is_empty() {
+            true => None,
+            false => images(tag.text).pop().map(|(key, _)| key),
         };
-        let Some(styles) = self.styles.get(&key) else {
-            return plain;
+        let Some(author) = key.and_then(|key| self.images.get(&key)) else {
+            return tag.image(in_picture, "");
         };
-        let mut drawn = styles.iter().map(|style| tag.image(in_picture, style));
-        let first = drawn.next().unwrap_or_else(|| plain.clone());
-        if drawn.all(|image| image == first) {
-            return first;
-        }
-        self.lost = true;
-        plain
+        let style = match in_picture {
+            true => &author.in_picture,
+            false => &author.elsewhere,
+        };
+        self.lost |= style.is_none();
+        tag.image(in_picture, style.as_deref().unwrap_or_default())
     }
 }
 

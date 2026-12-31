@@ -2154,7 +2154,8 @@ fn every_child_of_a_shared_element_counts_for_each_use() {
         r#"<path d="M-1e30 0H1e30" stroke="red" stroke-width="3" stroke-dasharray="1e-9"/>"#
             .to_string(),
         format!(
-            r#"<g fill="url(#{list})">{}</g>"#,
+            r#"<g fill="url(#{})">{}</g>"#,
+            "9".repeat(2_000_000),
             many(r#"<path d="M0 0H9"/>"#)
         ),
         format!(
@@ -3891,4 +3892,22 @@ fn texts_under_two_scales_have_the_size_of_chromium() {
 #[test]
 fn curves_cut_at_a_clip_are_those_of_chromium() {
     every_channel_is_within(8, "cut-curves");
+}
+
+#[test]
+fn a_paint_from_outside_the_svg_is_its_fallback_as_in_chromium() {
+    every_channel_is_within(4, "far-paints");
+}
+
+#[test]
+fn a_shape_with_a_fallback_is_a_part_of_its_faded_group() {
+    let fonts = Fonts::new();
+    let draw = |fill: &str| {
+        let svg = format!(
+            r#"<svg width="60" height="40"><g opacity=".3"><path d="M5 5h9v9H5z"/><path d="M9 9h9v9H9z"/><path d="M40 20h9v9h-9z" fill="{fill}"/></g></svg>"#
+        );
+        image(&fonts, svg.as_bytes()).unwrap()
+    };
+    assert!(draw("url(#gone) teal") == draw("teal"));
+    assert!(draw("url(#gone) teal") != draw("none"));
 }

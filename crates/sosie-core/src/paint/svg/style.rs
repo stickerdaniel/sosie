@@ -18,7 +18,24 @@ pub(super) enum Paint {
     None,
     Color(Rgba),
     Current,
-    Server(Rc<str>, Option<Rgba>),
+    Server(Rc<str>, Box<Paint>),
+}
+
+impl Paint {
+    pub fn parts(&self) -> (Option<&str>, &Paint) {
+        match self {
+            Paint::Server(key, fallback) => (Some(key), fallback),
+            plain => (None, plain),
+        }
+    }
+
+    pub fn color(&self, current: Rgba) -> Option<Rgba> {
+        match self {
+            Paint::Color(color) => Some(*color),
+            Paint::Current => Some(current),
+            Paint::None | Paint::Server(..) => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -779,23 +796,46 @@ fn rule(s: &str) -> Option<FillRule> {
 }
 
 pub(super) fn url(s: &str) -> Option<(&str, &str)> {
-    let s = s.trim().strip_prefix("url(")?;
-    let close = s.find(')')?;
-    let id = s[..close]
-        .trim()
-        .trim_matches(|c| c == '"' || c == '\'')
-        .strip_prefix('#')?;
-    Some((id, s[close + 1..].trim()))
+    let (target, rest) = target(s)?;
+    Some((target.strip_prefix('#')?, rest))
+}
+
+fn target(s: &str) -> Option<(&str, &str)> {
+    let (name, s) = s.trim().split_at_checked(4)?;
+    name.eq_ignore_ascii_case("url(").then_some(())?;
+    let s = s.trim_start();
+    let (target, rest) = match s.strip_prefix(['"', '\'']) {
+        Some(quoted) => quoted.split_once(&s[..1])?,
+        None => {
+            let (target, _) = s.split_once(')')?;
+            let target = target.trim_end();
+            let broken = |c: char| c.is_ascii_whitespace() || "\"'(".contains(c);
+            (!target.contains(broken)).then_some(())?;
+            s.split_at(target.len())
+        }
+    };
+    let rest = rest.trim_start().strip_prefix(')')?;
+    Some((target, rest.trim()))
 }
 
 fn paint(s: &str) -> Option<Paint> {
+    let Some((target, rest)) = target(s) else {
+        return plain(s);
+    };
+    let rest = match rest {
+        "" => Paint::None,
+        rest => plain(rest)?,
+    };
+    Some(match target.strip_prefix('#') {
+        Some(id) => Paint::Server(id.into(), Box::new(rest)),
+        None => rest,
+    })
+}
+
+fn plain(s: &str) -> Option<Paint> {
     match s.trim() {
-        "none" => Some(Paint::None),
+        v if v.eq_ignore_ascii_case("none") => Some(Paint::None),
         v if v.eq_ignore_ascii_case("currentcolor") => Some(Paint::Current),
-        v if v.starts_with("url(") => {
-            let (id, fallback) = url(v)?;
-            Some(Paint::Server(id.into(), color::css(fallback)))
-        }
         v => color::css(v).map(Paint::Color),
     }
 }
@@ -824,9 +864,9 @@ fn support(prop: &str, value: &str, origin: Origin) -> Support {
     if paint && matches!(prop, "background-color" | "color" | "stop-color") {
         return Support::Invalid;
     }
-    let color = match value.strip_prefix("url(").and_then(|v| v.split_once(')')) {
-        Some((_, fallback)) if fallback.trim().is_empty() => return Support::Drawn,
-        Some((_, fallback)) => fallback.trim(),
+    let color = match target(&value) {
+        Some((_, "")) => return Support::Drawn,
+        Some((_, fallback)) => fallback,
         None => value.as_str(),
     };
     let usable = |unusable: Option<Unusable>| match unusable {

@@ -43,6 +43,7 @@ fn too_large(reason: String) -> ResolveError {
 
 pub fn resolve_file_draft(
     draft: &FileDraft,
+    on_disk: &dyn Fn(&RepoPath) -> Option<Vec<u8>>,
     fetch: &dyn Fetch,
     cache: &dyn Cache,
     clock: &dyn Clock,
@@ -93,7 +94,7 @@ pub fn resolve_file_draft(
         reference: draft.reference.as_deref(),
         path: &draft.path,
     };
-    place.with_images(resolved, (url, &response), fetch, cache, clock)
+    place.with_images(resolved, (url, &response), on_disk, fetch, cache, clock)
 }
 
 fn has_video(answer: &str) -> bool {

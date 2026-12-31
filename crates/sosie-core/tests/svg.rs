@@ -300,6 +300,11 @@ fn texts_in_a_definition_have_the_scale_of_its_place() {
 }
 
 #[test]
+fn percentages_in_a_definition_are_those_of_its_own_place() {
+    every_channel_is_within(4, "own-percent");
+}
+
+#[test]
 fn a_clip_is_cut_by_the_clips_on_it_and_on_its_shapes() {
     every_channel_is_within(3, "nested-clips");
 }

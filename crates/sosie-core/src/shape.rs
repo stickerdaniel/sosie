@@ -1,6 +1,5 @@
 // Adapted from xeet (github.com/rauchg/xeet) at 095ba15, Apache-2.0; changes are listed in NOTICE.
 
-use crate::fonts::Family;
 use crate::fonts::{effective_size, Face};
 use crate::text::Advances;
 use harfrust::{Buffer, Direction, Feature, ShapeOptions, ShapePlan, ShaperFont, Tag};
@@ -125,7 +124,7 @@ fn features(face: &Face, ligatures: Ligatures) -> &'static [Feature] {
         feature(b"liga", 0),
         feature(b"clig", 0),
     ];
-    let cjk = face.is(Family::NotoSansCjk);
+    let cjk = face.forms().is_some();
     match (cjk, ligatures) {
         (true, Ligatures::Common) => &FEATURES[..1],
         (true, Ligatures::Off) => &FEATURES,

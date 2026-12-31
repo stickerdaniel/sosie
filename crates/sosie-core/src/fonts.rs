@@ -1,4 +1,5 @@
 use crate::linebreak::{Dictionary, Language};
+use crate::punctuation::Forms;
 use harfrust::{Font, ShaperFont};
 use sha2::{Digest, Sha256};
 use skrifa::bitmap::BitmapStrikes;
@@ -348,6 +349,15 @@ pub enum Family {
     NotoSansSymbols2,
     NotoSansCjkCore,
     NotoSansMath,
+    NotoSansCjkKr,
+    NotoSansCjkSc,
+    NotoSansCjkTc,
+    NotoSansCjkHk,
+    NotoSansMonoCjkJp,
+    NotoSansMonoCjkKr,
+    NotoSansMonoCjkSc,
+    NotoSansMonoCjkTc,
+    NotoSansMonoCjkHk,
 }
 
 pub(crate) struct Spec {
@@ -357,6 +367,7 @@ pub(crate) struct Spec {
     pub(crate) family: Family,
     pub(crate) weight: u16,
     pub(crate) italic: bool,
+    index: u32,
     embedded: Option<&'static [u8]>,
 }
 
@@ -369,6 +380,7 @@ macro_rules! core_face {
             family: $family,
             weight: $weight,
             italic: $italic,
+            index: 0,
             embedded: Some(include_bytes!(concat!("../../../assets/fonts/", $file))),
         }
     };
@@ -386,12 +398,29 @@ macro_rules! lazy_face {
             family: $family,
             weight: $weight,
             italic: $italic,
+            index: 0,
             embedded: None,
         }
     };
 }
 
-pub(crate) static SPECS: [Spec; 23] = [
+const CJK_FILE: &str = "NotoSansCJK-Regular.ttc";
+const CJK_SHA: &str = "b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a";
+
+const fn cjk_face(index: u32, family: Family) -> Spec {
+    Spec {
+        file: CJK_FILE,
+        sha256: CJK_SHA,
+        pack: Pack::Cjk,
+        family,
+        weight: 400,
+        italic: false,
+        index,
+        embedded: None,
+    }
+}
+
+pub(crate) static SPECS: [Spec; 32] = [
     core_face!(
         "NotoSans-Regular.ttf",
         "89c3c497f618fdaa0b2d1e98fef93582f28c71debd2c4a8cdf41f190ced2909d",
@@ -442,12 +471,7 @@ pub(crate) static SPECS: [Spec; 23] = [
         Pack::Emoji,
         Family::NotoColorEmoji
     ),
-    lazy_face!(
-        "NotoSansCJK-Regular.ttc",
-        "b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a",
-        Pack::Cjk,
-        Family::NotoSansCjk
-    ),
+    cjk_face(0, Family::NotoSansCjk),
     lazy_face!(
         "NotoSansArabic-Regular.ttf",
         "504d7407d86875acf7d04dfaa0fd7524d0b8797723bc4aa18022f29db25b0b6e",
@@ -545,9 +569,16 @@ pub(crate) static SPECS: [Spec; 23] = [
         400,
         false
     ),
+    cjk_face(1, Family::NotoSansCjkKr),
+    cjk_face(2, Family::NotoSansCjkSc),
+    cjk_face(3, Family::NotoSansCjkTc),
+    cjk_face(4, Family::NotoSansCjkHk),
+    cjk_face(5, Family::NotoSansMonoCjkJp),
+    cjk_face(6, Family::NotoSansMonoCjkKr),
+    cjk_face(7, Family::NotoSansMonoCjkSc),
+    cjk_face(8, Family::NotoSansMonoCjkTc),
+    cjk_face(9, Family::NotoSansMonoCjkHk),
 ];
-
-const CJK_JP: [Family; 2] = [Family::NotoSansCjkCore, Family::NotoSansCjk];
 
 const SYSTEM_FALLBACK: [Family; 17] = [
     Family::NotoSans,
@@ -584,7 +615,16 @@ impl FamilyList {
                 "noto sans" => &[Family::NotoSans],
                 "liberation mono" | "courier new" | "courier" => &[Family::LiberationMono],
                 "noto color emoji" | "emoji" => &[Family::NotoColorEmoji],
-                "noto sans cjk jp" => &CJK_JP,
+                "noto sans cjk jp" => &[Family::NotoSansCjk, Family::NotoSansCjkCore],
+                "noto sans cjk kr" => &[Family::NotoSansCjkKr],
+                "noto sans cjk sc" => &[Family::NotoSansCjkSc],
+                "noto sans cjk tc" => &[Family::NotoSansCjkTc],
+                "noto sans cjk hk" => &[Family::NotoSansCjkHk],
+                "noto sans mono cjk jp" => &[Family::NotoSansMonoCjkJp],
+                "noto sans mono cjk kr" => &[Family::NotoSansMonoCjkKr],
+                "noto sans mono cjk sc" => &[Family::NotoSansMonoCjkSc],
+                "noto sans mono cjk tc" => &[Family::NotoSansMonoCjkTc],
+                "noto sans mono cjk hk" => &[Family::NotoSansMonoCjkHk],
                 "noto sans arabic" => &[Family::NotoSansArabic],
                 "noto sans hebrew" => &[Family::NotoSansHebrew],
                 "noto sans armenian" => &[Family::NotoSansArmenian],
@@ -620,6 +660,10 @@ impl FamilyList {
 
     pub fn families(&self) -> &[Family] {
         &self.expanded
+    }
+
+    pub(crate) fn names(&self, face: &Face) -> bool {
+        !face.is_embedded() && self.named.contains(&face.family())
     }
 }
 
@@ -694,11 +738,14 @@ impl Face {
     }
 
     fn read(id: FaceId, bytes: Bytes) -> Option<Face> {
+        let index = collection_index(id);
         let font = match &bytes {
-            Bytes::Static(b) => Font::new(*b, 0),
-            Bytes::Owned(v) => Font::new(Arc::clone(v) as Arc<dyn AsRef<[u8]> + Send + Sync>, 0),
+            Bytes::Static(b) => Font::new(*b, index),
+            Bytes::Owned(v) => {
+                Font::new(Arc::clone(v) as Arc<dyn AsRef<[u8]> + Send + Sync>, index)
+            }
         }?;
-        let sk = FontRef::from_index(bytes.as_ref(), 0).ok()?;
+        let sk = FontRef::from_index(bytes.as_ref(), index).ok()?;
         let (head, hhea) = (sk.head().ok()?, sk.hhea().ok()?);
         let x_height = sk.os2().ok().and_then(|os2| os2.sx_height()).unwrap_or(0);
         let strike_ppem = BitmapStrikes::new(&sk).iter().next().map(|s| s.ppem());
@@ -716,7 +763,7 @@ impl Face {
     }
 
     pub(crate) fn font_ref(&self) -> FontRef<'_> {
-        match FontRef::from_index(self.bytes.as_ref(), 0) {
+        match FontRef::from_index(self.bytes.as_ref(), collection_index(self.id)) {
             Ok(f) => f,
             Err(_) => unreachable!("face bytes were parsed at load"),
         }
@@ -726,8 +773,22 @@ impl Face {
         self.id >= EMBEDDED
     }
 
-    pub(crate) fn is(&self, family: Family) -> bool {
-        !self.is_embedded() && self.family() == family
+    pub(crate) fn forms(&self) -> Option<Forms> {
+        if self.is_embedded() {
+            return None;
+        }
+        match self.family() {
+            Family::NotoSansCjk
+            | Family::NotoSansCjkKr
+            | Family::NotoSansMonoCjkJp
+            | Family::NotoSansMonoCjkKr => Some(Forms::Japanese),
+            Family::NotoSansCjkSc | Family::NotoSansMonoCjkSc => Some(Forms::Simplified),
+            Family::NotoSansCjkTc
+            | Family::NotoSansCjkHk
+            | Family::NotoSansMonoCjkTc
+            | Family::NotoSansMonoCjkHk => Some(Forms::Traditional),
+            _ => None,
+        }
     }
 
     pub fn family(&self) -> Family {
@@ -927,18 +988,18 @@ impl Fonts {
 
     pub fn register(&mut self, data: Vec<u8>) -> Result<Pack, FontError> {
         let digest = hex(&Sha256::digest(&data));
-        if let Some(id) = SPECS.iter().position(|s| s.sha256 == digest) {
-            self.put(id, Bytes::Owned(Arc::new(data)))?;
-            return Ok(SPECS[id].pack);
+        if let Some(pack) = pack_of(&digest) {
+            self.put(&digest, &Bytes::Owned(Arc::new(data)))?;
+            return Ok(pack);
         }
         self.register_words(&digest, Cow::Owned(data))
     }
 
     pub fn register_static(&mut self, data: &'static [u8]) -> Result<Pack, FontError> {
         let digest = hex(&Sha256::digest(data));
-        if let Some(id) = SPECS.iter().position(|s| s.sha256 == digest) {
-            self.put(id, Bytes::Static(data))?;
-            return Ok(SPECS[id].pack);
+        if let Some(pack) = pack_of(&digest) {
+            self.put(&digest, &Bytes::Static(data))?;
+            return Ok(pack);
         }
         self.register_words(&digest, Cow::Borrowed(data))
     }
@@ -948,14 +1009,18 @@ impl Fonts {
             return self.load_words(id, Cow::Borrowed(data));
         }
         let lazy = |s: &Spec| s.pack == pack && s.embedded.is_none();
-        if let Some(id) = SPECS.iter().position(lazy) {
-            self.put(id, Bytes::Static(data))?;
+        if let Some(spec) = SPECS.iter().find(|s| lazy(s)) {
+            self.put(spec.sha256, &Bytes::Static(data))?;
         }
         Ok(())
     }
 
-    fn put(&mut self, id: usize, data: Bytes) -> Result<(), FontError> {
-        self.faces[id] = Some(Face::load(id as FaceId, data)?);
+    fn put(&mut self, sha256: &str, data: &Bytes) -> Result<(), FontError> {
+        for (id, spec) in SPECS.iter().enumerate() {
+            if spec.sha256 == sha256 {
+                self.faces[id] = Some(Face::load(id as FaceId, data.clone())?);
+            }
+        }
         self.state = Arc::default();
         Ok(())
     }
@@ -1017,12 +1082,16 @@ impl Fonts {
     }
 
     pub(crate) fn primary(&self, families: &FamilyList, weight: u16, italic: bool) -> FaceId {
-        let named = families.families().iter();
-        named
-            .chain([&Family::NotoSans])
-            .find_map(|f| self.matching(*f, weight, italic))
-            .inspect(|&id| self.want_face(id, weight, italic))
-            .unwrap_or(0)
+        for &family in families.families().iter().chain([&Family::NotoSans]) {
+            if let Some(id) = closest(family, weight, italic, |_| true) {
+                self.mark(SPECS[id as usize].pack);
+            }
+            if let Some(id) = self.matching(family, weight, italic) {
+                let cjk = SPECS[id as usize].pack == Pack::Cjk;
+                return if cjk { styled(id, weight, italic) } else { id };
+            }
+        }
+        0
     }
 
     pub(crate) fn run(&self, text: &str) -> Run {
@@ -1100,6 +1169,15 @@ impl Fonts {
             .or_else(|| base.and_then(|c| self.fallback(c)).and_then(fitting))
             .map_or(primary, drawn)
     }
+}
+
+fn pack_of(sha256: &str) -> Option<Pack> {
+    let spec = SPECS.iter().find(|s| s.sha256 == sha256)?;
+    Some(spec.pack)
+}
+
+fn collection_index(id: FaceId) -> u32 {
+    SPECS.get(id as usize).map_or(0, |spec| spec.index)
 }
 
 pub(crate) fn styled(id: FaceId, weight: u16, italic: bool) -> FaceId {

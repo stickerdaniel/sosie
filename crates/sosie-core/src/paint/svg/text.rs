@@ -6,14 +6,14 @@ use super::track::Track;
 use super::transform::{Length, Space};
 use super::{path, pen};
 use crate::fonts::{
-    effective_size, emoji_prefix, fake_bold, Around, Face, FaceId, Family, FamilyList, Run,
-    Synthetic, EMBEDDED,
+    effective_size, emoji_prefix, fake_bold, Around, Face, FaceId, FamilyList, Run, Synthetic,
+    EMBEDDED,
 };
 use crate::github::html::{Node, NodeId};
 use crate::paint::curve::Figure;
 use crate::paint::emoji::{self, Sprite};
 use crate::paint::{glyph, ImageError};
-use crate::punctuation::Sign;
+use crate::punctuation::{Forms, Sign};
 use crate::shape::{shape_with, Excerpt, Ligatures, ShapedGlyph};
 use crate::text::{resolved_levels, visual_order, Advances};
 use crate::Rgba;
@@ -633,21 +633,28 @@ impl<'a> Renderer<'a> {
                     },
                 )
             };
+            let drawn = self.face(face);
+            if st.weight > 500 && drawn.forms().is_some() && families.names(drawn) {
+                self.missing.insert("font-weight");
+            }
             previous = own.is_none().then_some(face).or(previous);
             for (offset, _) in cluster.char_indices() {
                 selected.push((start + offset, face, code));
             }
         }
-        let sign = |k: usize| {
-            let sign = |ch: &Ch| Sign::of(ch.c.encode_utf8(&mut [0; 4]));
-            chars.get(k).map_or(Sign::Other, sign)
-        };
-        let in_cjk = |&(_, face, _): &(usize, FaceId, u16)| self.face(face).is(Family::NotoSansCjk);
-        let cjk: Vec<bool> = selected.iter().map(in_cjk).collect();
+        let forms = |&(_, face, _): &(usize, FaceId, u16)| self.face(face).forms();
+        let forms: Vec<Option<Forms>> = selected.iter().map(forms).collect();
         let closes_up = |k: usize| {
+            let Some(forms) = forms[k] else {
+                return (false, false);
+            };
+            let sign = |k: usize| {
+                let sign = |ch: &Ch| Sign::of(ch.c.encode_utf8(&mut [0; 4]), forms);
+                chars.get(k).map_or(Sign::Other, sign)
+            };
             let near = |k: usize| chars.get(k).is_some_and(|ch| !ch.chunk);
-            let lead = cjk[k] && k > 0 && near(k) && sign(k).closes_up_to(sign(k - 1));
-            let tail = cjk[k] && near(k + 1) && sign(k).closes_up_before(sign(k + 1));
+            let lead = k > 0 && near(k) && sign(k).closes_up_to(sign(k - 1));
+            let tail = near(k + 1) && sign(k).closes_up_before(sign(k + 1));
             if levels[k].own % 2 == 1 && sign(k).mirrors() {
                 (tail, lead)
             } else {

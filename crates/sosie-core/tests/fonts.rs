@@ -45,6 +45,12 @@ fn faces(fonts: &Fonts, text: &str, style: TextStyle) -> Vec<&'static str> {
 }
 
 fn faces_of(fonts: &Fonts, inlines: &[Inline]) -> Vec<&'static str> {
+    let mut out: Vec<_> = drawn(fonts, inlines).into_iter().map(|d| d.1).collect();
+    out.dedup();
+    out
+}
+
+fn drawn(fonts: &Fonts, inlines: &[Inline]) -> Vec<(Family, &'static str)> {
     let para = Paragraph {
         width: 400.0,
         strut: style(SANS, 400, false),
@@ -57,16 +63,11 @@ fn faces_of(fonts: &Fonts, inlines: &[Inline]) -> Vec<&'static str> {
     let t = layout(fonts, &para, inlines).unwrap_or_else(|e| panic!("{e}"));
     let mut list = DisplayList::new(400.0, 100.0, hex("#ffffff"));
     t.paint(&mut list, 0.0, 0.0);
-    let mut out: Vec<&'static str> = list
-        .items
-        .iter()
-        .filter_map(|i| match i {
-            Item::Glyphs { face, .. } => fonts.face(*face).map(|f| f.file()),
-            _ => None,
-        })
-        .collect();
-    out.dedup();
-    out
+    let face = |i: &Item| match i {
+        Item::Glyphs { face, .. } => fonts.face(*face).map(|f| (f.family(), f.file())),
+        _ => None,
+    };
+    list.items.iter().filter_map(face).collect()
 }
 
 #[test]
@@ -659,6 +660,79 @@ fn a_marked_character_has_chromiums_faces_and_width_whatever_another_text_loads(
                     row.faces,
                     row.width
                 ));
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+#[derive(Deserialize)]
+struct CjkNames {
+    rows: Vec<SymbolRow>,
+    signs: String,
+    pairs: std::collections::BTreeMap<String, Vec<f32>>,
+}
+
+fn drawn_names(fonts: &Fonts, text: &str, style: TextStyle) -> Vec<String> {
+    let text = text.to_string();
+    let name = |(family, _): (Family, _)| {
+        let name = format!("{family:?}");
+        match name.split_once("Cjk") {
+            Some((kind, "")) => format!("{kind}CJKjp"),
+            Some((kind, region)) => format!("{kind}CJK{}", region.to_lowercase()),
+            None => name,
+        }
+    };
+    let faces = drawn(fonts, &[Inline::Text { text, style }]);
+    let mut names: Vec<String> = faces.into_iter().map(name).collect();
+    names.sort_unstable();
+    names.dedup();
+    names
+}
+
+fn cjk_style(stack: &str, weight: u16) -> TextStyle {
+    TextStyle {
+        size: 16.0,
+        ..style(stack, weight, false)
+    }
+}
+
+#[test]
+fn a_named_cjk_font_has_chromiums_faces_and_widths() {
+    let all = all_fonts();
+    let mut wrong = Vec::new();
+    let captured: CjkNames = json("crates/sosie-core/tests/cjk-names.json");
+    for row in &captured.rows {
+        let style = cjk_style(&row.stack, row.style.parse().unwrap());
+        let drawn = drawn_names(&all, &row.text, style.clone());
+        let name = |face: &String| face.trim_end_matches("-Regular").to_string();
+        let faces: Vec<String> = row.faces.iter().map(name).collect();
+        let width = line_width(&all, &row.text, style);
+        if drawn != faces || (width - row.width).abs() > 1.0 / 16.0 {
+            wrong.push(format!(
+                "{} in {} {}: {drawn:?} {width}, chromium {faces:?} {}",
+                row.text, row.stack, row.style, row.width
+            ));
+        }
+    }
+    assert!(wrong.is_empty(), "{}:\n{}", wrong.len(), wrong.join("\n"));
+}
+
+#[test]
+fn a_named_cjk_font_closes_up_its_own_punctuation() {
+    let all = all_fonts();
+    let mut wrong = Vec::new();
+    let captured: CjkNames = json("crates/sosie-core/tests/cjk-names.json");
+    let signs = || captured.signs.chars();
+    let texts: Vec<String> = signs()
+        .flat_map(|first| signs().map(move |second| format!("漢{first}{second}漢")))
+        .collect();
+    for (name, widths) in &captured.pairs {
+        assert_eq!(texts.len(), widths.len(), "{name}");
+        for (text, chromium) in texts.iter().zip(widths) {
+            let width = line_width(&all, text, cjk_style(name, 400));
+            if (width - chromium).abs() > 1.0 / 16.0 {
+                wrong.push(format!("{text} in {name}: {width}, chromium {chromium}"));
             }
         }
     }

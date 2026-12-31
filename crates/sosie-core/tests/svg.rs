@@ -1387,6 +1387,27 @@ fn italic_svg_text_requests_the_faces_it_draws_with() {
 }
 
 #[test]
+fn svg_text_requests_the_pack_of_the_cjk_font_it_names() {
+    for (families, weight, packs) in [
+        ("Noto Sans CJK SC, Noto Sans", 400, &[Pack::Cjk][..]),
+        ("Noto Sans Mono CJK KR, Noto Sans", 700, &[Pack::Cjk]),
+        ("Noto Sans CJK JP", 700, &[Pack::Cjk]),
+        ("Noto Sans, Noto Sans CJK SC", 400, &[]),
+        ("Noto Sans SC, Noto Sans", 400, &[]),
+    ] {
+        let svg = format!(
+            "<svg width='90' height='24'><text y='16' font-family='{families}' font-weight='{weight}'>page so</text></svg>"
+        );
+        let svg = svg.as_bytes();
+        let preflight = Fonts::preflight();
+        image(&preflight, svg).unwrap();
+        assert_eq!(preflight.wanted(), packs, "{families}");
+        let drawn = image(&with_packs(packs), svg).unwrap();
+        assert!(drawn == image(&all_fonts(), svg).unwrap(), "{families}");
+    }
+}
+
+#[test]
 fn svg_fallback_keeps_the_accent_with_its_base() {
     let fonts = all_fonts();
     let draw = |family: &str| {
@@ -4022,6 +4043,34 @@ fn full_width_punctuation_closes_up_across_elements_of_an_svg_text() {
         assert!(draw(text) == draw(placed), "{text}");
     }
     assert!(draw("测）<tspan y='25'>）</tspan>") == draw("测）<tspan x='42'>）</tspan>"));
+    let simplified = |text: &str| {
+        draw(&format!(
+            r#"<tspan font-family="Noto Sans CJK SC">{text}</tspan>"#
+        ))
+    };
+    assert!(simplified("测：）") == simplified("测：<tspan x='34'>）</tspan>"));
+}
+
+#[test]
+fn a_named_cjk_font_in_an_svg_has_its_letters_and_warns_in_bold() {
+    let fonts = all_fonts();
+    let shown = |name: &str, weight: u16, text: &str| {
+        let text = format!(
+            r#"<text y="15" font-family="'{name}', 'Noto Sans'" font-weight="{weight}">{text}</text>"#
+        );
+        unread(&fonts, &text)
+    };
+    let sc = "Noto Sans CJK SC";
+    let warning = ["svg[font-weight]"];
+    assert_eq!(shown(sc, 700, "Ab").0, warning);
+    assert_eq!(shown(sc, 700, "漢").0, warning);
+    assert_eq!(shown(sc, 501, "漢").0, warning);
+    assert_eq!(shown(sc, 500, "漢").0, [""; 0]);
+    assert_eq!(shown(sc, 700, "عربي").0, [""; 0]);
+    assert_eq!(shown("Noto Sans", 700, "漢").0, [""; 0]);
+    assert!(shown(sc, 700, "Ab").1 != shown(sc, 400, "Ab").1);
+    assert!(shown(sc, 400, "Ab").1 != shown("Noto Sans", 400, "Ab").1);
+    assert!(shown(sc, 400, "直").1 != shown("Noto Sans CJK JP", 400, "直").1);
 }
 
 #[test]

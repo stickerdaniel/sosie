@@ -5,9 +5,9 @@
 use crate::color::Rgba;
 use crate::display::{DisplayList, GlyphPos, Item, Notdef, Radii};
 use crate::fonts::{
-    effective_size, is_default_ignorable, Around, FaceId, Family, FamilyList, Fonts, Run as FontRun,
+    effective_size, is_default_ignorable, Around, FaceId, FamilyList, Fonts, Run as FontRun,
 };
-use crate::punctuation::Sign;
+use crate::punctuation::{Forms, Sign};
 use crate::{linebreak, script, shape};
 use std::ops::Range;
 use unicode_bidi::{BidiClass, BidiInfo, Level};
@@ -1214,9 +1214,9 @@ impl<'a> Para<'a> {
         adv
     }
 
-    fn is_cjk(&self, k: usize) -> bool {
+    fn forms(&self, k: usize) -> Option<Forms> {
         let g = &self.g[k];
-        !g.atom && self.fonts.expect(g.face).family() == Family::NotoSansCjk
+        (!g.atom).then(|| self.fonts.expect(g.face).forms())?
     }
 
     fn last_trim(&self, ls: usize, k: usize) -> (f32, f32) {
@@ -1225,25 +1225,28 @@ impl<'a> Para<'a> {
     }
 
     fn han_trim(&self, ls: usize, le: usize) -> Vec<(f32, f32)> {
-        let sign = |k: usize| {
+        let sign = |k: usize, forms: Forms| {
             let g = &self.g[k];
             if g.atom {
                 Sign::Other
             } else {
-                Sign::of(&self.text[g.start..g.end])
+                Sign::of(&self.text[g.start..g.end], forms)
             }
         };
         let mut trim = vec![(0.0f32, 0.0f32); le.saturating_sub(ls)];
         for k in ls + 1..le {
             let half = |k: usize| effective_size(self.styles[self.g[k].span].size) / 2.0;
-            if self.is_cjk(k) && sign(k).closes_up_to(sign(k - 1)) {
+            let leads = |f| sign(k, f).closes_up_to(sign(k - 1, f));
+            let tails = |f| sign(k - 1, f).closes_up_before(sign(k, f));
+            if self.forms(k).is_some_and(leads) {
                 trim[k - ls].0 += half(k);
-            } else if self.is_cjk(k - 1) && sign(k - 1).closes_up_before(sign(k)) {
+            } else if self.forms(k - 1).is_some_and(tails) {
                 trim[k - 1 - ls].1 += half(k - 1);
             }
         }
         for (k, (lead, tail)) in (ls..le).zip(&mut trim) {
-            if self.g[k].level % 2 == 1 && self.is_cjk(k) && sign(k).mirrors() {
+            let mirrors = |f| sign(k, f).mirrors();
+            if self.g[k].level % 2 == 1 && self.forms(k).is_some_and(mirrors) {
                 std::mem::swap(lead, tail);
             }
         }
@@ -1367,7 +1370,7 @@ impl<'a> Para<'a> {
     }
 
     fn end_trim(&self, t: usize) -> f32 {
-        if t == 0 || !self.is_cjk(t - 1) {
+        if t == 0 || self.forms(t - 1).is_none() {
             return 0.0;
         }
         let g = &self.g[t - 1];

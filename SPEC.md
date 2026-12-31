@@ -54,7 +54,7 @@ Both are lossless and decode to the pixmap byte for byte, checked by `encoded_im
 | --- | --- | --- |
 | core | Noto Sans regular, bold; Liberation Mono regular, bold; Noto Sans Symbols2 regular for `⌖`, `◷`, `❯`, `➜`, `✗` and 182 more symbols; Noto Sans Math regular for `⊞`, `⋮`, `⨯`, `𝕏`, `⟹` and 14 more symbols; Noto Sans CJK JP regular for `−`, `→`, `≥`, `●`, `├` and 188 more symbols | embedded in the binary |
 | emoji | Noto Color Emoji (CBDT) | host registers the bytes |
-| cjk | Noto Sans CJK regular | host registers the bytes |
+| cjk | Noto Sans CJK and Noto Sans Mono CJK regular, each for JP, KR, SC, TC and HK | host registers the bytes |
 | arabic | Noto Sans Arabic regular | host registers the bytes |
 | hebrew | Noto Sans Hebrew regular | host registers the bytes |
 | sansitalic | Noto Sans italic | host registers the bytes |
@@ -98,6 +98,10 @@ Both are lossless and decode to the pixmap byte for byte, checked by `encoded_im
 - A CSS family list keeps the names it knows and drops the rest.
   `sans-serif` expands to Noto Sans, the 193 symbols of the core pack, Noto Sans CJK and Noto Color Emoji.
   `serif` maps to Noto Sans, `monospace` to Liberation Mono.
+  `Noto Sans CJK` and `Noto Sans Mono CJK` with `JP`, `KR`, `SC`, `TC` or `HK` name their own face, which also draws Latin letters, and a text that starts its list with one of them requests the cjk pack.
+  These faces are regular: Chromium has a bold file for each of them, sosie gives them a synthetic bold edge from weight 600.
+  An SVG with such text above weight 500 adds `svg[font-weight]`.
+  `crates/sosie-core/tests/cjk-names.json` holds Chromium's faces and widths for the ten names, captured by `tools/oracle/capture-cjk-names.sh`.
   `families()` and primary face lookup use the expanded list without duplicates.
   Two lists with the same expansion can compare unequal if they differ in where or whether they name `Noto Sans CJK JP`.
   This distinction carries through to `TextStyle`, `Inline` and `Paragraph`.
@@ -242,9 +246,10 @@ Both are lossless and decode to the pixmap byte for byte, checked by `encoded_im
   Each run is shaped with the five characters before and after it as context, so Arabic letters join across a mark in another face, a span and a line end as in Blink.
   Paint splits each shaped run back into its spans.
   A span piece starts at the leftmost layout position of all graphemes its glyph clusters cover, so an RTL ligature paints from its visual left edge.
-  The CJK face gets the `chws` feature.
+  Each CJK face gets the `chws` feature.
   A CJK open bracket after punctuation, and a CJK closing bracket or full stop before punctuation, lose half of their own font size in advance, at most their whole advance.
   The punctuation beside them counts in any face: full-width signs, `·`, `‧`, narrow brackets and `“”‘’`, an open bracket only after an opening, middle or full-width closing sign, a closing one only before a closing or middle sign.
+  In the SC, TC and HK faces `“”‘’` are full-width brackets, in the SC faces `：` and `；` close like a full stop, and in the TC and HK faces `、。，．` are middle signs.
   An SVG text has the same rule across its elements, up to a character with an `x` or `y` of its own.
   Paint removes the trim on the glyph's blank side: the left of an open bracket and the right of a closing bracket or full stop.
   A right-to-left run mirrors brackets, so their sides swap there; full stops and commas keep theirs.

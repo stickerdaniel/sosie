@@ -255,6 +255,11 @@ fn gradients_with_two_circles_or_no_length_are_those_of_chromium() {
 }
 
 #[test]
+fn an_inner_svg_with_a_negative_side_is_as_large_as_in_chromium() {
+    every_channel_is_within(3, "sizes");
+}
+
+#[test]
 fn a_transform_between_unlike_lists_is_that_of_chromium() {
     every_channel_is_within(3, "mixes");
 }

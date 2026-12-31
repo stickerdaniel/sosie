@@ -876,6 +876,14 @@ fn a_color_sosie_cannot_read_adds_a_warning() {
             vec!["svg[color]"],
         ),
         (
+            r##"<filter id="f" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feFlood style="flood-color:#1a7f37;flood-color:color-mix(in srgb, red, blue)"/></filter><rect width="20" height="20" filter="url(#f)"/>"##.to_string(),
+            vec!["svg[flood-color]"],
+        ),
+        (
+            r##"<filter id="f" x="0" y="0" width="1" height="1" color-interpolation-filters="sRGB"><feFlood style="flood-color:light-dark(#1a7f37,red);flood-color:light-dark(red,none)"/></filter><rect width="20" height="20" filter="url(#f)"/>"##.to_string(),
+            vec![],
+        ),
+        (
             format!(r#"<image width="20" height="20" href="data:image/svg+xml;base64,{nested}"/>"#),
             vec!["svg[fill]"],
         ),
@@ -1176,7 +1184,7 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (format!(r##"<symbol id="s">{rect}</symbol><use href="#s"/>"##), vec!["svg[symbol]"]),
         (format!(r##"<marker id="m">{rect}</marker><path d="M0 0H9" marker-end="url(#m)"/>"##), vec![]),
         (format!(r##"<linearGradient id="g"/><marker id="m" fill="context-stroke">{rect}</marker><path d="M0 0H9" stroke="url(#g)" marker-end="url(#m)"/>"##), vec!["svg[context-stroke]"]),
-        (r##"<filter id="f"><feOffset dx="5"/></filter><rect width="9" height="9" filter="url(#f)"/>"##.to_string(), vec!["svg[filter]"]),
+        (r##"<filter id="f"><feTile/></filter><rect width="9" height="9" filter="url(#f)"/>"##.to_string(), vec!["svg[filter]"]),
         (r#"<rect width="9" height="9" style="filter: blur(2px)"/>"#.to_string(), vec!["svg[filter]"]),
         (r#"<rect width="9" height="9" style="clip-path: circle(4px)"/>"#.to_string(), vec![]),
         (r#"<rect width="9" height="9" style="clip-path: inset(calc(1px + 1%) round 2px)"/>"#.to_string(), vec![]),
@@ -3374,85 +3382,99 @@ fn every_text_in_its_own_font_counts() {
     assert!(refused_soon(&fonts, &svg));
 }
 
-#[test]
-fn only_the_known_filter_chains_draw_without_a_warning() {
-    let fonts = Fonts::new();
-    let noise = r#"<feTurbulence type="fractalNoise" baseFrequency=".05" result="a"/>"#;
-    let shift = r#"<feDisplacementMap in="SourceGraphic" in2="a" scale="5" xChannelSelector="R" yChannelSelector="G"/>"#;
-    let blur = r#"<feGaussianBlur stdDeviation="2" result="a"/>"#;
-    let merge = r#"<feMerge><feMergeNode in="a"/><feMergeNode in="SourceGraphic"/></feMerge>"#;
-    let elements = |filter: &str| -> Vec<String> {
-        let shape = r##"<path d="M9 9H50V30" fill="none" stroke="red" filter="url(#f)"/>"##;
-        let svg =
-            format!(r#"<svg width="60" height="40"><filter id="f">{filter}</filter>{shape}</svg>"#);
-        let found = render(&fonts, svg.as_bytes()).report.warnings;
-        let found = found.into_iter().map(|w| w.element);
-        found.filter(|e| e.starts_with("svg")).collect()
-    };
-    let shake = format!("{noise}{shift}");
-    let glow = format!("{blur}{merge}");
-    assert_eq!((elements(&shake), elements(&glow)), (vec![], vec![]));
-    let flood = r#"<feFlood flood-opacity="0" result="c"/>"#;
-    let blend = r#"<feBlend mode="normal" in="SourceGraphic" in2="c" result="d"/>"#;
-    let layer = format!("{flood}{blend}{blur}");
-    assert_eq!(elements(&layer), [""; 0]);
-    let linear = glow.replace(
-        "stdDeviation",
-        "color-interpolation-filters=\"linearRGB\" stdDeviation",
+fn warnings_of_filter(fonts: &Fonts, filter: &str, shape: &str) -> Vec<String> {
+    let svg = format!(
+        r##"<svg width="60" height="40"><filter id="f">{filter}</filter><path d="M9 9H50V30" fill="none" stroke="red" filter="url(#f)" {shape}/></svg>"##
     );
-    assert_eq!(elements(&linear), [""; 0]);
-    let same = r#"<feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 1 0"/>"#;
-    assert_eq!(elements(&same.repeat(5)), [""; 0]);
+    let found = render(fonts, svg.as_bytes()).report.warnings;
+    let found = found.into_iter().map(|w| w.element);
+    found.filter(|e| e.starts_with("svg")).collect()
+}
+
+const SHAKE: &str = r#"<feTurbulence type="fractalNoise" baseFrequency=".05" result="a"/><feDisplacementMap in="SourceGraphic" in2="a" scale="5" xChannelSelector="R" yChannelSelector="G"/>"#;
+
+#[test]
+fn a_filter_warns_when_a_part_of_its_result_is_not_drawn() {
+    let fonts = Fonts::new();
+    let elements = |filter: &str| warnings_of_filter(&fonts, filter, "");
+    let unread = "<feComponentTransfer result=\"a\"/>";
     for filter in [
-        format!("{same}{blur}"),
-        same.repeat(5).replacen("1 0\"", "2 0\"", 1),
-        same.repeat(5) + "<feColorMatrix type=\"saturate\" values=\"0\"/>",
-        same.replace("values", "width=\"9\" values"),
-        shake.replace(".05\"", ".05\" seed=\"4\""),
-        shake.replace(".05\"", ".05\" numOctaves=\"3\""),
-        shake.replace("fractalNoise", "turbulence"),
-        shake.replace("\".05\"", "\"-.05\""),
-        shake.replace("in2=\"a\"", "in2=\"b\""),
-        shake.replace("scale=\"5\"", "scale=\"500\""),
-        shake.replace("scale=", "x=\"4\" scale="),
-        shake.replace("scale=", "color-interpolation-filters=\"sRGB\" scale="),
-        format!("{shake}{blur}"),
-        glow.replace(
-            "stdDeviation",
-            "color-interpolation-filters=\"sRGB\" stdDeviation",
-        ),
-        layer.replace("\"0\"", "\".1\""),
-        layer.replace("flood-opacity=\"0\"", ""),
-        layer.replace("normal", "multiply"),
-        layer.replace("in=\"SourceGraphic\"", ""),
-        layer.replace("in2=\"c\"", "in2=\"SourceGraphic\""),
-        layer.replace("stdDeviation", "in=\"c\" stdDeviation"),
-        layer.replace("<feBlend", "<feBlend x=\"2\""),
-        format!("{layer}{flood}"),
-        glow.replace("<feMergeNode in=\"a\"/>", ""),
-        glow.replace("stdDeviation", "in=\"SourceAlpha\" stdDeviation"),
+        SHAKE.to_string(),
+        format!("{unread}<feOffset in=\"SourceGraphic\"/>"),
+        format!("{unread}<feOffset in=\"SourceAlpha\"/><feBlend in2=\"b\"/>"),
+        "<feBlend mode=\"soft-light\" result=\"SourceAlpha\"/><feOffset/>".to_string(),
+    ] {
+        assert_eq!(elements(&filter), [""; 0], "{filter}");
+    }
+    for filter in [
+        SHAKE.replace(".05\"", ".05\" seed=\"4\""),
+        SHAKE.replace(".05\"", ".05\" numOctaves=\"3\""),
+        SHAKE.replace("fractalNoise", "turbulence"),
+        SHAKE.replace("\".05\"", "\"-.05\""),
+        SHAKE.replace("in2=\"a\"", "in2=\"b\""),
+        SHAKE.replace("scale=\"5\"", "scale=\"500\""),
+        SHAKE.replace("scale=", "x=\"4\" scale="),
+        SHAKE.replace("scale=", "color-interpolation-filters=\"sRGB\" scale="),
+        format!("{SHAKE}<feGaussianBlur stdDeviation=\"2\"/>"),
+        unread.to_string(),
+        format!("{unread}<feOffset/>"),
+        format!("{unread}<feOffset in=\"SourceGraphic\"/><feMerge><feMergeNode/><feMergeNode in=\"a\"/></feMerge>"),
+        format!("{unread}<feOffset in=\"SourceGraphic\"/><feComposite in2=\"a\" operator=\"in\"/>"),
+        "<feOffset in=\"FillPaint\"/>".to_string(),
+        "<feBlend mode=\"color-dodge\"/>".to_string(),
+        "<feFlood flood-color=\"currentColor\"/>".to_string(),
+        "<feOffset dx=\"one\"/>".to_string(),
+        "<feOffset width=\"one\"/>".to_string(),
     ] {
         assert_eq!(elements(&filter), ["svg[filter]"], "{filter}");
     }
-    let turned = |filter: &str| {
-        let shape = r##"<path transform="rotate(20)" d="M20 5H50V20H20z" filter="url(#f)"/>"##;
-        let svg =
-            format!(r#"<svg width="60" height="40"><filter id="f">{filter}</filter>{shape}</svg>"#);
-        let warnings = render(&fonts, svg.as_bytes()).report.warnings;
-        warnings.iter().any(|w| w.element == "svg[filter]")
-    };
-    assert_eq!(
-        [&shake, &glow, &layer].map(|f| turned(f)),
-        [true, false, false]
-    );
+}
+
+#[test]
+fn a_noise_filter_draws_only_upright_and_within_its_limit() {
+    let fonts = Fonts::new();
+    let turned = warnings_of_filter(&fonts, SHAKE, "transform=\"rotate(20)\"");
+    assert_eq!(turned, ["svg[filter]"]);
     let steep = r##"<svg width="800" height="800"><filter id="f"><feGaussianBlur stdDeviation="40"/></filter><rect transform="skewX(89.9)" width="800" height="800" filter="url(#f)"/></svg>"##;
     assert!(!missing(&render(&fonts, steep.as_bytes())));
     let shapes = |count: usize| {
         let shape = r##"<rect width="1000" height="1000" filter="url(#f)"/>"##.repeat(count);
-        format!(r#"<svg width="1000" height="1000"><filter id="f">{shake}</filter>{shape}</svg>"#)
+        format!(r#"<svg width="1000" height="1000"><filter id="f">{SHAKE}</filter>{shape}</svg>"#)
     };
     assert!(!missing(&render(&fonts, shapes(1).as_bytes())));
     assert!(missing(&render(&fonts, shapes(6).as_bytes())));
+}
+
+#[test]
+fn shadows_and_other_filter_chains_are_those_of_chromium() {
+    off_from_chromium("shadows", |name, _, _, off| {
+        let far = off.iter().filter(|off| **off > 2).count();
+        assert!(far <= 12, "{name}: {far} px over 2 levels");
+    });
+}
+
+#[test]
+fn long_filter_chains_end_soon() {
+    let fonts = Fonts::new();
+    for (count, step) in [
+        (60, r#"<feColorMatrix type="hueRotate" values="9"/>"#),
+        (4_000, r#"<feMorphology operator="dilate" radius="256"/>"#),
+        (
+            4_000,
+            r#"<feComposite in2="SourceGraphic" operator="arithmetic" k1=".5" k2=".5"/>"#,
+        ),
+        (4_000, r#"<feDropShadow dx="1.5" dy="1.5"/>"#),
+        (
+            4_000,
+            r#"<feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>"#,
+        ),
+    ] {
+        let steps = step.repeat(count);
+        let svg = format!(
+            r##"<svg width="800" height="800"><filter id="f">{steps}</filter><circle cx="400" cy="400" r="300" fill="red" filter="url(#f)"/></svg>"##
+        );
+        assert!(missing(&render(&fonts, svg.as_bytes())), "{step}");
+    }
 }
 
 #[test]

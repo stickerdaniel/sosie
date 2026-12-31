@@ -2,7 +2,7 @@ use super::color::{self, Read};
 use super::font::{self, Font};
 use super::length::{self, Scale};
 use super::scheme::Scheme;
-use super::selector::{Above, Selector};
+use super::selector::{self, Above, Selector};
 use super::transform::{self, Length, Matrix, Unusable};
 use super::unread::{self, Condition, UNREAD};
 use super::{moment, motion, syntax, vars, webfont};
@@ -780,7 +780,10 @@ impl Sheet {
 
     fn select(&mut self, prelude: &str, above: &Above, unread: Option<&'static str>) -> Above {
         let start = self.rules.len();
-        for mut selector in prelude.split(',').filter_map(|s| Selector::read(s, above)) {
+        let nested = !above.rules.is_empty();
+        let valid = syntax::list(prelude).all(|s| selector::is_valid(s, nested));
+        let list = prelude.split(',').filter(|_| valid);
+        for mut selector in list.filter_map(|s| Selector::read(s, above)) {
             selector.unread = unread.or(selector.unread);
             self.add(selector, 0..0, 0..0);
         }

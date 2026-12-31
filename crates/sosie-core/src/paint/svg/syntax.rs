@@ -99,6 +99,16 @@ pub(super) fn rules(css: &str) -> impl Iterator<Item = (&str, &str)> {
     })
 }
 
+pub(super) fn list(css: &str) -> impl Iterator<Item = &str> {
+    let mut rest = Some(css);
+    std::iter::from_fn(move || {
+        let css = rest?;
+        let (own, after) = css.split_at(until(css, b","));
+        rest = after.strip_prefix(',');
+        Some(own.trim())
+    })
+}
+
 pub(super) fn items(css: &str, nested: bool) -> impl Iterator<Item = &str> {
     parts(css, nested).filter_map(|(item, body)| body.is_none().then_some(item))
 }

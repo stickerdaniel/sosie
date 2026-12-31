@@ -682,6 +682,10 @@ The result holds the display list, a report (width, height, warnings, clipped li
   There `&` is the selector list around it with the highest specificity of that list, and a selector without `&` starts below it.
   A declaration after a nested rule comes after that rule, and `&` outside of a rule is the root.
   `rules_in_rules_have_the_elements_of_chromium` compares 160 style sheets of `nested-rules.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is equal.
+  A rule has no effect when one selector of its list is invalid, such as `.a,%{…}`.
+  A selector may start with `>`, `+` or `~` only in a rule that is in another rule.
+  A name that sosie does not know after `:` or `::`, such as `::nope`, counts as valid and adds `svg[selector]`.
+  `a_rule_with_an_invalid_selector_has_no_effect_as_in_chromium` compares 98 style sheets of `selector-lists.svg` in `tests/fixtures/svg` the same way: every pixel is equal.
   `font` in a rule or a `style` sets `font-style`, `font-weight`, `font-size` and `font-family` and resets the other font properties, and a later one of them wins.
   `the_short_form_font_has_the_parts_of_chromium` checks 26 valid values and 22 without an effect.
   A system font such as `caption` adds `svg[font]`.

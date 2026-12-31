@@ -57,6 +57,50 @@ fn inline_code_uses_the_box_direction_and_the_last_visible_line() {
 }
 
 #[test]
+fn inline_code_keeps_its_padding_beside_a_newline_like_on_github() {
+    let fonts = all_fonts();
+    let opts = Options::new(324.0, Theme::Light);
+    let ink = theme("light").code;
+    let cases: [(&str, &[[f32; 2]]); 10] = [
+        ("<code>abc&#10;</code>", &[[0.0, 30.92]]),
+        ("<code>&#10;abc</code>", &[[0.0, 4.75], [0.0, 26.17]]),
+        ("<code>abc&#10;&#10;</code>", &[[0.0, 26.17], [0.0, 4.75]]),
+        ("<code>&#10;&#10;abc</code>", &[[0.0, 4.75], [0.0, 26.17]]),
+        (
+            "x <code>a&#10;bb&#10;ccc</code> y",
+            &[[11.05, 11.89], [0.0, 14.28], [0.0, 26.17]],
+        ),
+        ("x <code>&#10;</code> y", &[[7.41, 9.5]]),
+        ("<code> &#10; </code>", &[[0.0, 11.89], [0.0, 11.89]]),
+        ("x <code>abc&#10;</code>y", &[[11.05, 30.92]]),
+        (
+            "x <code>abc<strong>def&#10;</strong></code> y",
+            &[[11.05, 52.34]],
+        ),
+        (
+            "<code>a&#10;</code><code>&#10;b</code>",
+            &[[0.0, 16.64], [0.0, 4.75], [0.0, 11.89]],
+        ),
+    ];
+    for (html, github) in cases {
+        let out = render_markdown(&fonts, &format!("<p>{html}</p>"), &opts).unwrap();
+        let boxes: Vec<[f32; 2]> = (out.list.items.iter())
+            .filter_map(|item| match item {
+                Item::Fill { shape, color } if *color == ink && shape.rect.w > 0.0 => {
+                    Some([shape.rect.x, shape.rect.w])
+                }
+                _ => None,
+            })
+            .collect();
+        let close = |(a, b): (&[f32; 2], &[f32; 2])| (0..2).all(|k| (a[k] - b[k]).abs() <= 0.5);
+        assert!(
+            boxes.len() == github.len() && boxes.iter().zip(github).all(close),
+            "{html}: {boxes:?}, on GitHub {github:?}"
+        );
+    }
+}
+
+#[test]
 fn wrapped_inline_code_rounds_only_its_first_and_last_ends() {
     let fonts = all_fonts();
     let Fixture {

@@ -162,9 +162,13 @@ pub(super) fn view_box(vb: [f32; 4], par: &str, w: f32, h: f32) -> Matrix {
     let Some(align) = Align::read(par) else {
         return Matrix::from_row([sx, 0.0, 0.0, sy, -x * sx, -y * sy]);
     };
-    let s = if align.slice { sx.max(sy) } else { sx.min(sy) };
-    let tx = (w - across * s) * f64::from(align.x) - x * s;
-    let ty = (h - down * s) * f64::from(align.y) - y * s;
+    let by_height = (across / down < w / h) != align.slice;
+    let (s, spare) = match by_height {
+        true => (sy, (across - w * down / h, 0.0)),
+        false => (sx, (0.0, down - h * across / w)),
+    };
+    let tx = s * (-x - spare.0 * f64::from(align.x));
+    let ty = s * (-y - spare.1 * f64::from(align.y));
     Matrix::from_row([s, 0.0, 0.0, s, tx, ty])
 }
 

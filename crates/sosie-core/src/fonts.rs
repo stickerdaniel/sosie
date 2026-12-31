@@ -536,7 +536,7 @@ pub(crate) static SPECS: [Spec; 23] = [
     ),
     core_face!(
         "NotoSansSymbols2-Subset.ttf",
-        "809bdec5d86fd8c3606150e2741d1c9edb863ac1b924f1feceeb75b8ed933f9b",
+        "1df404321f0a16351786d96496ff8a46f83af8e8b6d0c4b1ea0b05998387415b",
         Family::NotoSansSymbols2,
         400,
         false

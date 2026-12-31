@@ -1250,11 +1250,6 @@ fn unsupported_blocks_in_cell_lists_keep_their_text_once() {
     };
     for (tag, item, expected) in [
         (
-            "h2",
-            "<h2>Heading across the table</h2>",
-            &["Heading across the table"][..],
-        ),
-        (
             "blockquote",
             "<p>Intro.</p><blockquote>\n<p>A quote within the list item.</p>\n</blockquote>",
             &["Intro.", "A quote within the list item."][..],
@@ -2404,6 +2399,11 @@ fn a_cell_is_as_wide_as_the_paragraph_in_its_summary() {
 }
 
 #[test]
+fn headings_in_cells_sit_where_github_draws_them() {
+    sits_where_github_draws_it("cell-headings");
+}
+
+#[test]
 fn images_in_cells_are_as_large_as_on_github() {
     sits_where_github_draws_it("cell-images");
 }
@@ -3163,17 +3163,19 @@ fn elements_in_many_classes_cost_like_others() {
 }
 
 #[test]
-fn an_element_around_a_paragraph_in_a_cell_looks_like_one_in_it() {
+fn an_element_around_a_block_in_a_cell_looks_like_one_in_it() {
     let fonts = all_fonts();
     let opts = Options::new(454.0, Theme::Light);
     let items = |cell: &str| {
         let html = format!("<table><tbody><tr><td>{cell} beside</td></tr></tbody></table>");
         render_markdown(&fonts, &html, &opts).unwrap().list.items
     };
-    for tag in ["em", "del", "strong"] {
-        let around = items(&format!("<{tag}><p>a</p></{tag}>"));
-        let inside = items(&format!("<div><p><{tag}>a</{tag}></p></div>"));
-        assert_eq!(around, inside, "{tag}");
+    for (tag, block) in [("em", "p"), ("del", "p"), ("strong", "p"), ("em", "h3")] {
+        let around = items(&format!("<{tag}><{block}>a word</{block}></{tag}>"));
+        let inside = items(&format!(
+            "<div><{block}><{tag}>a word</{tag}></{block}></div>"
+        ));
+        assert_eq!(around, inside, "{block} in {tag}");
     }
 }
 

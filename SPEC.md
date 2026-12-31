@@ -522,6 +522,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   Only highlighted blocks have a minimum height of 52 px.
   A bare `pre` has no bottom margin at the end of a `td`.
   A clipboard wrapper keeps the 16 px margin inside the cell, including for the equivalent `POST /markdown` input.
+  A heading `h1` to `h6` in a cell has its font, its margins and its line, and its bottom margin counts for the height of the row when a `div.markdown-heading` is around it, as `headings_in_cells_sit_where_github_draws_them` checks for 4 tables of `tests/fixtures/github/cell-headings.json`.
   Other blocks in a cell appear as paragraph text with `unsupported-element`.
   `tests/fixtures/github/table-cells.json` contains Chromium's block boxes and text positions for ten cases at 390 and 800 px in both themes.
   Row groups draw in source order; Chromium moves a `tfoot` below the body.

@@ -1564,18 +1564,10 @@ impl<'a> Engine<'a> {
                 spec.tag = HEADING_TAGS[level];
                 spec.margin_top = rules::HEADING_MARGIN_TOP * s;
                 spec.margin_bottom = r.margin_bottom * s;
-                let size = r.size * s * parent.em;
-                spec.padding[2] = floor64((r.padding_bottom_em * f64::from(size)) as f32);
+                ctx = self.heading_ctx(level, &ctx);
+                spec.padding[2] = floor64((r.padding_bottom_em * f64::from(ctx.size)) as f32);
                 if r.border_bottom > 0.0 {
                     spec.border_bottom = Some((r.border_bottom * s, self.pal.heading_border));
-                }
-                ctx.size = size;
-                ctx.em = r.size / rules::BASE_SIZE * parent.em;
-                ctx.in_heading = true;
-                ctx.line_height = LineHeight::Factor(r.line_height / r.size);
-                ctx.weight = r.weight;
-                if level == 5 {
-                    ctx.color = self.pal.h6;
                 }
                 self.resize_decorations(&mut ctx);
             }
@@ -1821,13 +1813,35 @@ impl<'a> Engine<'a> {
         Ok(())
     }
 
+    fn heading_ctx(&self, level: usize, parent: &Ctx) -> Ctx {
+        let r = &rules::HEADINGS[level];
+        Ctx {
+            size: r.size * self.scale * parent.em,
+            em: r.size / rules::BASE_SIZE * parent.em,
+            in_heading: true,
+            line_height: LineHeight::Factor(r.line_height / r.size),
+            weight: r.weight,
+            color: if level == 5 {
+                self.pal.h6
+            } else {
+                parent.color
+            },
+            ..parent.clone()
+        }
+    }
+
     fn cell_block(&self, id: NodeId) -> bool {
         match self.tree.name(id) {
+            Some(name) if HEADING_TAGS.contains(&name) => true,
             Some("p" | "pre" | "details") => true,
             Some("li") => matches!(self.parent_name(id), Some("ul" | "ol")),
             Some("ul" | "ol") if self.is_task_list(id) => self.flat_tasks(id),
             Some("ul" | "ol") => true,
-            Some("div") => self.code_wrapper(id) || self.is_plain_div(id),
+            Some("div") => {
+                self.code_wrapper(id)
+                    || self.is_plain_div(id)
+                    || self.tree.has_class(id, "markdown-heading")
+            }
             Some("a") => true,
             _ => false,
         }
@@ -2713,7 +2727,7 @@ impl<'a> Engine<'a> {
             }
         }
         let mut kids = self.tree.children(id).to_vec();
-        kids.retain(|&k| Some(k) != summary);
+        kids.retain(|&k| Some(k) != summary && !self.heading_anchor(k, id));
         let (lo, hi) = self.kids_widths(&kids, ctx)?;
         Ok((out.0.max(lo), out.1.max(hi)))
     }
@@ -2766,7 +2780,10 @@ impl<'a> Engine<'a> {
                     let w = self.pre_width(k, inner)?;
                     (w, w)
                 }
-                Some(_) => self.flow_widths(k, inner)?,
+                Some(name) => match HEADING_TAGS.iter().position(|tag| *tag == name) {
+                    Some(level) => self.flow_widths(k, &self.heading_ctx(level, inner))?,
+                    None => self.flow_widths(k, inner)?,
+                },
                 None if ctx.cell.is_none() => (0.0, f32::INFINITY),
                 None => {
                     let mut text = Para::default();
@@ -2831,7 +2848,7 @@ impl<'a> Engine<'a> {
         let edges = if ctx.block == "th" {
             Edges::Plain
         } else {
-            Edges::Root
+            Edges::Wrapper
         };
         let laid = self.children(id, ctx, x, w, &mut flow, edges);
         self.markers = outer;

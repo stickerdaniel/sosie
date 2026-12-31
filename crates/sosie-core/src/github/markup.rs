@@ -130,6 +130,8 @@ const HEADING_PARENTS: &[&str] = &[
     "details",
     "dd",
     "dt",
+    "th",
+    "td",
     "summary",
     HEADING_BLOCK,
 ];

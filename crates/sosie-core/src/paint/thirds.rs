@@ -21,20 +21,18 @@ impl Thirds {
             }
             at += 2 + usize::from(u16::from_be_bytes([l0, l1]));
         }
-        let mut jpeg = jpeg.to_vec();
-        let &mut [_, ref mut h0, ref mut h1, ref mut w0, ref mut w1, 3, _, ref mut luma @ 0x31, _, _, 0x11, _, _, 0x11, _] =
-            jpeg.get_mut(frame?..)?.first_chunk_mut::<15>()?
+        let frame = frame?;
+        let &[_, h0, h1, w0, w1, 3, _, 0x31, _, _, 0x11, _, _, 0x11, _] =
+            jpeg.get(frame..)?.first_chunk::<15>()?
         else {
             return None;
         };
-        let (width, height) = (
-            u16::from_be_bytes([*w0, *w1]),
-            u16::from_be_bytes([*h0, *h1]),
-        );
+        let (width, height) = (u16::from_be_bytes([w0, w1]), u16::from_be_bytes([h0, h1]));
         let coded = (width.div_ceil(24) * 8, height.div_ceil(8).checked_mul(24)?);
-        [*w0, *w1] = coded.0.to_be_bytes();
-        [*h0, *h1] = coded.1.to_be_bytes();
-        *luma = 0x13;
+        let mut jpeg = jpeg.to_vec();
+        jpeg[frame + 1..][..2].copy_from_slice(&coded.1.to_be_bytes());
+        jpeg[frame + 3..][..2].copy_from_slice(&coded.0.to_be_bytes());
+        jpeg[frame + 7] = 0x13;
         Some(Thirds {
             jpeg,
             size: (width.into(), height.into()),

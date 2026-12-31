@@ -237,6 +237,11 @@ fn lengths_in_every_unit_and_function_are_those_of_chromium() {
 }
 
 #[test]
+fn an_invalid_or_a_negative_radius_is_that_of_chromium() {
+    every_channel_is_within(3, "radii");
+}
+
+#[test]
 fn a_transform_between_unlike_lists_is_that_of_chromium() {
     every_channel_is_within(3, "mixes");
 }

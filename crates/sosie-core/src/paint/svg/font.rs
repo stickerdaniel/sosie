@@ -47,9 +47,19 @@ const STRETCHES: [&str; 8] = [
     "ultra-expanded",
 ];
 
+pub(super) const PARTS: [&str; 7] = [
+    "font-family",
+    "font-size",
+    "font-stretch",
+    "font-style",
+    "font-variant",
+    "font-weight",
+    "line-height",
+];
+
 pub(super) enum Font<'v> {
     System,
-    Parts([(&'static str, &'v str); 7]),
+    Parts([&'v str; PARTS.len()]),
 }
 
 fn word(s: &str) -> (&str, &str) {
@@ -123,16 +133,12 @@ fn names(list: &str) -> bool {
 
 pub(super) fn read(value: &str) -> Option<Font<'_>> {
     if let Some(wide) = known(&WIDE, value) {
-        let part = |name, first| (name, if wide == "initial" { first } else { "unset" });
-        return Some(Font::Parts([
-            part("font-family", "initial"),
-            part("font-size", "medium"),
-            part("font-stretch", "normal"),
-            part("font-style", "normal"),
-            part("font-variant", "normal"),
-            part("font-weight", "normal"),
-            part("line-height", "normal"),
-        ]));
+        return Some(Font::Parts(match wide {
+            "initial" => [
+                "initial", "medium", "normal", "normal", "normal", "normal", "normal",
+            ],
+            _ => ["unset"; PARTS.len()],
+        }));
     }
     if known(&SYSTEM, value).is_some() {
         return Some(Font::System);
@@ -172,12 +178,12 @@ pub(super) fn read(value: &str) -> Option<Font<'_>> {
         family = behind;
     }
     (size(own_size) && names(family)).then_some(Font::Parts([
-        ("font-family", family),
-        ("font-size", own_size),
-        ("font-stretch", stretch.unwrap_or("normal")),
-        ("font-style", style.unwrap_or("normal")),
-        ("font-variant", variant.unwrap_or("normal")),
-        ("font-weight", weight.unwrap_or("normal")),
-        ("line-height", line),
+        family,
+        own_size,
+        stretch.unwrap_or("normal"),
+        style.unwrap_or("normal"),
+        variant.unwrap_or("normal"),
+        weight.unwrap_or("normal"),
+        line,
     ]))
 }

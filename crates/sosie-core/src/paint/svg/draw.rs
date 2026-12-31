@@ -5,6 +5,7 @@ use super::canvas::{
 };
 use super::color::{self, Color};
 use super::combine;
+use super::gradient::{self, Form};
 use super::length::{self, Scale};
 use super::marker::{self, Orient, Vertex};
 use super::mix::Tone;
@@ -265,8 +266,7 @@ fn ramp(stops: &[(f32, Color)]) -> Vec<(f32, [f32; 4])> {
 
 struct Gradient {
     inv: Transform,
-    radial: Option<[f32; 5]>,
-    line: [f32; 4],
+    form: Form,
     stops: Vec<(f32, [f32; 4])>,
     spread: u8,
     opacity: f32,
@@ -276,34 +276,10 @@ impl Gradient {
     fn shade(&self, x: f32, y: f32) -> [f32; 4] {
         let mut p = tiny_skia::Point::from_xy(x, y);
         self.inv.map_point(&mut p);
-        let t = match self.radial {
-            None => {
-                let [x1, y1, x2, y2] = self.line;
-                let (dx, dy) = (x2 - x1, y2 - y1);
-                let len = dx * dx + dy * dy;
-                if len > 0.0 {
-                    ((p.x - x1) * dx + (p.y - y1) * dy) / len
-                } else {
-                    0.0
-                }
-            }
-            Some([cx, cy, r, fx, fy]) => {
-                let (cdx, cdy) = (cx - fx, cy - fy);
-                let (pdx, pdy) = (p.x - fx, p.y - fy);
-                let a = cdx * cdx + cdy * cdy - r * r;
-                let b = pdx * cdx + pdy * cdy;
-                let c = pdx * pdx + pdy * pdy;
-                if a.abs() < 1e-6 {
-                    if b != 0.0 {
-                        c / (2.0 * b)
-                    } else {
-                        0.0
-                    }
-                } else {
-                    (b - (b * b - a * c).max(0.0).sqrt()) / a
-                }
-            }
+        let Some(t) = self.form.at([p.x, p.y].map(f64::from)) else {
+            return [0.0; 4];
         };
+        let t = t as f32;
         let t = match self.spread {
             1 => {
                 let m = t.rem_euclid(2.0);
@@ -1794,14 +1770,12 @@ impl<'a> Renderer<'a> {
             _ => return fallback(),
         };
         let stops = self.stops(id, current);
-        match stops.len() {
-            0 => return None,
-            1 => return solid(stops[0].1.into()),
-            _ => {}
+        if stops.is_empty() {
+            return None;
         }
         let user = self.inherited(id, "gradientUnits") == Some("userSpaceOnUse");
         if !user && (bbox.width() <= 0.0 || bbox.height() <= 0.0) {
-            return None;
+            return fallback();
         }
         let (vw, vh) = self.viewport;
         let coord = |name: &str, default: &str, base: f32| -> f32 {
@@ -1819,41 +1793,44 @@ impl<'a> Renderer<'a> {
         if let Some(t) = self.inherited(id, "gradientTransform") {
             space = space.pre_concat(style::transform(t).into());
         }
-        let inv = space.invert()?;
+        let Some(inv) = space.invert().filter(Transform::is_finite) else {
+            return fallback();
+        };
         let spread = match self.inherited(id, "spreadMethod") {
             Some("reflect") => 1,
             Some("repeat") => 2,
             _ => 0,
         };
-        let (line, radial) = if radial {
-            let cx = coord("cx", "50%", vw);
-            let cy = coord("cy", "50%", vh);
-            let r = coord("r", "50%", self.diagonal());
-            let fx = self
-                .inherited(id, "fx")
-                .map_or(cx, |_| coord("fx", "50%", vw));
-            let fy = self
-                .inherited(id, "fy")
-                .map_or(cy, |_| coord("fy", "50%", vh));
-            if r <= 0.0 {
-                return solid(stops[stops.len() - 1].1.into());
-            }
-            ([0.0; 4], Some([cx, cy, r, fx, fy]))
+        let point = |x: f32, y: f32| [x, y].map(f64::from);
+        let form = if radial {
+            let (cx, cy) = (coord("cx", "50%", vw), coord("cy", "50%", vh));
+            let focal = |name: &str, center: f32, base: f32| match self.inherited(id, name) {
+                Some(_) => coord(name, "50%", base),
+                None => center,
+            };
+            let radius = |name: &str, default: &str| {
+                f64::from(coord(name, default, self.diagonal()).max(0.0))
+            };
+            let start = point(focal("fx", cx, vw), focal("fy", cy, vh));
+            let end = (point(cx, cy), radius("r", "50%"));
+            Form::circles((start, radius("fr", "0%")), end, spread == 0)
         } else {
-            (
-                [
-                    coord("x1", "0%", vw),
-                    coord("y1", "0%", vh),
-                    coord("x2", "100%", vw),
-                    coord("y2", "0%", vh),
-                ],
-                None,
-            )
+            let start = point(coord("x1", "0%", vw), coord("y1", "0%", vh));
+            let end = point(coord("x2", "100%", vw), coord("y2", "0%", vh));
+            Form::line(start, end)
+        };
+        let Some(form) = form else {
+            let last = stops.last().map(|(_, color)| *color);
+            let color = if spread == 0 {
+                last
+            } else {
+                gradient::mean(&stops)
+            };
+            return solid(color?.into());
         };
         Some(Box::new(Gradient {
             inv,
-            radial,
-            line,
+            form,
             stops: ramp(&stops),
             spread,
             opacity: (opacity * 255.0).round() / 255.0,

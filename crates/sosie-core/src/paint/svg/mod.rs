@@ -10,6 +10,7 @@ mod draw;
 mod filter;
 mod font;
 mod foreign;
+mod gradient;
 mod graph;
 mod hair;
 mod layer;

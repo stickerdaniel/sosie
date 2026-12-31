@@ -412,24 +412,33 @@ impl Region {
             budget.check_bytes(region.area())?;
             return Clip::hold(region, vec![255; region.area() as usize], budget);
         }
+        whole.pixels_in(path.as_ref(), budget)
+    }
+
+    fn pixels_in<'a>(
+        self,
+        path: Option<&Figure>,
+        budget: &mut Budget,
+    ) -> Result<Clip<'a>, ImageError> {
         let mut sides = Vec::new();
-        if let Some(path) = &path {
-            curve::parts(path, whole.sides(), false, |part| {
+        if let Some(path) = path {
+            curve::parts(path, self.sides(), false, |part| {
                 if let curve::Part::Line([a, b]) = part {
                     sides.extend(Side::new(a, b));
                 }
             });
         }
-        budget.spend(whole.area())?;
-        budget.check_bytes(whole.area())?;
-        let mut alpha = vec![0; whole.area() as usize];
-        for (y, row) in whole.rows().zip(alpha.chunks_exact_mut(self.w as usize)) {
+        budget.spend(self.area())?;
+        budget.check_bytes(self.area())?;
+        let mut alpha = vec![0; self.area() as usize];
+        let width = self.w.max(1) as usize;
+        for (y, row) in self.rows().zip(alpha.chunks_exact_mut(width)) {
             let ends = sides.iter().filter_map(|side| side.at(y));
-            let ends = ends.map(|x| x.clamp(0, i64::from(self.w)) as usize);
+            let ends = ends.map(|x| (x - self.left).clamp(0, i64::from(self.w)) as usize);
             let (left, right) = ends.fold((row.len(), 0), |(l, r), x| (l.min(x), r.max(x)));
             row[left.min(right)..right].fill(255);
         }
-        Clip::hold(whole, alpha, budget)
+        Clip::hold(self, alpha, budget)
     }
 
     pub fn joined(&self, other: &Region) -> Region {
@@ -572,6 +581,23 @@ impl Canvas {
             Some(sides) => self.whole_window(sides, outer, budget),
             None => self.clip(&path, outer, budget),
         }
+    }
+
+    pub fn hard_window<'a>(
+        &self,
+        frame: Rect,
+        ctm: Transform,
+        outer: Option<&Clip>,
+        budget: &mut Budget,
+    ) -> Result<Clip<'a>, ImageError> {
+        let Some(path) = rect_path(frame).transform(ctm) else {
+            return Clip::hold(Region::default(), Vec::new(), budget);
+        };
+        if let Some(sides) = glyph::upright_rect(&path) {
+            return self.whole_window(sides, outer, budget);
+        }
+        let region = Region::around(&path.bounds()).shared(&self.whole());
+        region.pixels_in(Some(&path), budget)?.within(outer, budget)
     }
 
     fn whole_window<'a>(

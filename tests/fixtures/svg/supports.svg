@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240">
+  <style>
+    rect { fill: #cf222e }
+    @supports (fill: red) { #c0 { fill: #1a7f37 } }
+    @supports (fill:nonsense(3)) { #c1 { fill: #1a7f37 } }
+    @supports not (fill: red) { #c2 { fill: #1a7f37 } }
+    @supports not (fill:nonsense(3)) { #c3 { fill: #1a7f37 } }
+    @supports (fill: red) and (stroke: blue) { #c4 { fill: #1a7f37 } }
+    @supports (fill: red) and (fill:nonsense(3)) { #c5 { fill: #1a7f37 } }
+    @supports (fill:nonsense(3)) or (stroke: blue) { #c6 { fill: #1a7f37 } }
+    @supports ((fill: red)) { #c7 { fill: #1a7f37 } }
+    @supports (not (fill:nonsense(3))) and (cx: 4px) { #c8 { fill: #1a7f37 } }
+    @supports (offset-path: path("M0 0L1 1")) { #c9 { fill: #1a7f37 } }
+    @supports (--a: b) { #c10 { fill: #1a7f37 } }
+    @supports (opacity: .5) or (opacity: x) { #c11 { fill: #1a7f37 } }
+    @supports (FILL: RED) { #c12 { fill: #1a7f37 } }
+    @supports (transform: rotate(3deg)) { #c13 { fill: #1a7f37 } }
+    @supports (transform: rotate(3)) { #c14 { fill: #1a7f37 } }
+    @supports (stroke-width: 3) and ((r: 4px) or (r: -4px)) { #c15 { fill: #1a7f37 } }
+    @supports (fill: red) or (nonsense)  { #c16 { fill: #1a7f37 } }
+    @supports (stroke-dasharray: 1 2) { #c17 { fill: #1a7f37 } }
+    @supports fill: red { #c18 { fill: #1a7f37 } }
+    @supports (fill: ) { #c19 { fill: #1a7f37 } }
+    @supports (fill: red) and (not (stroke: 1 2)) { #c20 { fill: #1a7f37 } }
+    @supports not ((fill: red) or (r: x)) { #c21 { fill: #1a7f37 } }
+    @supports (fill: red) and (stroke: blue) or (r: 1px) { #c22 { fill: #1a7f37 } }
+    @supports (stroke-dashoffset: 3) and (fill-opacity: 50%) { #c23 { fill: #1a7f37 } }
+    @supports (--a:) { #c24 { fill: #1a7f37 } }
+    @supports (fill: red !important) { #c25 { fill: #1a7f37 } }
+    @supports (fill: red;) { #c26 { fill: #1a7f37 } }
+    @supports (fill: red) and(stroke: blue) { #c27 { fill: #1a7f37 } }
+    @supports (stroke: var(--none)) { #c28 { fill: #1a7f37 } }
+    @supports not (not (fill: red)) { #c29 { fill: #1a7f37 } }
+    @supports (fill: red ! IMPORTANT) { #c30 { fill: #1a7f37 } }
+    @supports (fill: var(a)) { #c31 { fill: #1a7f37 } }
+    @supports (opacity: 0.) { #c32 { fill: #1a7f37 } }
+    @supports (opacity: 0%) { #c33 { fill: #1a7f37 } }
+    @supports not (stroke: var(a)) { #c34 { fill: #1a7f37 } }
+    @supports (fill: red important) { #c35 { fill: #1a7f37 } }
+  </style>
+  <rect id="c0" x="4" y="4" width="32" height="32"/>
+  <rect id="c1" x="44" y="4" width="32" height="32"/>
+  <rect id="c2" x="84" y="4" width="32" height="32"/>
+  <rect id="c3" x="124" y="4" width="32" height="32"/>
+  <rect id="c4" x="164" y="4" width="32" height="32"/>
+  <rect id="c5" x="204" y="4" width="32" height="32"/>
+  <rect id="c6" x="4" y="44" width="32" height="32"/>
+  <rect id="c7" x="44" y="44" width="32" height="32"/>
+  <rect id="c8" x="84" y="44" width="32" height="32"/>
+  <rect id="c9" x="124" y="44" width="32" height="32"/>
+  <rect id="c10" x="164" y="44" width="32" height="32"/>
+  <rect id="c11" x="204" y="44" width="32" height="32"/>
+  <rect id="c12" x="4" y="84" width="32" height="32"/>
+  <rect id="c13" x="44" y="84" width="32" height="32"/>
+  <rect id="c14" x="84" y="84" width="32" height="32"/>
+  <rect id="c15" x="124" y="84" width="32" height="32"/>
+  <rect id="c16" x="164" y="84" width="32" height="32"/>
+  <rect id="c17" x="204" y="84" width="32" height="32"/>
+  <rect id="c18" x="4" y="124" width="32" height="32"/>
+  <rect id="c19" x="44" y="124" width="32" height="32"/>
+  <rect id="c20" x="84" y="124" width="32" height="32"/>
+  <rect id="c21" x="124" y="124" width="32" height="32"/>
+  <rect id="c22" x="164" y="124" width="32" height="32"/>
+  <rect id="c23" x="204" y="124" width="32" height="32"/>
+  <rect id="c24" x="4" y="164" width="32" height="32"/>
+  <rect id="c25" x="44" y="164" width="32" height="32"/>
+  <rect id="c26" x="84" y="164" width="32" height="32"/>
+  <rect id="c27" x="124" y="164" width="32" height="32"/>
+  <rect id="c28" x="164" y="164" width="32" height="32"/>
+  <rect id="c29" x="204" y="164" width="32" height="32"/>
+  <rect id="c30" x="4" y="204" width="32" height="32"/>
+  <rect id="c31" x="44" y="204" width="32" height="32"/>
+  <rect id="c32" x="84" y="204" width="32" height="32"/>
+  <rect id="c33" x="124" y="204" width="32" height="32"/>
+  <rect id="c34" x="164" y="204" width="32" height="32"/>
+  <rect id="c35" x="204" y="204" width="32" height="32"/>
+</svg>

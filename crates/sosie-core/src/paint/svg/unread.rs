@@ -1,3 +1,4 @@
+use super::condition;
 use super::scheme::Scheme;
 use super::style::{self, Decl};
 use crate::github::html::{Node, NodeId, Tree};
@@ -126,7 +127,7 @@ const LENGTHS: [&str; 22] = [
 const UNITS: [&str; 13] = [
     "ch", "ex", "ic", "lh", "q", "rem", "rlh", "vb", "vh", "vi", "vmax", "vmin", "vw",
 ];
-const FUNCTIONS: [&str; 5] = ["calc(", "clamp(", "max(", "min(", "var("];
+const FUNCTIONS: [&str; 6] = ["calc(", "clamp(", "env(", "max(", "min(", "var("];
 
 impl Unread {
     fn changes(&self, value: &str) -> bool {
@@ -297,13 +298,28 @@ pub(super) fn rule(prelude: &str, scheme: &Scheme) -> Condition {
             Some(false) => return Condition::Never,
             None => Some("@media"),
         },
-        "@supports" => Some("@supports"),
+        "@supports" => match condition::holds(&prelude[name.len()..], &supported) {
+            Some(true) => return Condition::Always,
+            Some(false) => return Condition::Never,
+            None => Some("@supports"),
+        },
         "@layer" => Some("@layer"),
         "@container" => Some("@container"),
         "@scope" => Some("@scope"),
         _ => None,
     };
     unread.map_or(Condition::Never, Condition::Unread)
+}
+
+fn supported(function: &str, inner: &str) -> Option<bool> {
+    match function.to_ascii_lowercase().as_str() {
+        "" => {
+            let (name, value) = inner.split_once(':').unwrap_or_default();
+            style::supports(name.trim(), value)
+        }
+        "font-format" | "font-tech" | "selector" => None,
+        _ => Some(false),
+    }
 }
 
 pub(super) fn embedded_face(css: &str) -> Option<String> {

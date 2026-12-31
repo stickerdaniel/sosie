@@ -1110,7 +1110,16 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (format!("<style>rect:nth-child(2){{fill:red}}</style>{rect}"), vec!["svg[selector]"]),
         (format!("<style>@media (min-width: 9px){{rect{{fill:red}}}}</style>{rect}"), vec!["svg[@media]"]),
         (format!("<style>@media (prefers-color-scheme: dark){{rect{{fill:red}}}}</style>{rect}"), vec![]),
-        (format!("<style>@supports (fill: red){{rect{{fill:red}}}}</style>{rect}"), vec!["svg[@supports]"]),
+        (format!("<style>@supports (fill: red){{rect{{fill:red}}}}</style>{rect}"), vec![]),
+        (format!("<style>@supports (display: grid){{rect{{fill:red}}}}</style>{rect}"), vec!["svg[@supports]"]),
+        (format!("<style>@supports selector(a > b){{rect{{fill:red}}}}</style>{rect}"), vec!["svg[@supports]"]),
+        (format!("<style>@supports not selector(a > b){{rect{{fill:red}}}}</style>{rect}"), vec!["svg[@supports]"]),
+        (format!("<style>@supports (fill: red) and selector(a > b){{rect{{fill:red}}}}</style>{rect}"), vec!["svg[@supports]"]),
+        (format!("<style>@supports (display: grid) or (fill: red){{rect{{fill:red}}}}</style>{rect}"), vec![]),
+        (format!("<style>@supports not ((fill red) or (nonsense:)){{rect{{fill:red}}}}</style>{rect}"), vec![]),
+        (format!("<style>@supports (opacity: calc(.5)){{rect{{fill:red}}}}</style>{rect}"), vec!["svg[@supports]"]),
+        (r#"<rect width="9" height="9" stroke="red" style="stroke-width:env(a, 3px)"/>"#.to_string(), vec!["svg[stroke-width]"]),
+        (format!("<style>@supports (display: grid) and (fill: 3){{rect{{fill:red}}}}</style>{rect}"), vec![]),
         (format!(r#"<style>@font-face{{font-family:"Hand";src:url(data:font/woff2;base64,AAAA)}}</style><g font-family="hand, serif">{word}</g>"#), vec!["svg[@font-face]"]),
         (format!(r##"<defs><foreignObject><div>word</div></foreignObject></defs><pattern id="p">{rect}</pattern><symbol>{rect}</symbol>{rect}"##), vec![]),
         (format!(r#"<g word-spacing="2">{rect}</g>"#), vec![]),
@@ -2157,6 +2166,12 @@ fn a_number_with_nothing_after_its_point_is_no_number_as_in_chromium() {
             r#"<path d="M5 5H40V30L5 20"/>"#.to_string(),
         ),
         (square(r#"transform="translate(9. 9)""#), square("")),
+        (square(r#"opacity="0.""#), square("")),
+        (square(r#"style="fill-opacity:0.""#), square("")),
+        (
+            square(r#"stroke="red" stroke-width="9.""#),
+            square(r#"stroke="red""#),
+        ),
     ] {
         let draw = |body: &str| {
             let svg = format!(r#"<svg width="60" height="40">{body}</svg>"#);
@@ -2164,6 +2179,11 @@ fn a_number_with_nothing_after_its_point_is_no_number_as_in_chromium() {
         };
         assert!(draw(&dotted) == draw(&same), "{dotted}");
     }
+}
+
+#[test]
+fn rules_with_a_condition_are_those_of_chromium() {
+    every_channel_is_within(0, "supports");
 }
 
 #[test]

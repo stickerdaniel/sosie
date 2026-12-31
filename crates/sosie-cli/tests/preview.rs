@@ -834,6 +834,38 @@ fn a_file_draft_draws_the_images_of_the_disk() {
     assert_eq!(run.seen[2]["url"], pushed.as_str());
 }
 
+fn a_linked_file_is_as_wide_as_its_draft() {
+    let case = Case::new("link");
+    let file: Value = serde_json::from_slice(&fixture("files/files-CHANGELOG.md.json")).unwrap();
+    let recorded = json!({ "now": DEFAULT_NOW, "exchanges": [{
+        "method": "GET",
+        "url": format!("{API}/repos/{CANARY}/contents/files/CHANGELOG.md?ref=main"),
+        "accept": "application/vnd.github.html+json",
+        "requestBody": null,
+        "status": 200,
+        "headers": {},
+        "body": { "text": file["answer"] },
+    }] });
+    let file_trace = case.file("trace.json", recorded.to_string().as_bytes());
+    let file_link = format!("https://github.com/{CANARY}/blob/main/files/CHANGELOG.md");
+    let comment_trace = trace("issue-comment");
+    for (link, recorded, flags, width) in [
+        (file_link.as_str(), &file_trace, &[][..], 1676),
+        (&file_link, &file_trace, &["--width", "800"], 1600),
+        (COMMENT_LINK, &comment_trace, &[], 980),
+    ] {
+        let run = case.run(
+            &[&["preview", link, "--format", "png"][..], flags].concat(),
+            b"",
+            &[(TRACE, recorded)],
+        );
+        assert_eq!(run.code, Some(0), "{link} {flags:?}: {}", run.stderr);
+        for path in run.printed() {
+            assert_eq!(png_width(&path), width, "{link} {flags:?}");
+        }
+    }
+}
+
 fn defaults_equal_the_stated_values() {
     let case = Case::new("defaults");
     let body = case.file("body.md", BODY.as_bytes());
@@ -901,7 +933,7 @@ fn main() -> ExitCode {
     if std::env::var_os(CHILD).is_some() {
         return child();
     }
-    let tests: [(&str, fn()); 11] = [
+    let tests: [(&str, fn()); 12] = [
         ("comment", comment_matches_resolve_and_render),
         ("inputs", other_inputs_match_resolve_and_render),
         ("refusals", wrong_input_exits_2_before_any_fetch),
@@ -914,6 +946,7 @@ fn main() -> ExitCode {
         ("out", out_writes_like_render),
         ("file", a_file_draft_is_838_px_wide_without_a_width),
         ("local", a_file_draft_draws_the_images_of_the_disk),
+        ("link", a_linked_file_is_as_wide_as_its_draft),
         ("defaults", defaults_equal_the_stated_values),
         (
             "tall",

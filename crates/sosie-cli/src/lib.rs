@@ -596,12 +596,8 @@ fn pick<T>([light, dark]: &[T; 2], theme: Theme) -> &T {
 }
 
 fn options(p: &Parsed, theme: Theme) -> Result<Options, Error> {
-    let width = match (p.value("--file"), p.value("--width")) {
-        (Some(_), None) => FILE_WIDTH,
-        _ => p.number("--width")?,
-    };
     Ok(Options {
-        width,
+        width: p.number("--width")?,
         dpr: p.number("--dpr")?,
         font_scale: p.number("--font-scale")?,
         page_y: 0.0,
@@ -924,7 +920,7 @@ fn preview_command(
     clock: &dyn Clock,
 ) -> Result<Status, Error> {
     let format = p.format()?;
-    let opts = [options(p, Theme::Light)?, options(p, Theme::Dark)?];
+    let mut opts = [options(p, Theme::Light)?, options(p, Theme::Dark)?];
     let [first, _] = &opts;
     first
         .limits
@@ -958,6 +954,11 @@ fn preview_command(
         }
         read_source(p, stdin)?
     };
+    if p.value("--width").is_none() && matches!(source, Source::File(_) | Source::FileDraft(..)) {
+        for opts in &mut opts {
+            opts.width = FILE_WIDTH;
+        }
+    }
     let (paths, reserved) = match p.value("--out") {
         Some(prefix) => (absolute(output_paths(prefix, format))?, None),
         None => {

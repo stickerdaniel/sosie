@@ -23,6 +23,7 @@ fn render(fonts: &Fonts, text: &str, direction: Direction) -> Pixmap {
         tab_size: 8,
         background: None,
         vertical_align: 0.0,
+        inline_block: false,
     };
     let para = Paragraph {
         width: 784.0,

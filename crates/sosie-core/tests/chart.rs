@@ -174,6 +174,7 @@ fn measure(text: &str, size: f32, weight: u16, white_space: WhiteSpace, width: f
         tab_size: 8,
         background: None,
         vertical_align: 0.0,
+        inline_block: false,
     };
     let para = Paragraph {
         width,

@@ -124,6 +124,7 @@ fn style(
         tab_size,
         background: None,
         vertical_align: 0.0,
+        inline_block: false,
     }
 }
 

@@ -3917,3 +3917,8 @@ fn nested_clips_are_one_only_with_nothing_drawn_between_as_in_chromium() {
 fn texts_in_an_svg_image_are_those_of_chromium() {
     every_channel_is_within(4, "image-texts");
 }
+
+#[test]
+fn texts_under_two_scales_have_the_size_of_chromium() {
+    every_channel_is_within(4, "double-scales");
+}

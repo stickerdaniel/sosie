@@ -694,6 +694,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   The properties of `@keyframes` are `opacity`, `fill-opacity`, `stroke-dashoffset`, `font-size`, `fill` and `transform`, with every timing function except `linear()`.
   A `}`, `{`, `;` or `/*` in parentheses, brackets, a string or a URL is a part of the value, and the end of the text closes everything that is open.
   A backslash at the end of the text is an unknown character, so a value that ends in it is invalid.
+  An attribute with a CSS value, such as `fill` or `x`, ends the same way, and a comment is no part of it.
+  `attributes_end_where_they_do_in_chromium` compares 131 values of `attribute-ends.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 4 levels.
   `rules_and_declarations_end_where_they_do_in_chromium` compares 100 style sheets and `style` attributes of `rule-ends.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
   Rules in `@media (prefers-reduced-motion: no-preference)` apply.
   Rules in `@media (prefers-color-scheme: dark)` apply in the dark theme and those in `@media (prefers-color-scheme: light)` in the light theme, also in the `media` attribute of a `style` and in an SVG in an `image`, as `rules_for_a_color_scheme_are_those_of_chromium` checks.

@@ -47,7 +47,6 @@ use super::images::{Bitmap, ImageError};
 use crate::fonts::{Face, FaceId, FamilyList, Fonts, EMBEDDED};
 use crate::github::html::{Node, NodeId, Tree};
 use crate::limits::{LimitError, Limits};
-use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
 use std::ops::Range;
 use std::rc::Rc;
@@ -225,9 +224,6 @@ impl Svg {
                     let unread = held.is_none().then_some("@media");
                     style::sheet(&css, unread, scheme, &mut sheet);
                 }
-            }
-            if let Some(Cow::Owned(css)) = tree.attr(id, "style").map(syntax::closed) {
-                tree.set_attr(id, "style", css);
             }
             if tree.name(id).is_some_and(timed::is_timed) {
                 timed.push(id);

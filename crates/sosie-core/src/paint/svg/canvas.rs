@@ -1040,6 +1040,28 @@ impl Canvas {
         }
     }
 
+    pub fn soft_sides<'a>(
+        &self,
+        frame: Rect,
+        space: Transform,
+        budget: &mut Budget,
+    ) -> Result<Option<Clip<'a>>, ImageError> {
+        match placed(frame, space) {
+            Some((path, None)) => self.clip(&path, None, budget).map(Some),
+            _ => Ok(None),
+        }
+    }
+
+    pub fn end_at(&mut self, sides: Option<&Clip>) {
+        self.limit = sides.map(|sides| sides.region);
+    }
+
+    pub fn fade(&mut self, sides: &Clip) {
+        for _ in 0..2 {
+            self.multiply(sides, &self.whole());
+        }
+    }
+
     pub fn luminance(&self) -> Vec<u8> {
         self.px
             .as_chunks::<4>()

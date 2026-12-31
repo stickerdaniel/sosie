@@ -290,6 +290,11 @@ fn masks_and_clips_inherit_where_they_stand() {
 }
 
 #[test]
+fn shapes_fade_at_the_edges_of_their_mask() {
+    every_channel_is_within(4, "mask-edges");
+}
+
+#[test]
 fn a_clip_is_cut_by_the_clips_on_it_and_on_its_shapes() {
     every_channel_is_within(3, "nested-clips");
 }

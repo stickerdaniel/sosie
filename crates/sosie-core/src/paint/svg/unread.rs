@@ -1,6 +1,7 @@
 use super::condition;
 use super::scheme::Scheme;
 use super::style::{self, Decl};
+use super::syntax;
 use crate::github::html::{Node, NodeId, Tree};
 use std::collections::{BTreeSet, HashMap, HashSet};
 
@@ -325,7 +326,7 @@ fn supported(function: &str, inner: &str) -> Option<bool> {
 
 pub(super) fn embedded_face(css: &str) -> Option<String> {
     css.contains("data:").then_some(())?;
-    let name = css.split(';').find_map(|d| {
+    let name = syntax::items(css, false).find_map(|d| {
         let (prop, value) = d.split_once(':')?;
         prop.trim()
             .eq_ignore_ascii_case("font-family")

@@ -2859,6 +2859,24 @@ fn an_emoji_covers_the_underline_of_its_link() {
 }
 
 #[test]
+fn the_text_below_a_nested_key_is_over_its_frame() {
+    let fonts = all_fonts();
+    let html = "<p><kbd>outer key with <kbd>an inner key that wraps</kbd> to more than one line of text here</kbd></p>";
+    let out = render_markdown(&fonts, html, &Options::new(324.0, Theme::Light)).unwrap();
+    let image = rasterize(&fonts, &out.list, DPR, &Limits::default()).unwrap();
+    let rows: Vec<&[u8]> = image.rgba.chunks_exact(image.width as usize * 4).collect();
+    let dark = |y: usize| {
+        let below_the_frame = rows[y][208 * 4..310 * 4].as_chunks::<4>().0;
+        below_the_frame.iter().filter(|px| px[1] < 110).count()
+    };
+    assert_eq!(
+        [48, 49].map(dark),
+        [5, 8],
+        "dark px at the top of the second line in Chromium"
+    );
+}
+
+#[test]
 fn the_underline_of_linked_code_is_over_its_box() {
     let fonts = all_fonts();
     let html = "<p><a href=\"https://example.com/\"><code>nnn</code></a></p>";

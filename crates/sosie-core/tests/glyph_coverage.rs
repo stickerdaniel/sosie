@@ -10,7 +10,8 @@ use sosie_core::{
 const WIDTH: f32 = 200.0;
 const RECT_TOLERANCE: u8 = 8;
 const TOLERANCE: u8 = 10;
-const DISC_TOLERANCE: u8 = 26;
+const DISC_TOLERANCE: u8 = 27;
+const HEXAGON_TOLERANCE: u8 = 14;
 const OUTLINE_TOLERANCE: u8 = 48;
 const MIN_CASES: usize = 308;
 
@@ -80,6 +81,7 @@ fn a_glyph_covers_its_pixels_like_chromium() {
         let tolerance = match (c.glyph.as_str(), c.style.as_str()) {
             ("−" | "-" | "_" | "|", "400" | "600" | "700") => RECT_TOLERANCE,
             ("●", "400" | "italic 400") => DISC_TOLERANCE,
+            ("⬡", "italic 700") => HEXAGON_TOLERANCE,
             ("►" | "Հ" | "ש" | "ক্ষ" | "ខ្មែ" | "ທີ່" | "கொ" | "あ", "600" | "italic 700") => {
                 OUTLINE_TOLERANCE
             }

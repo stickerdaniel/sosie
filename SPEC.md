@@ -324,8 +324,9 @@ Both are lossless and decode to the pixmap byte for byte, checked by `encoded_im
   In an outline that is not convex, each line starts where the line before it ended after the rounding.
 - Coverage: analytic area coverage with 16 y-subsamples per pixel, except for the shapes of an SVG image.
 - Glyphs: x quantized to 1/4 device px, baseline y rounded to the device pixel.
-- Mask gamma: Skia's preblend with contrast 0.2 and gamma 1.2.
+- Mask gamma: Skia's preblend with contrast 0.2 and gamma 76/64, which is 1.2 rounded down to 1/64 as in Skia's `SkScalerContextRec::setDeviceGamma`.
   The table is chosen by the top 3 bits of the luminance `(r*54 + g*183 + b*19) >> 8`.
+  Each channel first keeps its top 3 bits, repeated to fill the byte, as in Skia's `SkMaskGamma::CanonicalColor`, so `#1f2328` has the table of black.
   The 8 tables are embedded as bytes, so no float library call reaches the output.
 - Emoji: the 109 ppem CBDT strike with premultiplied 8-bit texels, one 2 by 2 box mip level per halving, rounded down, then Skia's bilinear sampling with weights in sixteenths and clamped edges for each pixel whose center is in the image.
   The texel positions step in 32.32 fixed point along a row, from a new start every 127 columns as in Skia, and in 16.16 down the rows.
@@ -973,7 +974,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
 | Tables: cell padding 6 by 13 px, 1 px collapsed borders in `borderColor-default`, `th` weight 600, even body rows in `bgColor-muted`, 16 px bottom margin; column widths from Blink's auto table layout; the content box of a cell starts 1 px plus its padding right of its column edge | source, captured | github-markdown-css 5.9.0, `.markdown-body table`; Blink `core/layout/table/table_layout_utils.cc`, `DistributeInlineSizeToComputedInlineSizeAuto`; computed styles in `crates/sosie-core/rules/github-web.json`; the `f01` and `t01` to `t07` page captures |
 | Text y: the top of the text's parent box, the line box, a `code` box or a label, rounds to whole CSS px on the page, then the integer ascent is added | source, probe | Blink `PhysicalBoxRect`, `core/paint/text_fragment_painter.cc:60` to 87, parent offset `core/paint/box_fragment_painter.cc:735` to 747 and 2096 to 2108; reference probe: 16 of 16 predicted glyph rows |
 | Glyph row `floor(y × dpr + 0.5)`, glyph x in 1/4 device px | source | Skia `5eefbe51`, `src/core/SkGlyph.cpp:690` to 715, `src/core/SkGlyphRunPainter.cpp:125` to 150 |
-| Glyph curves become lines in Skia's steps, from top to bottom | source, captured | Skia `5eefbe51`, `src/core/SkAnalyticEdge.cpp`, `src/core/SkEdge.cpp`; `crates/sosie-core/tests/glyph-coverage.json`: 22 glyphs at 14 px within 10 of 255 levels, `●` within 26 |
+| Glyph curves become lines in Skia's steps, from top to bottom | source, captured | Skia `5eefbe51`, `src/core/SkAnalyticEdge.cpp`, `src/core/SkEdge.cpp`; `crates/sosie-core/tests/glyph-coverage.json`: 22 glyphs at 14 px within 10 of 255 levels, `●` within 27 and `⬡` in bold italic text within 14 |
 | A round corner is a conic, cut into quadratic curves within 1/4 device px. A border of one width is a stroked rounded rect. | source, captured | Skia `5eefbe51`, `src/core/SkGeometry.cpp` (`SkConic::computeQuadPOW2`); Blink `GraphicsContext::FillDRRect`, `platform/graphics/graphics_context.cc`; the `borders-fills` pools of `tests/golden/synthetic/paint` |
 | The coverage of a shape in an SVG image, from row to row between its edges | source, captured | Skia `5eefbe51`, `src/core/SkScan_AAAPath.cpp`, `src/core/SkAnalyticEdge.cpp`, `src/core/SkEdgeBuilder.cpp`; `fills.svg`, `edges.svg` and `cuts.svg` in `tests/fixtures/svg` |
 | Glyph edge y snapped to 1/4 device px with halves rounded down the page | source, captured | Skia `5eefbe51`, `src/core/SkAnalyticEdge.h:52`; `tests/golden/synthetic/rows`: 1,248 of 1,248 first rows |
@@ -1770,14 +1771,14 @@ The GitHub styles in [`assets/upstream.lock.json`](assets/upstream.lock.json) we
 | Block edges | within 0.5 px |
 | Surface height | within 1 px |
 | Differing pixel | more than 8 levels from Chromium's on any channel |
-| Differing pixels, `sans-prose` pools | at most 0.015 % |
-| Differing pixels, `mono-code` pools | at most 0.0094 % |
-| Differing pixels, `emoji` pools | at most 0.0065 % |
+| Differing pixels, `sans-prose` pools | at most 0.0084 % |
+| Differing pixels, `mono-code` pools | at most 0.005 % |
+| Differing pixels, `emoji` pools | at most 0.0039 % |
 | Differing pixels, `borders-fills` pools | at most 0.025 % |
-| Differing pixels, `markdown` pools | at most 0.0075 % |
-| Differing pixels, `comment` pools | at most 0.0095 % |
-| Differing pixels, `thread` pools | at most 0.0062 % |
-| Differing pixels, `review` pools | at most 0.0074 % |
+| Differing pixels, `markdown` pools | at most 0.0048 % |
+| Differing pixels, `comment` pools | at most 0.0083 % |
+| Differing pixels, `thread` pools | at most 0.0042 % |
+| Differing pixels, `review` pools | at most 0.0056 % |
 | Differing pixels per capture | at most 0.3 % |
 | Masked area per capture | at most 5 % |
 
@@ -1832,12 +1833,12 @@ The full screenshot counts, including the white page below the case.
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| sans-prose dark | 72 | 0.0102 / 1.6206 % | 0.1128 % (set-2/sans-prose-dark-9) |
-| sans-prose light | 72 | 0.0037 / 3.4052 % | 0.1036 % (set-2/sans-prose-light-9) |
-| mono-code dark | 72 | 0.0063 / 1.0506 % | 0.0338 % (set-2/mono-code-dark-17) |
-| mono-code light | 72 | 0.0026 / 2.3375 % | 0.0285 % (set-2/mono-code-light-17) |
-| emoji dark | 48 | 0.0045 / 0.5737 % | 0.0106 % (set-2/emoji-dark-10) |
-| emoji light | 48 | 0.0011 / 1.2215 % | 0.0062 % (set-2/emoji-light-4) |
+| sans-prose dark | 72 | 0.0057 / 1.0315 % | 0.1091 % (set-2/sans-prose-dark-9) |
+| sans-prose light | 72 | 0.0030 / 1.1914 % | 0.1027 % (set-2/sans-prose-light-9) |
+| mono-code dark | 72 | 0.0034 / 0.6793 % | 0.0305 % (set-2/mono-code-dark-17) |
+| mono-code light | 72 | 0.0017 / 0.7640 % | 0.0289 % (set-2/mono-code-light-17) |
+| emoji dark | 48 | 0.0027 / 0.3692 % | 0.0053 % (set-2/emoji-dark-0) |
+| emoji light | 48 | 0.0020 / 0.4341 % | 0.0041 % (set-1/emoji-light-2) |
 | borders-fills dark | 48 | 0.0180 / 0.0686 % | 0.2194 % (set-1/fills-dark-0) |
 | borders-fills light | 48 | 0.0079 / 0.0507 % | 0.1627 % (set-2/fills-light-23) |
 
@@ -1856,8 +1857,8 @@ A pool is one theme over both widths.
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| dark | 242 | 0.0050 / 0.5704 % | 0.0405 % (dark-390/m16-heading-wrap) |
-| light | 242 | 0.0021 / 1.1767 % | 0.0184 % (light-800/m52-cyrillic-greek) |
+| dark | 242 | 0.0033 / 0.3801 % | 0.0277 % (dark-390/m16-heading-wrap) |
+| light | 242 | 0.0024 / 0.4376 % | 0.0236 % (light-390/m16-heading-wrap) |
 
 All 484 captures pass every geometry gate.
 The largest masked share is 4.39 % (light-390/m43-pre-long-line).
@@ -1890,10 +1891,10 @@ A pool is one origin in one theme over both pages and widths.
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| posted dark | 108 | 0.0066 / 0.3850 % | 0.0266 % (dark-390/m16-heading-wrap) |
-| posted light | 108 | 0.0045 / 0.7760 % | 0.0270 % (light-800/m27-blockquote) |
-| markdown-endpoint dark | 108 | 0.0066 / 0.3850 % | 0.0266 % (dark-390/m16-heading-wrap) |
-| markdown-endpoint light | 108 | 0.0045 / 0.7760 % | 0.0270 % (light-800/m27-blockquote) |
+| posted dark | 108 | 0.0056 / 0.2646 % | 0.0265 % (dark-800/m27-blockquote) |
+| posted light | 108 | 0.0049 / 0.2973 % | 0.0270 % (light-800/m27-blockquote) |
+| markdown-endpoint dark | 108 | 0.0056 / 0.2646 % | 0.0265 % (dark-800/m27-blockquote) |
+| markdown-endpoint light | 108 | 0.0049 / 0.2973 % | 0.0270 % (light-800/m27-blockquote) |
 
 All 432 captures pass every geometry gate.
 The largest masked share is 3.02 %.
@@ -1916,14 +1917,14 @@ A pool is one origin in one theme over both widths, with threads and whole revie
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| posted thread dark | 102 | 0.0022 / 0.4586 % | 0.0053 % (dark-800/r3-no-newline) |
-| posted thread light | 102 | 0.0007 / 0.7426 % | 0.0037 % (light-800/r3-no-newline) |
-| posted review dark | 6 | 0.0020 / 0.4049 % | 0.0029 % (dark-800/review-6151527002) |
-| posted review light | 6 | 0.0010 / 0.6612 % | 0.0017 % (light-800/review-6151527002) |
-| markdown-endpoint thread dark | 102 | 0.0022 / 0.4586 % | 0.0053 % (dark-800/r3-no-newline) |
-| markdown-endpoint thread light | 102 | 0.0007 / 0.7426 % | 0.0037 % (light-800/r3-no-newline) |
-| markdown-endpoint review dark | 6 | 0.0020 / 0.4049 % | 0.0029 % (dark-800/review-6151527002) |
-| markdown-endpoint review light | 6 | 0.0010 / 0.6612 % | 0.0017 % (light-800/review-6151527002) |
+| posted thread dark | 102 | 0.0013 / 0.3317 % | 0.0039 % (dark-800/r3-no-newline) |
+| posted thread light | 102 | 0.0005 / 0.2809 % | 0.0028 % (light-390/r3-prose) |
+| posted review dark | 6 | 0.0012 / 0.2870 % | 0.0021 % (dark-800/review-6151527002) |
+| posted review light | 6 | 0.0006 / 0.2448 % | 0.0015 % (light-800/review-6151527002) |
+| markdown-endpoint thread dark | 102 | 0.0013 / 0.3317 % | 0.0039 % (dark-800/r3-no-newline) |
+| markdown-endpoint thread light | 102 | 0.0005 / 0.2809 % | 0.0028 % (light-390/r3-prose) |
+| markdown-endpoint review dark | 6 | 0.0012 / 0.2870 % | 0.0021 % (dark-800/review-6151527002) |
+| markdown-endpoint review light | 6 | 0.0006 / 0.2448 % | 0.0015 % (light-800/review-6151527002) |
 
 `markdown.rs`, `comment.rs` and `review_page.rs` compare the tables for their pages with the measured values.
 All 432 captures pass every geometry gate, and the classes and marks match on 1,848 of 1,848 rows, the rows of whole reviews included.
@@ -1936,14 +1937,14 @@ Its 2 parity threads and 1 whole review in 4 variants give 12 captures and 24 ga
 
 | Pool | Captures | Gate / strict | Worst capture |
 | --- | --- | --- | --- |
-| posted thread dark | 4 | 0.0042 / 0.4841 % | 0.0051 % (dark-390/t1-task-thread) |
-| posted thread light | 4 | 0.0019 / 0.9701 % | 0.0029 % (light-390/t1-task-thread) |
-| posted review dark | 2 | 0.0050 / 0.4783 % | 0.0056 % (dark-800/review-6199623565) |
-| posted review light | 2 | 0.0030 / 0.9306 % | 0.0037 % (light-800/review-6199623565) |
-| markdown-endpoint thread dark | 4 | 0.0042 / 0.4841 % | 0.0051 % (dark-390/t1-task-thread) |
-| markdown-endpoint thread light | 4 | 0.0019 / 0.9701 % | 0.0029 % (light-390/t1-task-thread) |
-| markdown-endpoint review dark | 2 | 0.0050 / 0.4783 % | 0.0056 % (dark-800/review-6199623565) |
-| markdown-endpoint review light | 2 | 0.0030 / 0.9306 % | 0.0037 % (light-800/review-6199623565) |
+| posted thread dark | 4 | 0.0029 / 0.3231 % | 0.0037 % (dark-390/t1-task-thread) |
+| posted thread light | 4 | 0.0014 / 0.3616 % | 0.0018 % (light-390/t1-task-thread) |
+| posted review dark | 2 | 0.0038 / 0.3133 % | 0.0044 % (dark-800/review-6199623565) |
+| posted review light | 2 | 0.0023 / 0.3488 % | 0.0031 % (light-800/review-6199623565) |
+| markdown-endpoint thread dark | 4 | 0.0029 / 0.3231 % | 0.0037 % (dark-390/t1-task-thread) |
+| markdown-endpoint thread light | 4 | 0.0014 / 0.3616 % | 0.0018 % (light-390/t1-task-thread) |
+| markdown-endpoint review dark | 2 | 0.0038 / 0.3133 % | 0.0044 % (dark-800/review-6199623565) |
+| markdown-endpoint review light | 2 | 0.0023 / 0.3488 % | 0.0031 % (light-800/review-6199623565) |
 
 All 24 gate runs of pull request 18 pass every geometry gate, and the classes and marks match on 48 of 48 rows.
 

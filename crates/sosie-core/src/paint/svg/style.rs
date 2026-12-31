@@ -845,7 +845,7 @@ impl Sheet {
         let start = self.rules.len();
         let nested = !above.rules.is_empty();
         let valid = syntax::list(prelude).all(|s| selector::is_valid(s, nested));
-        let list = prelude.split(',').filter(|_| valid);
+        let list = syntax::list(prelude).filter(|_| valid);
         for mut selector in list.filter_map(|s| Selector::read(s, above)) {
             selector.unread = unread.or(selector.unread);
             self.add(selector, 0..0, 0..0);

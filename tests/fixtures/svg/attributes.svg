@@ -1,0 +1,177 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="640" height="80" viewBox="0 0 640 80">
+<g transform="translate(0 0)"><style>#c0 [data-x]{fill:#1a7f37}</style><g id="c0" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(16 0)"><style>#c1 [data-y]{fill:#1a7f37}</style><g id="c1" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(32 0)"><style>#c2 [ data-x ]{fill:#1a7f37}</style><g id="c2" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(48 0)"><style>#c3 [data-x=ab]{fill:#1a7f37}</style><g id="c3" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(64 0)"><style>#c4 [data-x="ab"]{fill:#1a7f37}</style><g id="c4" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(80 0)"><style>#c5 [data-x='ab']{fill:#1a7f37}</style><g id="c5" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(96 0)"><style>#c6 [data-x = "ab"]{fill:#1a7f37}</style><g id="c6" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(112 0)"><style>#c7 [data-x="AB"]{fill:#1a7f37}</style><g id="c7" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(128 0)"><style>#c8 [data-x="AB" i]{fill:#1a7f37}</style><g id="c8" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(144 0)"><style>#c9 [data-x="AB"i]{fill:#1a7f37}</style><g id="c9" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(160 0)"><style>#c10 [data-x=AB i]{fill:#1a7f37}</style><g id="c10" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(176 0)"><style>#c11 [data-x="AB" I]{fill:#1a7f37}</style><g id="c11" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(192 0)"><style>#c12 [data-x="AB" s]{fill:#1a7f37}</style><g id="c12" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(208 0)"><style>#c13 [data-x="ab" s]{fill:#1a7f37}</style><g id="c13" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(224 0)"><style>#c14 [data-x="ab" S]{fill:#1a7f37}</style><g id="c14" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(240 0)"><style>#c15 [data-x="ab" x]{fill:#1a7f37}</style><g id="c15" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(256 0)"><style>#c16 [data-x i]{fill:#1a7f37}</style><g id="c16" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(272 0)"><style>#c17 [data-x^="a"]{fill:#1a7f37}</style><g id="c17" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(288 0)"><style>#c18 [data-x$="b"]{fill:#1a7f37}</style><g id="c18" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(304 0)"><style>#c19 [data-x*="b"]{fill:#1a7f37}</style><g id="c19" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(320 0)"><style>#c20 [data-x^="B" i]{fill:#1a7f37}</style><g id="c20" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(336 0)"><style>#c21 [data-x$="B" i]{fill:#1a7f37}</style><g id="c21" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(352 0)"><style>#c22 [data-x*="A" i]{fill:#1a7f37}</style><g id="c22" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(368 0)"><style>#c23 [data-x^=""]{fill:#1a7f37}</style><g id="c23" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(384 0)"><style>#c24 [data-x$=""]{fill:#1a7f37}</style><g id="c24" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(400 0)"><style>#c25 [data-x*=""]{fill:#1a7f37}</style><g id="c25" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(416 0)"><style>#c26 [data-x~=""]{fill:#1a7f37}</style><g id="c26" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(432 0)"><style>#c27 [data-x=""]{fill:#1a7f37}</style><g id="c27" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(448 0)"><style>#c28 [data-x|="ab"]{fill:#1a7f37}</style><g id="c28" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(464 0)"><style>#c29 [data-x|="a"]{fill:#1a7f37}</style><g id="c29" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(480 0)"><style>#c30 [DATA-X]{fill:#1a7f37}</style><g id="c30" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(496 0)"><style>#c31 [data-x=="ab"]{fill:#1a7f37}</style><g id="c31" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(512 0)"><style>#c32 [data-x!="ab"]{fill:#1a7f37}</style><g id="c32" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(528 0)"><style>#c33 [data-x=]{fill:#1a7f37}</style><g id="c33" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(544 0)"><style>#c34 [="ab"]{fill:#1a7f37}</style><g id="c34" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(560 0)"><style>#c35 []{fill:#1a7f37}</style><g id="c35" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(576 0)"><style>#c36 [data-x="ab"="ab"]{fill:#1a7f37}</style><g id="c36" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(592 0)"><style>#c37 [data-x="a" "b"]{fill:#1a7f37}</style><g id="c37" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(608 0)"><style>#c38 [data-x=a b]{fill:#1a7f37}</style><g id="c38" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(624 0)"><style>#c39 [data-x ="ab"][data-x]{fill:#1a7f37}</style><g id="c39" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(0 16)"><style>#c40 [data-x~ ="ab"]{fill:#1a7f37}</style><g id="c40" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(16 16)"><style>#c41 [data-x="ab"{fill:#1a7f37}</style><g id="c41" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(32 16)"><style>#c42 [data-x=ab{fill:#1a7f37}</style><g id="c42" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(48 16)"><style>#c43 [data-x{fill:#1a7f37}</style><g id="c43" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(64 16)"><style>#c44 [data-x="ab{fill:#1a7f37}</style><g id="c44" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(80 16)"><style>#c45 [*|data-x]{fill:#1a7f37}</style><g id="c45" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(96 16)"><style>#c46 [|data-x]{fill:#1a7f37}</style><g id="c46" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(112 16)"><style>#c47 [a|data-x]{fill:#1a7f37}</style><g id="c47" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(128 16)"><style>#c48 [data-x=\61 b]{fill:#1a7f37}</style><g id="c48" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(144 16)"><style>#c49 [data-x="\61 b"]{fill:#1a7f37}</style><g id="c49" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(160 16)"><style>#c50 [data-x="a\
+b"]{fill:#1a7f37}</style><g id="c50" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(176 16)"><style>#c51 [data-x="a
+b"]{fill:#1a7f37}</style><g id="c51" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(192 16)"><style>#c52 [d\61ta-x]{fill:#1a7f37}</style><g id="c52" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(208 16)"><style>#c53 [data-x=url(ab)]{fill:#1a7f37}</style><g id="c53" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(224 16)"><style>#c54 [data-x/**/="ab"]{fill:#1a7f37}</style><g id="c54" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(240 16)"><style>#c55 [data-x=/**/ab]{fill:#1a7f37}</style><g id="c55" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(256 16)"><style>#c56 [/**/data-x="ab"]{fill:#1a7f37}</style><g id="c56" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(272 16)"><style>#c57 [data-x="ab"/**/i]{fill:#1a7f37}</style><g id="c57" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(288 16)"><style>#c58 [data-x="/**/ab"]{fill:#1a7f37}</style><g id="c58" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(304 16)"><style>#c59 rect[data-x]{fill:#1a7f37}</style><g id="c59" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(320 16)"><style>#c60 circle[data-x]{fill:#1a7f37}</style><g id="c60" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(336 16)"><style>#c61 *[data-x]{fill:#1a7f37}</style><g id="c61" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(352 16)"><style>#c62 [data-x]rect{fill:#1a7f37}</style><g id="c62" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(368 16)"><style>#c63 .k[data-x]{fill:#1a7f37}</style><g id="c63" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(384 16)"><style>#c64 [data-x].k{fill:#1a7f37}</style><g id="c64" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(400 16)"><style>#c65 #r[data-x]{fill:#1a7f37}</style><g id="c65" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(416 16)"><style>#c66 [data-x]#r{fill:#1a7f37}</style><g id="c66" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(432 16)"><style>#c67 rect.k[data-x="ab"][class~="k"]#r{fill:#1a7f37}</style><g id="c67" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(448 16)"><style>#c68 rect [data-x]{fill:#1a7f37}</style><g id="c68" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(464 16)"><style>#c69 [data-x]:root{fill:#1a7f37}</style><g id="c69" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(480 16)"><style>#c70 [data-x]:nope{fill:#1a7f37}</style><g id="c70" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(496 16)"><style>#c71 [data-x]:hover{fill:#1a7f37}</style><g id="c71" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(512 16)"><style>#c72 [data-x]::before{fill:#1a7f37}</style><g id="c72" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(528 16)"><style>#c73 [data-x],{fill:#1a7f37}</style><g id="c73" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(544 16)"><style>#c74 [data-x] , #c74 circle{fill:#1a7f37}</style><g id="c74" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(560 16)"><style>#c75 circle,#c75 [data-x="a,b"],#c75 rect{fill:#1a7f37}</style><g id="c75" ><rect x="2" y="2" width="12" height="12" data-x="ab" class="k" id="r"/></g></g>
+<g transform="translate(576 16)"><style>#c76 [data-x=1]{fill:#1a7f37}</style><g id="c76" ><rect x="2" y="2" width="12" height="12" data-x="1"/></g></g>
+<g transform="translate(592 16)"><style>#c77 [data-x="1"]{fill:#1a7f37}</style><g id="c77" ><rect x="2" y="2" width="12" height="12" data-x="1"/></g></g>
+<g transform="translate(608 16)"><style>#c78 [data-x=-1]{fill:#1a7f37}</style><g id="c78" ><rect x="2" y="2" width="12" height="12" data-x="-1"/></g></g>
+<g transform="translate(624 16)"><style>#c79 [data-x=-a]{fill:#1a7f37}</style><g id="c79" ><rect x="2" y="2" width="12" height="12" data-x="-a"/></g></g>
+<g transform="translate(0 32)"><style>#c80 [data-x=--a]{fill:#1a7f37}</style><g id="c80" ><rect x="2" y="2" width="12" height="12" data-x="--a"/></g></g>
+<g transform="translate(16 32)"><style>#c81 [data-x=-]{fill:#1a7f37}</style><g id="c81" ><rect x="2" y="2" width="12" height="12" data-x="-"/></g></g>
+<g transform="translate(32 32)"><style>#c82 [data-x=_a]{fill:#1a7f37}</style><g id="c82" ><rect x="2" y="2" width="12" height="12" data-x="_a"/></g></g>
+<g transform="translate(48 32)"><style>#c83 [data-x=é]{fill:#1a7f37}</style><g id="c83" ><rect x="2" y="2" width="12" height="12" data-x="é"/></g></g>
+<g transform="translate(64 32)"><style>#c84 [data-x="É" i]{fill:#1a7f37}</style><g id="c84" ><rect x="2" y="2" width="12" height="12" data-x="é"/></g></g>
+<g transform="translate(80 32)"><style>#c85 [data-x~="a"]{fill:#1a7f37}</style><g id="c85" ><rect x="2" y="2" width="12" height="12" data-x="a b"/></g></g>
+<g transform="translate(96 32)"><style>#c86 [data-x~="b"]{fill:#1a7f37}</style><g id="c86" ><rect x="2" y="2" width="12" height="12" data-x="a b"/></g></g>
+<g transform="translate(112 32)"><style>#c87 [data-x~="a b"]{fill:#1a7f37}</style><g id="c87" ><rect x="2" y="2" width="12" height="12" data-x="a b"/></g></g>
+<g transform="translate(128 32)"><style>#c88 [data-x~="B" i]{fill:#1a7f37}</style><g id="c88" ><rect x="2" y="2" width="12" height="12" data-x="a b"/></g></g>
+<g transform="translate(144 32)"><style>#c89 [data-x~="b"]{fill:#1a7f37}</style><g id="c89" ><rect x="2" y="2" width="12" height="12" data-x="a&#9;b"/></g></g>
+<g transform="translate(160 32)"><style>#c90 [data-x~="b"]{fill:#1a7f37}</style><g id="c90" ><rect x="2" y="2" width="12" height="12" data-x="a&#10;b"/></g></g>
+<g transform="translate(176 32)"><style>#c91 [data-x~="b"]{fill:#1a7f37}</style><g id="c91" ><rect x="2" y="2" width="12" height="12" data-x="a&#160;b"/></g></g>
+<g transform="translate(192 32)"><style>#c92 [data-x="a b"]{fill:#1a7f37}</style><g id="c92" ><rect x="2" y="2" width="12" height="12" data-x="a
+b"/></g></g>
+<g transform="translate(208 32)"><style>#c93 [data-x|="en"]{fill:#1a7f37}</style><g id="c93" ><rect x="2" y="2" width="12" height="12" data-x="en-US"/></g></g>
+<g transform="translate(224 32)"><style>#c94 [data-x|="EN" i]{fill:#1a7f37}</style><g id="c94" ><rect x="2" y="2" width="12" height="12" data-x="en-US"/></g></g>
+<g transform="translate(240 32)"><style>#c95 [data-x|="en-"]{fill:#1a7f37}</style><g id="c95" ><rect x="2" y="2" width="12" height="12" data-x="en-US"/></g></g>
+<g transform="translate(256 32)"><style>#c96 [data-x|=en]{fill:#1a7f37}</style><g id="c96" ><rect x="2" y="2" width="12" height="12" data-x="en"/></g></g>
+<g transform="translate(272 32)"><style>#c97 [data-x|=en]{fill:#1a7f37}</style><g id="c97" ><rect x="2" y="2" width="12" height="12" data-x="enx"/></g></g>
+<g transform="translate(288 32)"><style>#c98 [data-x]{fill:#1a7f37}</style><g id="c98" ><rect x="2" y="2" width="12" height="12" data-x=""/></g></g>
+<g transform="translate(304 32)"><style>#c99 [data-x=""]{fill:#1a7f37}</style><g id="c99" ><rect x="2" y="2" width="12" height="12" data-x=""/></g></g>
+<g transform="translate(320 32)"><style>#c100 [data-x|=""]{fill:#1a7f37}</style><g id="c100" ><rect x="2" y="2" width="12" height="12" data-x=""/></g></g>
+<g transform="translate(336 32)"><style>#c101 [data-x|=""]{fill:#1a7f37}</style><g id="c101" ><rect x="2" y="2" width="12" height="12" data-x="-a"/></g></g>
+<g transform="translate(352 32)"><style>#c102 [data-x^=""]{fill:#1a7f37}</style><g id="c102" ><rect x="2" y="2" width="12" height="12" data-x=""/></g></g>
+<g transform="translate(368 32)"><style>#c103 [data-x="a]b"]{fill:#1a7f37}</style><g id="c103" ><rect x="2" y="2" width="12" height="12" data-x="a]b"/></g></g>
+<g transform="translate(384 32)"><style>#c104 [data-x="a,b"]{fill:#1a7f37}</style><g id="c104" ><rect x="2" y="2" width="12" height="12" data-x="a,b"/></g></g>
+<g transform="translate(400 32)"><style>#c105 [data-x="a{b"]{fill:#1a7f37}</style><g id="c105" ><rect x="2" y="2" width="12" height="12" data-x="a{b"/></g></g>
+<g transform="translate(416 32)"><style>#c106 [data-x="a}b"]{fill:#1a7f37}</style><g id="c106" ><rect x="2" y="2" width="12" height="12" data-x="a}b"/></g></g>
+<g transform="translate(432 32)"><style>#c107 [data-x="a&gt;b"]{fill:#1a7f37}</style><g id="c107" ><rect x="2" y="2" width="12" height="12" data-x="a>b"/></g></g>
+<g transform="translate(448 32)"><style>#c108 [data-x="a b"]{fill:#1a7f37}</style><g id="c108" ><rect x="2" y="2" width="12" height="12" data-x="a b"/></g></g>
+<g transform="translate(464 32)"><style>#c109 [data-x="a  b"]{fill:#1a7f37}</style><g id="c109" ><rect x="2" y="2" width="12" height="12" data-x="a  b"/></g></g>
+<g transform="translate(480 32)"><style>#c110 [data-x=".a"]{fill:#1a7f37}</style><g id="c110" ><rect x="2" y="2" width="12" height="12" data-x=".a"/></g></g>
+<g transform="translate(496 32)"><style>#c111 [data-x="#a"]{fill:#1a7f37}</style><g id="c111" ><rect x="2" y="2" width="12" height="12" data-x="#a"/></g></g>
+<g transform="translate(512 32)"><style>#c112 [data-x="a&amp;b"]{fill:#1a7f37}</style><g id="c112" ><rect x="2" y="2" width="12" height="12" data-x="a&amp;b"/></g></g>
+<g transform="translate(528 32)"><style>#c113 [data-x=":root"]{fill:#1a7f37}</style><g id="c113" ><rect x="2" y="2" width="12" height="12" data-x=":root"/></g></g>
+<g transform="translate(544 32)"><style>#c114 [data-x=":hover"]{fill:#1a7f37}</style><g id="c114" ><rect x="2" y="2" width="12" height="12" data-x=":hover"/></g></g>
+<g transform="translate(560 32)"><style>#c115 [data-x="a'b"]{fill:#1a7f37}</style><g id="c115" ><rect x="2" y="2" width="12" height="12" data-x="a'b"/></g></g>
+<g transform="translate(576 32)"><style>#c116 [data-x='a"b']{fill:#1a7f37}</style><g id="c116" ><rect x="2" y="2" width="12" height="12" data-x="a&quot;b"/></g></g>
+<g transform="translate(592 32)"><style>#c117 [data-x="a\"b"]{fill:#1a7f37}</style><g id="c117" ><rect x="2" y="2" width="12" height="12" data-x="a&quot;b"/></g></g>
+<g transform="translate(608 32)"><style>#c118 [data-x="a[b"]{fill:#1a7f37}</style><g id="c118" ><rect x="2" y="2" width="12" height="12" data-x="a[b"/></g></g>
+<g transform="translate(624 32)"><style>#c119 [data-x="a;b"]{fill:#1a7f37}</style><g id="c119" ><rect x="2" y="2" width="12" height="12" data-x="a;b"/></g></g>
+<g transform="translate(0 48)"><style>#c120 [data-x="/*a*/"]{fill:#1a7f37}</style><g id="c120" ><rect x="2" y="2" width="12" height="12" data-x="/*a*/"/></g></g>
+<g transform="translate(16 48)"><style>#c121 [data-x=a ]{fill:#1a7f37}</style><g id="c121" ><rect x="2" y="2" width="12" height="12" data-x="a"/></g></g>
+<g transform="translate(32 48)"><style>#c122 [data-x="a(b"]{fill:#1a7f37}</style><g id="c122" ><rect x="2" y="2" width="12" height="12" data-x="a(b"/></g></g>
+<g transform="translate(48 48)"><style>#c123 [data-x="ß" i]{fill:#1a7f37}</style><g id="c123" ><rect x="2" y="2" width="12" height="12" data-x="ẞ"/></g></g>
+<g transform="translate(64 48)"><style>#c124 rect[fill="red"]{fill:#1a7f37}</style><g id="c124" ><rect x="2" y="2" width="12" height="12" fill="red"/></g></g>
+<g transform="translate(80 48)"><style>#c125 [fill=RED]{fill:#1a7f37}</style><g id="c125" ><rect x="2" y="2" width="12" height="12" fill="red"/></g></g>
+<g transform="translate(96 48)"><style>#c126 [fill]{fill:#1a7f37}</style><g id="c126" ><rect x="2" y="2" width="12" height="12" FILL="red"/></g></g>
+<g transform="translate(112 48)"><style>#c127 [FILL]{fill:#1a7f37}</style><g id="c127" ><rect x="2" y="2" width="12" height="12" FILL="red"/></g></g>
+<g transform="translate(128 48)"><style>#c128 [href]{fill:#1a7f37}</style><g id="c128" ><rect x="2" y="2" width="12" height="12" xlink:href="#a"/></g></g>
+<g transform="translate(144 48)"><style>#c129 [*|href]{fill:#1a7f37}</style><g id="c129" ><rect x="2" y="2" width="12" height="12" xlink:href="#a"/></g></g>
+<g transform="translate(160 48)"><style>#c130 [|href]{fill:#1a7f37}</style><g id="c130" ><rect x="2" y="2" width="12" height="12" xlink:href="#a"/></g></g>
+<g transform="translate(176 48)"><style>#c131 [xlink|href]{fill:#1a7f37}</style><g id="c131" ><rect x="2" y="2" width="12" height="12" xlink:href="#a"/></g></g>
+<g transform="translate(192 48)"><style>#c132 [xlink\:href]{fill:#1a7f37}</style><g id="c132" ><rect x="2" y="2" width="12" height="12" xlink:href="#a"/></g></g>
+<g transform="translate(208 48)"><style>#c133 [href]{fill:#1a7f37}</style><g id="c133" ><rect x="2" y="2" width="12" height="12" href="#a"/></g></g>
+<g transform="translate(224 48)"><style>#c134 [href="#a"]{fill:#1a7f37}</style><g id="c134" ><rect x="2" y="2" width="12" height="12" href="#a"/></g></g>
+<g transform="translate(240 48)"><style>#c135 [*|href="#a"]{fill:#1a7f37}</style><g id="c135" ><rect x="2" y="2" width="12" height="12" href="#a"/></g></g>
+<g transform="translate(256 48)"><style>#c136 [space]{fill:#1a7f37}</style><g id="c136" ><rect x="2" y="2" width="12" height="12" xml:space="preserve"/></g></g>
+<g transform="translate(272 48)"><style>#c137 [xml\:space]{fill:#1a7f37}</style><g id="c137" ><rect x="2" y="2" width="12" height="12" xml:space="preserve"/></g></g>
+<g transform="translate(288 48)"><style>#c138 [lang|=en]{fill:#1a7f37}</style><g id="c138" ><rect x="2" y="2" width="12" height="12" xml:lang="en-US"/></g></g>
+<g transform="translate(304 48)"><style>#c139 [lang|=en]{fill:#1a7f37}</style><g id="c139" ><rect x="2" y="2" width="12" height="12" lang="en-US"/></g></g>
+<g transform="translate(320 48)"><style>#c140 [style]{fill:#1a7f37}</style><g id="c140" ><rect x="2" y="2" width="12" height="12" style="opacity:1"/></g></g>
+<g transform="translate(336 48)"><style>#c141 [style*="opacity"]{fill:#1a7f37}</style><g id="c141" ><rect x="2" y="2" width="12" height="12" style="opacity:1"/></g></g>
+<g transform="translate(352 48)"><style>#c142 [style="opacity: 1"]{fill:#1a7f37}</style><g id="c142" ><rect x="2" y="2" width="12" height="12" style="opacity:1"/></g></g>
+<g transform="translate(368 48)"><style>#c143 [class^="star"]{fill:#1a7f37}</style><g id="c143" ><rect x="2" y="2" width="12" height="12" class="star1"/></g></g>
+<g transform="translate(384 48)"><style>#c144 [class="a b"]{fill:#1a7f37}</style><g id="c144" ><rect x="2" y="2" width="12" height="12" class=" a  b "/></g></g>
+<g transform="translate(400 48)"><style>#c145 [class=" a  b "]{fill:#1a7f37}</style><g id="c145" ><rect x="2" y="2" width="12" height="12" class=" a  b "/></g></g>
+<g transform="translate(416 48)"><style>#c146 [class~=b]{fill:#1a7f37}</style><g id="c146" ><rect x="2" y="2" width="12" height="12" class="a b"/></g></g>
+<g transform="translate(432 48)"><style>#c147 [id=q]{fill:#1a7f37}</style><g id="c147" ><rect x="2" y="2" width="12" height="12" id="q"/></g></g>
+<g transform="translate(448 48)"><style>#c148 [id=q]{fill:#1a7f37}</style><g id="c148" ><rect x="2" y="2" width="12" height="12" ID="q"/></g></g>
+<g transform="translate(464 48)"><style>#c149 [type=a]{fill:#1a7f37}</style><g id="c149" ><rect x="2" y="2" width="12" height="12" type="A"/></g></g>
+<g transform="translate(480 48)"><style>#c150 [width="12"]{fill:#1a7f37}</style><g id="c150" ><rect x="2" y="2" width="12" height="12" data-w="1"/></g></g>
+<g transform="translate(496 48)"><style>#c151 [dir=ltr]{fill:#1a7f37}</style><g id="c151" ><rect x="2" y="2" width="12" height="12" dir="LTR"/></g></g>
+<g transform="translate(512 48)"><style>#c152 [data-x]{fill:#1a7f37} #c152 rect{fill:red}</style><g id="c152" ><rect x="2" y="2" width="12" height="12" data-x="a"/></g></g>
+<g transform="translate(528 48)"><style>#c153 [data-x]{fill:red} #c153 .k{fill:#1a7f37}</style><g id="c153" ><rect x="2" y="2" width="12" height="12" data-x="a" class="k"/></g></g>
+<g transform="translate(544 48)"><style>#c154 .k{fill:red} #c154 [data-x]{fill:#1a7f37}</style><g id="c154" ><rect x="2" y="2" width="12" height="12" data-x="a" class="k"/></g></g>
+<g transform="translate(560 48)"><style>#c155 [data-x][data-x]{fill:#1a7f37} #c155 .k{fill:red}</style><g id="c155" ><rect x="2" y="2" width="12" height="12" data-x="a" class="k"/></g></g>
+<g transform="translate(576 48)"><style>#c156 #z{fill:#1a7f37} #c156 [data-x][data-x][data-x]{fill:red}</style><g id="c156" ><rect x="2" y="2" width="12" height="12" data-x="a" id="z"/></g></g>
+<g transform="translate(592 48)"><style>#c157 [data-x="a" i]{fill:red} #c157 [data-x]{fill:#1a7f37}</style><g id="c157" ><rect x="2" y="2" width="12" height="12" data-x="a"/></g></g>
+<g transform="translate(608 48)"><style>#c158 {fill:red} [data-o] rect{fill:#1a7f37}</style><g id="c158" data-o=""><rect x="2" y="2" width="12" height="12" /></g></g>
+<g transform="translate(624 48)"><style>[data-o="p"]&gt;rect{fill:#1a7f37}</style><g id="c159" data-o="p"><rect x="2" y="2" width="12" height="12" /></g></g>
+<g transform="translate(0 64)"><style>[data-q]+g rect{fill:#1a7f37}</style><g id="c160" ><rect x="2" y="2" width="12" height="12" /></g></g>
+<g transform="translate(16 64)"><style>[data-o="n"]{rect{fill:#1a7f37}}</style><g id="c161" data-o="n"><rect x="2" y="2" width="12" height="12" /></g></g>
+<g transform="translate(32 64)"><style>#c162 rect{&amp;[data-x]{fill:#1a7f37}}</style><g id="c162" ><rect x="2" y="2" width="12" height="12" data-x="a"/></g></g>
+<g transform="translate(48 64)"><style>#c163 {[data-x="a"]{fill:#1a7f37}}</style><g id="c163" ><rect x="2" y="2" width="12" height="12" data-x="a"/></g></g>
+<g transform="translate(64 64)"><style>#c164 rect{&amp;[data-y]{fill:red}}</style><g id="c164" ><rect x="2" y="2" width="12" height="12" data-x="a"/></g></g>
+<g transform="translate(80 64)"><style>#c165 rect:not([data-x]){fill:red}</style><g id="c165" ><rect x="2" y="2" width="12" height="12" data-x="a"/></g></g>
+<g transform="translate(96 64)"><style>@namespace x "http://www.w3.org/1999/xlink"; #c166 [y|href]{fill:red}</style><g id="c166" ><rect x="2" y="2" width="12" height="12" xlink:href="#a"/></g></g>
+<g transform="translate(112 64)"><style>#c167 [data-x="a\
+b"]{fill:#1a7f37}</style><g id="c167" ><rect x="2" y="2" width="12" height="12" data-x="ab"/></g></g>
+<g transform="translate(128 64)"><style>#c168 [data-x="ab"] rect,#c168 rect[data-x="ab"]{fill:#1a7f37}</style><g id="c168" ><rect x="2" y="2" width="12" height="12" data-x="ab"/></g></g>
+<g transform="translate(144 64)"><style>@media all{#c169 [data-x=ab]{fill:#1a7f37}}</style><g id="c169" ><rect x="2" y="2" width="12" height="12" data-x="ab"/></g></g>
+<g transform="translate(160 64)"><style>#c170 [*|space="preserve"]{fill:#1a7f37}</style><g id="c170" ><rect x="2" y="2" width="12" height="12" xml:space="preserve"/></g></g>
+</svg>

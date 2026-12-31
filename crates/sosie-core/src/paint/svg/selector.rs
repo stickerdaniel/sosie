@@ -1,6 +1,9 @@
+use super::attribute::Attribute;
 use super::style::Rule;
+use super::transform::Unusable;
 use super::{syntax, unread};
 use crate::github::html::NodeId;
+use std::cell::Cell;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 use std::rc::Rc;
@@ -10,6 +13,7 @@ pub(super) struct Element<'a> {
     pub id: Option<&'a str>,
     pub classes: HashSet<&'a str>,
     pub root: bool,
+    pub attrs: &'a [(String, String)],
 }
 
 const OWN: u8 = 1;
@@ -44,18 +48,23 @@ struct Compound {
     tag: Option<String>,
     id: Option<String>,
     classes: Vec<String>,
+    attributes: Vec<Attribute>,
     root: bool,
     specificity: u32,
 }
 
 impl Compound {
-    fn matches(&self, element: &Element, matched: &[bool]) -> bool {
+    fn matches(&self, element: &Element, matched: &[bool], left: &Cell<u64>) -> bool {
         let class = |c: &String| element.classes.contains(c.as_str());
         (self.above.is_empty() || matched[self.above.clone()].contains(&true))
             && (element.root || !self.root)
             && self.tag.as_deref().is_none_or(|t| t == element.tag)
             && self.id.as_deref().is_none_or(|i| Some(i) == element.id)
             && self.classes.iter().all(class)
+            && self
+                .attributes
+                .iter()
+                .all(|a| a.matches(element.attrs, left))
     }
 }
 
@@ -86,7 +95,8 @@ pub(super) struct Selector {
 
 impl Selector {
     pub fn read(s: &str, above: &Above) -> Option<Selector> {
-        let relative = s.trim_start().starts_with(['>', '+', '~']) || !s.contains('&');
+        let relative =
+            s.trim_start().starts_with(['>', '+', '~']) || syntax::until(s, b"&") == s.len();
         let s = match relative && !above.rules.is_empty() {
             true => &format!("& {}", s.trim()),
             false => s.trim(),
@@ -106,7 +116,8 @@ impl Selector {
     }
 
     pub fn cost(&self) -> usize {
-        let step = |step: &Compound| 1 + step.classes.len() + step.above.len();
+        let step =
+            |step: &Compound| 1 + step.classes.len() + step.attributes.len() + step.above.len();
         self.steps.iter().map(step).fold(0, usize::saturating_add)
     }
 }
@@ -135,7 +146,11 @@ fn past_compound(s: &str) -> Option<&str> {
         let after = &rest[1..];
         rest = match kind {
             '&' => after,
-            '[' => past(after, b"]"),
+            '[' => {
+                let inner = &after[..syntax::until(after, b"]")];
+                let invalid = matches!(Attribute::read(inner), Err(Unusable::Invalid));
+                (!invalid).then(|| past(after, b"]"))?
+            }
             ':' => {
                 let after = past_name(after.strip_prefix(':').unwrap_or(after))?;
                 let inner = after.strip_prefix('(');
@@ -151,7 +166,7 @@ fn past_type(s: &str) -> Option<&str> {
     s.strip_prefix('*').or_else(|| past_name(s))
 }
 
-fn past_name(s: &str) -> Option<&str> {
+pub(super) fn past_name(s: &str) -> Option<&str> {
     let in_name = |c: char| c.is_ascii_alphanumeric() || "-_".contains(c) || !c.is_ascii();
     let at_start = |c: char| in_name(c) && !c.is_ascii_digit() && c != '-' || c == '\\';
     let first = s.strip_prefix('-').unwrap_or(s);
@@ -177,12 +192,25 @@ fn stronger(own: u32, more: u32) -> u32 {
     part(0xff) + part(0xff00) + part(0xff_0000)
 }
 
+const JOINTS: &[u8] = b" \t\n\r\x0c>+~";
+
+pub(super) fn last_part(s: &str) -> &str {
+    let joint = |c: char| c.is_ascii_whitespace() || matches!(c, '>' | '+' | '~');
+    let mut last = s.trim_matches(joint);
+    loop {
+        let after = last[syntax::until(last, JOINTS)..].trim_start_matches(joint);
+        if after.is_empty() {
+            return last;
+        }
+        last = after;
+    }
+}
+
 fn steps(s: &str, above: &Above) -> Option<Option<Vec<Compound>>> {
     let mut steps = Vec::new();
     let (mut rest, mut link) = (s, Link::First);
     loop {
-        let joint = |c: char| c.is_ascii_whitespace() || matches!(c, '>' | '+' | '~');
-        let (own, after) = rest.split_at(rest.find(joint).unwrap_or(rest.len()));
+        let (own, after) = rest.split_at(syntax::until(rest, JOINTS));
         (!own.is_empty()).then_some(())?;
         let Some(step) = compound(own, link, above) else {
             return Some(None);
@@ -204,7 +232,15 @@ fn steps(s: &str, above: &Above) -> Option<Option<Vec<Compound>>> {
 }
 
 fn compound(s: &str, link: Link, above: &Above) -> Option<Compound> {
-    let mut parts = s.split('&');
+    let (mut plain, mut attributes, mut rest) = (String::new(), Vec::new(), s);
+    while let Some((before, after)) = rest.split_once('[') {
+        let (inner, after) = after.split_at(syntax::until(after, b"]"));
+        attributes.push(Attribute::read(inner).ok()?);
+        plain += before;
+        rest = after.strip_prefix(']').unwrap_or_default();
+    }
+    plain += rest;
+    let mut parts = plain.split('&');
     let first = parts.next()?.to_string();
     let more = |part: &str| part.is_empty() || part.starts_with(['.', '#', ':']);
     let nested = parts.clone().count();
@@ -234,9 +270,13 @@ fn compound(s: &str, link: Link, above: &Above) -> Option<Compound> {
         tag: (!tag.is_empty() && tag != "*").then(|| tag.to_string()),
         id: None,
         classes: Vec::new(),
+        attributes,
         root: root || nested > 0 && above.rules.is_empty(),
         specificity: u32::from(!tag.is_empty() && tag != "*") + (u32::from(root) << 8),
     };
+    for _ in &own.attributes {
+        own.specificity = stronger(own.specificity, 1 << 8);
+    }
     for _ in 0..nested {
         own.specificity = stronger(own.specificity, above.specificity);
     }
@@ -264,18 +304,31 @@ fn compound(s: &str, link: Link, above: &Above) -> Option<Compound> {
     Some(own)
 }
 
-#[derive(Default)]
-pub(super) struct Matcher(HashMap<NodeId, Vec<u8>>);
+pub(super) struct Matcher {
+    seen: HashMap<NodeId, Vec<u8>>,
+    left: Cell<u64>,
+}
 
 impl Matcher {
+    pub fn within(work: u64) -> Matcher {
+        Matcher {
+            seen: HashMap::new(),
+            left: Cell::new(work),
+        }
+    }
+
+    pub fn left(&self) -> u64 {
+        self.left.get()
+    }
+
     pub fn rules<'r>(
         &mut self,
         rules: &'r [Rule],
         id: NodeId,
         parent: Option<NodeId>,
         element: &Element,
-    ) -> Vec<&'r Rule> {
-        let around = parent.and_then(|parent| self.0.get_mut(&parent));
+    ) -> Option<Vec<&'r Rule>> {
+        let around = parent.and_then(|parent| self.seen.get_mut(&parent));
         let mut own = Vec::new();
         let mut matched = Vec::new();
         let mut hits = Vec::with_capacity(rules.len());
@@ -283,7 +336,7 @@ impl Matcher {
             for step in rule.selector.steps.iter() {
                 let before = around.as_ref().zip(own.len().checked_sub(1));
                 let near = before.map_or(0, |(around, at)| around[at]);
-                own.push(step.link.holds(near) && step.matches(element, &hits));
+                own.push(step.link.holds(near) && step.matches(element, &hits, &self.left));
             }
             let hit = own.pop() == Some(true);
             hits.push(hit);
@@ -291,8 +344,11 @@ impl Matcher {
                 matched.push(rule);
             }
         }
+        if self.left.get() == 0 {
+            return None;
+        }
         if own.is_empty() {
-            return matched;
+            return Some(matched);
         }
         let mut seen: Vec<u8> = own
             .iter()
@@ -303,7 +359,7 @@ impl Matcher {
             *around &= !LAST_CHILD;
             *around |= u8::from(own[at]) * (LAST_CHILD | ANY_CHILD);
         }
-        self.0.insert(id, seen);
-        matched
+        self.seen.insert(id, seen);
+        Some(matched)
     }
 }

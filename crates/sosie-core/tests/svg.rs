@@ -316,6 +316,11 @@ fn a_clip_path_is_cut_at_its_own_box_as_in_chromium() {
 }
 
 #[test]
+fn a_basic_shape_cuts_an_element_as_in_chromium() {
+    every_channel_is_within(2, "basic-shapes");
+}
+
+#[test]
 fn an_inner_svg_with_a_clip_has_the_cuts_of_chromium() {
     every_channel_is_within(3, "viewports");
 }
@@ -1138,6 +1143,8 @@ fn a_box_style_of_the_outer_svg_adds_a_warning_and_none_of_an_inner_one() {
         assert_eq!(warnings(&outer), [element]);
         assert_eq!(warnings(&inner), [""; 0], "{style}");
     }
+    let cut = r#"<svg width="20" height="20" style="clip-path: inset(5px)"><g/></svg>"#;
+    assert_eq!(warnings(cut), ["svg[clip-path]"]);
     let idle = r#"<svg width="100%" viewBox="0 0 9 9" style="width:100%;height:auto;overflow:visible;background:none;margin:0 auto;border-color:red"><g/></svg>"#;
     assert_eq!(warnings(idle), [""; 0]);
 }
@@ -1155,7 +1162,14 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (format!(r##"<marker id="m">{rect}</marker><path d="M0 0H9" marker-end="url(#m)"/>"##), vec!["svg[marker-end]"]),
         (r##"<filter id="f"><feOffset dx="5"/></filter><rect width="9" height="9" filter="url(#f)"/>"##.to_string(), vec!["svg[filter]"]),
         (r#"<rect width="9" height="9" style="filter: blur(2px)"/>"#.to_string(), vec!["svg[filter]"]),
-        (r#"<rect width="9" height="9" style="clip-path: circle(4px)"/>"#.to_string(), vec!["svg[clip-path]"]),
+        (r#"<rect width="9" height="9" style="clip-path: circle(4px)"/>"#.to_string(), vec![]),
+        (r#"<rect width="9" height="9" style="clip-path: inset(calc(1px + 1%) round 2px)"/>"#.to_string(), vec![]),
+        (r#"<rect width="9" height="9" style="clip-path: xywh(0 0 5px 5px)"/>"#.to_string(), vec!["svg[clip-path]"]),
+        (r#"<rect width="9" height="9" style="clip-path: circle(4px) view-box"/>"#.to_string(), vec!["svg[clip-path]"]),
+        (r#"<rect width="9" height="9" style="clip-path: inset(1vw)"/>"#.to_string(), vec!["svg[clip-path]"]),
+        (r#"<clipPath id="c"><rect width="9" height="9" style="clip-path: circle(4px)"/></clipPath><rect width="9" height="9" clip-path="url(#c)"/>"#.to_string(), vec!["svg[clip-path]"]),
+        (r#"<clipPath id="c" style="clip-path: circle(4px)"><rect width="9" height="9"/></clipPath><rect width="9" height="9" clip-path="url(#c)"/>"#.to_string(), vec!["svg[clip-path]"]),
+        (r##"<rect id="r" width="9" height="9" style="clip-path: circle(4px)"/><clipPath id="c"><use href="#r"/></clipPath><path d="M0 0h9v9z" clip-path="url(#c)"/>"##.to_string(), vec!["svg[clip-path]"]),
         (r#"<image width="20" height="20" href="data:image/png;base64,AAAA"/>"#.to_string(), vec!["svg[image]"]),
         (r#"<image width="20" height="20" href="a.png"/>"#.to_string(), vec![]),
         (r#"<text y="15" word-spacing="2">word</text>"#.to_string(), vec!["svg[word-spacing]"]),

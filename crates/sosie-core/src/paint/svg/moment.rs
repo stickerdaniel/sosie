@@ -187,7 +187,7 @@ fn unknown(body: &str) -> bool {
     })
 }
 
-fn split(s: &str, by: fn(char) -> bool) -> impl Iterator<Item = &str> {
+pub(super) fn split(s: &str, by: fn(char) -> bool) -> impl Iterator<Item = &str> {
     let mut rest = Some(s);
     std::iter::from_fn(move || {
         let s = rest.take()?;

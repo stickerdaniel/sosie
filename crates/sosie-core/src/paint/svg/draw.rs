@@ -1,3 +1,4 @@
+use super::basic::{self, Around};
 use super::bounds::Bounds;
 use super::canvas::{
     self, levels, over_dithered, rect_path, Budget, Canvas, Clip, Cover, Frame, Region, Solid,
@@ -10,7 +11,7 @@ use super::outline::Outline;
 use super::picture::Place;
 use super::sight::Sight;
 use super::style::{self, Overflow, Paint, Style};
-use super::text::{self, Letters};
+use super::text::{self, Laid, Letters};
 use super::track::{self, Track};
 use super::transform::{Length, Matrix, Operation, Origin, Space};
 use super::{layer, motion, path, pen, transform, Svg, MAX_IMAGE_DEPTH};
@@ -667,10 +668,14 @@ impl<'a> Renderer<'a> {
     }
 
     fn drawn_box(&self, line: &Outline, tag: &str, style: &Style) -> Option<Sight> {
-        let width = style.stroke_width.of(self.diagonal());
         let area = Sight::from(line.tight_box()?);
+        Some(area.grown(self.edge(Some(line), tag, style)))
+    }
+
+    fn edge(&self, line: Option<&Outline>, tag: &str, style: &Style) -> f32 {
+        let width = style.stroke_width.of(self.diagonal());
         if style.stroke == Paint::None || width <= 0.0 {
-            return Some(area);
+            return 0.0;
         }
         let square = match style.cap {
             LineCap::Square => std::f32::consts::SQRT_2,
@@ -678,12 +683,13 @@ impl<'a> Renderer<'a> {
         };
         let share = match tag {
             "rect" | "circle" | "ellipse" => 1.0,
-            _ if line.is_segment() => square,
+            "text" => 2.0,
+            _ if line.is_some_and(Outline::is_segment) => square,
             _ if style.join != LineJoin::Miter => square,
             _ if style.miter < square => square,
             _ => style.miter.max(1.0),
         };
-        Some(area.grown(width / 2.0 * share))
+        width / 2.0 * share
     }
 
     fn clip_box(
@@ -782,7 +788,7 @@ impl<'a> Renderer<'a> {
             let outer = self.space;
             let own = transform::matrix(&operations, (0.0, 0.0), (0.0, 0.0));
             self.space = outer.pre_concat(own);
-            let inner = self.bounds(id, style)?;
+            let inner = self.bounds(id, style, Around::Fill)?;
             self.space = outer;
             known = Some(inner);
             area = inner.unwrap_or_default();
@@ -916,7 +922,17 @@ impl<'a> Renderer<'a> {
         } else {
             None
         };
-        let own = self.clip(id, ctm, bbox, canvas, clip)?;
+        let basic = self.basic(id, style, letters.map(|own| own.laid))?;
+        let cut_out = clip_ref.is_some() || basic.is_some();
+        let own = match basic {
+            Some((line, rule)) => {
+                let frame = line.as_ref().and_then(Outline::tight_box);
+                self.narrow(frame.map_or(Sight::default(), Sight::from));
+                let line = line.unwrap_or_default();
+                Some(self.line_clip(&line, rule, frame, ctm, canvas, clip)?)
+            }
+            None => self.clip(id, ctm, bbox, canvas, clip)?,
+        };
         let clip = own.as_ref().or(clip);
         if let Some(clip) = clip_ref.filter(|_| own.is_some() && self.sight.is_some()) {
             let area = self.at_home(clip, |this| this.clip_box(clip, bbox))?;
@@ -929,7 +945,7 @@ impl<'a> Renderer<'a> {
             None => None,
         };
         for (prop, drawn) in [
-            ("clip-path", clip_ref.is_some()),
+            ("clip-path", cut_out),
             ("filter", filter.is_some()),
             ("mask", mask_ref.is_some()),
         ] {
@@ -1017,7 +1033,7 @@ impl<'a> Renderer<'a> {
             let mut layer = layer.of_tile(self.tiled);
             let inside = inside.within(&at);
             let edge = region.and_then(layer::enclosing);
-            let edge = edge.filter(|_| clip_ref.is_none() && filter.is_none());
+            let edge = edge.filter(|_| !cut_out && filter.is_none());
             layer.within_edge(edge, inside.rounded());
             let sides = match frame.filter(|_| mask_ref.is_some()) {
                 Some(frame) => layer.soft_sides(frame, inside.rounded(), self.budget)?,
@@ -1340,14 +1356,17 @@ impl<'a> Renderer<'a> {
         let Some(dashed) = self.dashed(line, style, detail)? else {
             return Ok(None);
         };
-        let stroke = Stroke {
+        pen::stroke(&dashed, &self.pen(style), detail, self.budget)
+    }
+
+    fn pen(&self, style: &Style) -> Stroke {
+        Stroke {
             width: style.stroke_width.of(self.diagonal()),
             miter_limit: style.miter,
             line_cap: style.cap,
             line_join: style.join,
             dash: None,
-        };
-        pen::stroke(&dashed, &stroke, detail, self.budget)
+        }
     }
 
     fn radii(&self, id: NodeId, tag: &str, style: &Style) -> Option<(f32, f32)> {
@@ -1396,7 +1415,12 @@ impl<'a> Renderer<'a> {
         }
     }
 
-    fn part(&mut self, id: NodeId, parent: &Style) -> Result<Option<Bounds>, ImageError> {
+    fn part(
+        &mut self,
+        id: NodeId,
+        parent: &Style,
+        frame: Around,
+    ) -> Result<Option<Bounds>, ImageError> {
         let svg = self.svg;
         let Some(tag) = svg.tree.name(id).filter(|t| !UNRENDERED.contains(t)) else {
             return Ok(None);
@@ -1417,30 +1441,39 @@ impl<'a> Renderer<'a> {
             self.viewport = viewport;
         }
         self.space = self.space.pre_concat(own);
-        let b = match known {
+        let b = match known.filter(|_| frame == Around::Fill) {
             Some(b) => b,
-            None => self.bounds(id, &style)?,
+            None => self.bounds(id, &style, frame)?,
         };
         (self.viewport, self.space) = saved;
         Ok(b.and_then(|b| b.mapped(own)))
     }
 
     pub fn bbox(&mut self, id: NodeId, style: &Style) -> Result<Option<Bounds>, ImageError> {
-        let bounds = self.bounds(id, style)?;
+        let bounds = self.bounds(id, style, Around::Fill)?;
         Ok(bounds.filter(|b| b.rect().is_some()))
     }
 
-    fn bounds(&mut self, id: NodeId, style: &Style) -> Result<Option<Bounds>, ImageError> {
+    fn bounds(
+        &mut self,
+        id: NodeId,
+        style: &Style,
+        frame: Around,
+    ) -> Result<Option<Bounds>, ImageError> {
         let svg = self.svg;
         let Some(tag) = svg.tree.name(id) else {
             return Ok(None);
         };
         self.enter()?;
+        let edge = match frame {
+            Around::Fill => 0.0,
+            Around::Stroke => self.edge(None, tag, style),
+        };
         let b = match tag {
             "g" | "a" | "clipPath" | "svg" => {
                 let mut acc: Option<Bounds> = None;
                 for &k in svg.tree.children(id) {
-                    acc = match (acc, self.part(k, style)?) {
+                    acc = match (acc, self.part(k, style, frame)?) {
                         (Some(a), Some(b)) => Some(a.joined(b)),
                         (a, b) => a.or(b),
                     };
@@ -1448,13 +1481,13 @@ impl<'a> Renderer<'a> {
                 acc
             }
             "switch" => match self.first(id) {
-                Some(k) => self.part(k, style)?,
+                Some(k) => self.part(k, style, frame)?,
                 None => None,
             },
             "use" => match self.used(id) {
                 Some(r) => {
                     self.uses.push(r);
-                    let b = self.part(r, style)?;
+                    let b = self.part(r, style, frame)?;
                     self.uses.pop();
                     b
                 }
@@ -1462,7 +1495,8 @@ impl<'a> Renderer<'a> {
             },
             "text" => {
                 let laid = self.layout(id, style, self.zoom(style))?;
-                self.frame(&laid)?.map(Bounds::from)
+                let area = self.frame(&laid)?.map(Bounds::from);
+                area.map(|area| area.grown(edge))
             }
             "image" => {
                 let at = self.corner(id, style.size);
@@ -1477,21 +1511,30 @@ impl<'a> Renderer<'a> {
                 );
                 let at = self.corner(id, style.size);
                 let shown = tag != "rect" || size.0 > 0.0 && size.1 > 0.0;
-                Some(Bounds { at, size }).filter(|b| shown && b.rect().is_some())
+                let area = Some(Bounds { at, size }).filter(|b| shown && b.rect().is_some())?;
+                Some(area.grown(if tag == "rect" { edge } else { 0.0 }))
             })(),
             "circle" | "ellipse" => (|| {
                 let (rx, ry) = self.radii(id, tag, style)?;
                 (rx > 0.0 && ry > 0.0).then_some(())?;
                 let center = |name, axis| self.len(id, name, axis, style.size).unwrap_or(0.0);
-                Some(Bounds {
+                let area = Bounds {
                     at: (center("cx", 0) - rx, center("cy", 1) - ry),
                     size: (rx * 2.0, ry * 2.0),
-                })
+                };
+                Some(area.grown(edge))
             })(),
-            _ => self
-                .geometry(id, tag, style, false)
-                .and_then(|line| line.tight_box())
-                .map(Bounds::from),
+            _ => {
+                let line = self.geometry(id, tag, style, false);
+                let ink = match &line {
+                    Some(line) if edge > 0.0 => {
+                        pen::stroke(line, &self.pen(style), 1.0, self.budget)?
+                    }
+                    _ => None,
+                };
+                let area = ink.or(line).and_then(|line| line.tight_box());
+                area.map(Bounds::from)
+            }
         };
         self.level -= 1;
         Ok(b)
@@ -1880,6 +1923,13 @@ impl<'a> Renderer<'a> {
         Ok(false)
     }
 
+    fn uncut(&mut self, id: NodeId) {
+        let basic = self.svg.value(id, "clip-path").and_then(basic::find);
+        if basic.is_some() {
+            self.missing.insert("clip-path");
+        }
+    }
+
     fn clip_parts(
         &mut self,
         id: NodeId,
@@ -1890,6 +1940,7 @@ impl<'a> Renderer<'a> {
         let clips = |tag: &str| tag == "text" || SHAPES.contains(&tag);
         let shown = |id: NodeId| svg.value(id, "display") != Some("none");
         let mut parts = Vec::new();
+        self.uncut(id);
         for &k in svg.tree.children(id) {
             let Some(tag) = svg.tree.name(k) else {
                 continue;
@@ -1898,6 +1949,7 @@ impl<'a> Renderer<'a> {
             if !shown(k) || !(clips(tag) || tag == "use") {
                 continue;
             }
+            self.uncut(k);
             let mut id = k;
             let mut style = base.cascade(|p| svg.value(k, p));
             let mut inside = self.own_transform(k, &style)?.0;
@@ -1916,6 +1968,7 @@ impl<'a> Renderer<'a> {
                 }
                 inside = inside.pre_concat(self.own_transform(target, &own)?.0);
                 (id, style) = (target, own);
+                self.uncut(id);
             }
             if !style.visible {
                 continue;
@@ -2035,25 +2088,60 @@ impl<'a> Renderer<'a> {
         let Some((line, rule)) = shape.as_deref() else {
             return Ok(None);
         };
+        self.line_clip(line, *rule, frame, ctm, canvas, outer)
+            .map(Some)
+    }
+
+    fn line_clip<'c>(
+        &mut self,
+        line: &Outline,
+        rule: FillRule,
+        frame: Option<Rect>,
+        ctm: Transform,
+        canvas: &Canvas,
+        outer: Option<&'c Clip<'c>>,
+    ) -> Result<Clip<'c>, ImageError> {
         if let Some(frame) = line.upright_rect() {
-            return canvas
-                .joined_window(frame, ctm, outer, self.budget)
-                .map(Some);
+            return canvas.joined_window(frame, ctm, outer, self.budget);
         }
         let Some(path) = line.path(ctm) else {
-            return Clip::hold(Region::default(), Vec::new(), self.budget).map(Some);
+            return Clip::hold(Region::default(), Vec::new(), self.budget);
         };
-        let clip = match frame.and_then(whole_units) {
-            Some(frame) => {
-                let area = canvas.framed(frame, ctm);
-                let clip = area.path_clip(&path, *rule, outer, self.budget)?;
-                canvas.boxed(clip, frame, ctm, outer, self.budget)
-            }
-            None => canvas
-                .path_clip(&path, *rule, outer, self.budget)?
-                .apart_in(outer, self.budget),
+        let frame = frame.and_then(whole_units);
+        let area = canvas.limited(canvas.whole());
+        let area = frame.map_or(area, |frame| canvas.framed(frame, ctm));
+        let round = line.bounds().filter(|_| line.is_round());
+        if let Some(outer) = outer.filter(|o| round.is_some_and(|round| o.holds(round, ctm))) {
+            let clip = area.path_clip(&path, rule, Some(outer), self.budget)?;
+            return clip.within(Some(outer), self.budget);
+        }
+        let clip = area.path_clip(&path, rule, outer, self.budget)?;
+        match frame.filter(|_| round.is_none()) {
+            Some(frame) => canvas.boxed(clip, frame, ctm, outer, self.budget),
+            None => clip.apart_in(outer, self.budget),
+        }
+    }
+
+    fn basic(
+        &mut self,
+        id: NodeId,
+        style: &Style,
+        letters: Option<&Laid>,
+    ) -> Result<Option<(Option<Outline>, FillRule)>, ImageError> {
+        let svg = self.svg;
+        let basic = svg.value(id, "clip-path").and_then(basic::find);
+        let Some(basic) = basic.filter(|_| id != svg.root) else {
+            return Ok(None);
         };
-        clip.map(Some)
+        let area = match letters {
+            Some(laid) => self.frame(laid)?.map(Bounds::from),
+            None => self.bounds(id, style, basic.frame)?,
+        };
+        let reading = basic::Reading {
+            em: style.size,
+            attribute: svg.declared(id, "clip-path").is_none(),
+        };
+        Ok(basic.line(&reading, area.unwrap_or_default()).ok())
     }
 
     fn clip_around_cut_shapes<'c>(

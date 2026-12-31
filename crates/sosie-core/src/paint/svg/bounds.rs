@@ -30,6 +30,13 @@ impl Bounds {
         Matrix::translate(x, y).pre_concat(Matrix::scale(w, h))
     }
 
+    pub fn grown(self, by: f32) -> Bounds {
+        Bounds {
+            at: (self.at.0 - by, self.at.1 - by),
+            size: (self.size.0 + 2.0 * by, self.size.1 + 2.0 * by),
+        }
+    }
+
     pub fn joined(self, other: Bounds) -> Bounds {
         let ends = |b: Bounds| (b.at.0 + b.size.0, b.at.1 + b.size.1);
         let (own, others) = (ends(self), ends(other));

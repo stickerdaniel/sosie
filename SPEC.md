@@ -797,6 +797,11 @@ The result holds the display list, a report (width, height, warnings, clipped li
   The letters of a text are above each other in the order of the text, and an emoji is one of them.
   Letters of one element up to the next own `x`, `y`, `dx` or `dy` have all their fills below all their strokes, as in one fragment of Blink.
   `letters_of_a_text_are_in_the_order_of_chromium` compares `letter-order.svg` in the same way: every pixel is within 4 levels.
+  The letters of a text are in the visual order of UAX 9, with `direction` as the paragraph level and `unicode-bidi` as its embeddings, overrides and isolates.
+  Each second `x` or `y` and each `textPath` starts an isolate, as in Blink's `InlineItemsBuilder`.
+  A right-to-left text with `text-anchor="start"` ends at its `x`, `textLength` spreads the letters from left to right, and `x`, `y`, `dx` and `dy` count the letters in reading order.
+  Arabic letters stay joined across the elements of a text and take no `letter-spacing`.
+  `right_to_left_text_is_that_of_chromium` compares the 56 texts of `right-to-left.svg` in the same way: at most 2 pixels are more than 4 levels away.
   A stroke at most 1 device px wide draws like Skia's hairline: each pixel column or row along the line splits its coverage between the two nearest pixels, scaled by the stroke width.
   A curve is at most 32 lines, or 512 for each part of a cubic curve, which splits where it bends most, and each line goes onto the image on its own.
   A square cap makes such a line longer by 1/2 device px and a round one by π/8.
@@ -824,6 +829,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   For the anchor, the characters inside such a letter are one gap after its start.
   `letters_of_a_text_with_a_length_are_where_chromium_has_them` compares `lengths.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: at most 1 of 4,000 pixels is more than 8 levels away.
   With `lengthAdjust="spacingAndGlyphs"`, the letters and gaps of the text scale to its `textLength`, and text with a second `x` or `y` gives the warning.
+  Such a text scales around its start before the cut to 1/64 px, as in Blink's `BuildSvgTransformForLengthAdjust`.
   Chromium lays text out at its size on the page: the scale is the root of half the sum of the squares of the four factors in the matrix from the text to the CSS px of the `img`, and 1 for `text-rendering="geometricPrecision"`.
   A part of a text starts at each text node and at each `x`, `y`, `dx` or `dy`, and with `textLength` and `lengthAdjust="spacing"` at each letter.
   The width of each part rounds up to 1/64 px at that scale, and its start truncates to 1/64 px at that scale before the transform, as in Blink's `LayoutUnit::FromFloatCeil` and `PhysicalRect::FastAndLossyFromRectF`.

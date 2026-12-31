@@ -29,6 +29,16 @@ pub(super) enum Anchor {
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Embedding {
+    Normal,
+    Embed,
+    Override,
+    Isolate,
+    IsolateOverride,
+    Plaintext,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum Baseline {
     Auto,
     Alphabetic,
@@ -124,6 +134,8 @@ pub(super) struct Style {
     pub spacing: f32,
     pub italic: bool,
     pub anchor: Anchor,
+    pub rtl: bool,
+    pub embedding: Embedding,
     pub dominant: Baseline,
     pub baseline: Baseline,
     pub crisp: bool,
@@ -157,6 +169,8 @@ impl Default for Style {
             spacing: 0.0,
             italic: false,
             anchor: Anchor::Start,
+            rtl: false,
+            embedding: Embedding::Normal,
             dominant: Baseline::Auto,
             baseline: Baseline::Auto,
             crisp: false,
@@ -275,6 +289,20 @@ impl Style {
             Some("start") => Anchor::Start,
             _ => s.anchor,
         };
+        s.rtl = match value("direction") {
+            Some("rtl") => true,
+            Some("ltr" | "initial") => false,
+            _ => s.rtl,
+        };
+        s.embedding = match value("unicode-bidi") {
+            Some("embed") => Embedding::Embed,
+            Some("bidi-override") => Embedding::Override,
+            Some("isolate") => Embedding::Isolate,
+            Some("isolate-override") => Embedding::IsolateOverride,
+            Some("plaintext") => Embedding::Plaintext,
+            Some("inherit") => s.embedding,
+            _ => Embedding::Normal,
+        };
         if let Some(b) = value("dominant-baseline").and_then(Baseline::dominant) {
             s.dominant = b;
         }
@@ -326,7 +354,7 @@ fn stroke_first(v: &str) -> Option<bool> {
     (known > 0 && known == names.len()).then_some(first)
 }
 
-const PROPERTIES: [&str; 64] = [
+const PROPERTIES: [&str; 66] = [
     "alignment-baseline",
     "animation",
     "animation-composition",
@@ -346,6 +374,7 @@ const PROPERTIES: [&str; 64] = [
     "color-interpolation-filters",
     "cx",
     "cy",
+    "direction",
     "display",
     "dominant-baseline",
     "fill",
@@ -387,6 +416,7 @@ const PROPERTIES: [&str; 64] = [
     "transform",
     "transform-box",
     "transform-origin",
+    "unicode-bidi",
     "visibility",
     "width",
     "x",

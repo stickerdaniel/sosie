@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="490" font-size="16" fill="#24292f">
+  <path fill="#fff" d="M0 0h600v490H0z"/>
+  <g transform="translate(0 0)"><text x="10" y="20">ab שלום cd</text></g>
+  <g transform="translate(200 0)"><text x="10" y="20">مرحبا بالعالم</text></g>
+  <g transform="translate(400 0)"><text x="10" y="20">(אבג 123) x [ד] 4%</text></g>
+  <g transform="translate(0 0)"><text x="95" y="45" text-anchor="middle">שלום עולם</text></g>
+  <g transform="translate(200 0)"><text x="185" y="45" text-anchor="end">ab שלום cd</text></g>
+  <g transform="translate(400 0)"><text x="185" y="45" direction="rtl">ab שלום cd</text></g>
+  <g transform="translate(0 0)"><text x="95" y="70" direction="rtl" text-anchor="middle">ab שלום cd</text></g>
+  <g transform="translate(200 0)"><text x="10" y="70" direction="rtl" text-anchor="end">ab שלום cd</text></g>
+  <g transform="translate(400 0)"><text x="10" y="70" textLength="170">ab שלום cd</text></g>
+  <g transform="translate(0 0)"><text x="185" y="95" textLength="170" direction="rtl">ab שלום cd</text></g>
+  <g transform="translate(200 0)"><text x="10" y="95" textLength="170" lengthAdjust="spacingAndGlyphs">ab שלום cd</text></g>
+  <g transform="translate(400 0)"><text x="10 40 70 100 130" y="95">שלום</text></g>
+  <g transform="translate(0 0)"><text x="10" y="120" dx="0 6 6 6 6">שלום ab</text></g>
+  <g transform="translate(200 0)"><text x="10" y="120" dy="0 -4 4 -4 4">مرحبا ab</text></g>
+  <g transform="translate(400 0)"><text x="10" y="120">مر<tspan fill="#cf222e">حب</tspan>ا ab</text></g>
+  <g transform="translate(0 0)"><text x="10" y="145">שלום <tspan x="100">עולם</tspan> ab</text></g>
+  <g transform="translate(200 0)"><text x="185" y="145" direction="rtl" unicode-bidi="bidi-override">abc def 12</text></g>
+  <g transform="translate(400 0)"><text x="10" y="145">abc <tspan direction="rtl" unicode-bidi="bidi-override" fill="#0969da">def 12</tspan> ghi</text></g>
+  <g transform="translate(0 0)"><text x="10" y="170">אב <tspan direction="ltr" unicode-bidi="embed" fill="#0969da">ab ג 1</tspan> גד</text></g>
+  <g transform="translate(200 0)"><text x="10" y="170">אב <tspan unicode-bidi="isolate" fill="#0969da">1 ab</tspan> גד</text></g>
+  <g transform="translate(400 0)"><text x="10" y="170" letter-spacing="4">ab שלום cd</text></g>
+  <g transform="translate(0 0)"><text x="10" y="195" letter-spacing="4">مرحبا ab</text></g>
+  <g transform="translate(200 0)"><path id="p22" d="M10 195q80 -14 170 0" fill="none"/><text><textPath href="#p22" startOffset="20">שלום ab</textPath> עולם</text></g>
+  <g transform="translate(400 0)"><text x="10" y="195" textLength="120">שָׁלוֹם ab</text></g>
+  <g transform="translate(0 0)"><text x="10 40 70 100" y="220">سلام</text></g>
+  <g transform="translate(200 0)"><text transform="translate(10 220) scale(1.5)">שלום ab مرحبا</text></g>
+  <g transform="translate(400 0)"><text x="185" y="220" text-anchor="end" unicode-bidi="plaintext">שלום ab!</text></g>
+  <g transform="translate(0 0)"><text x="10" y="245">ab <tspan dx="10">שלום</tspan> <tspan dx="10">cd</tspan></text></g>
+  <g transform="translate(200 0)"><text x="10" y="245">שלום مرحبا 5% x</text></g>
+  <g transform="translate(400 0)"><text x="10" y="245" direction="rtl">שלום <tspan x="120" y="245">ab עולם</tspan> cd</text></g>
+  <g transform="translate(0 0)"><text x="10 40 70" y="270">سلام ab</text></g>
+  <g transform="translate(200 0)"><text x="10" y="270" dx="0 0 0 8">سلام ab</text></g>
+  <g transform="translate(400 0)"><text x="10" y="270">سل<tspan fill="#cf222e">ام</tspan> שלום</text></g>
+  <g transform="translate(0 0)"><text x="10 60" y="295" textLength="150">שלום ab</text></g>
+  <g transform="translate(200 0)"><text x="185" y="295" direction="rtl" textLength="150" lengthAdjust="spacingAndGlyphs">ab مرحبا cd</text></g>
+  <g transform="translate(400 0)"><path id="p35" d="M10 295q80 -14 170 0" fill="none"/><text direction="rtl"><textPath href="#p35" startOffset="150">שלום ab</textPath></text></g>
+  <g transform="translate(0 0)"><path id="p36" d="M10 320q80 -14 170 0" fill="none"/><text text-anchor="middle"><textPath href="#p36" startOffset="50%">ab مرحبا שלום</textPath></text></g>
+  <g transform="translate(200 0)"><path id="p37" d="M10 320q80 -14 170 0" fill="none"/><text textLength="160"><textPath href="#p37">שלום ab</textPath></text></g>
+  <g transform="translate(400 0)"><text x="10" y="320">ab <tspan unicode-bidi="isolate-override" direction="rtl" fill="#0969da">cd 1</tspan> 2 <tspan unicode-bidi="plaintext" fill="#cf222e">שלום 3</tspan> 4</text></g>
+  <g transform="translate(0 0)"><text x="10" y="345">שלום <tspan direction="rtl" unicode-bidi="embed" fill="#0969da">ab <tspan unicode-bidi="isolate" direction="ltr" fill="#cf222e">1 עולם 2</tspan></tspan></text></g>
+  <g transform="translate(200 0)"><text x="90" y="345" direction="rtl">ab שלום<tspan x="185">עולם 12</tspan></text></g>
+  <g transform="translate(400 0)"><text x="100" y="345" unicode-bidi="bidi-override">שלום<tspan x="10">עולם 12</tspan></text></g>
+  <g transform="translate(0 0)"><text x="185" y="370" unicode-bidi="bidi-override" direction="rtl">ab שלום<tspan x="90" fill="#0969da">cd 12</tspan></text></g>
+  <g transform="translate(200 0)"><text x="10" y="370" style="direction:rtl;unicode-bidi:bidi-override;text-anchor:end">ab שלום!</text></g>
+  <g transform="translate(400 0)"><g direction="rtl"><text x="185" y="370">مرحبا ab!</text></g></g>
+  <g transform="translate(0 0)"><text transform="translate(10 395) scale(1.25)">مر<tspan fill="#cf222e">حب</tspan>ا <tspan font-weight="700">بالعالم</tspan></text></g>
+  <g transform="translate(200 0)"><text x="10" y="395" font-size="14">سلام <tspan font-size="20">سلام</tspan> 3.5% (שלום)</text></g>
+  <g transform="translate(400 0)"><text x="185" y="395" direction="rtl" letter-spacing="3">שלום ab, 12</text></g>
+  <g transform="translate(0 0)"><text x="185" y="420" direction="rtl">שלום <tspan text-anchor="middle" x="60">مرحبا ab</tspan></text></g>
+  <g transform="translate(200 0)"><text x="10" y="420">שלום <tspan opacity=".5" fill="#cf222e">עולם ab</tspan> cd 😀 שלום</text></g>
+  <g transform="translate(400 0)"><text x="185" y="420" direction="rtl" dx="0 0 -9" dy="0 4 -4">שלום 12 ab</text></g>
+  <g transform="translate(0 0)"><text transform="translate(10 445) rotate(-2)">שלום 7 مرحبا</text></g>
+  <g transform="translate(200 0)"><text x="10" y="445">ש<tspan fill="#cf222e">ָׁ</tspan>לום ab</text></g>
+  <g transform="translate(400 0)"><text x="10" y="445" textLength="100" letter-spacing="2">مرحبا שלום</text></g>
+  <g transform="translate(0 0)"><foreignObject x="10" y="453" width="175" height="24"><div xmlns="http://www.w3.org/1999/xhtml">ab שלום cd</div></foreignObject></g>
+  <g transform="translate(200 0)"><foreignObject x="10" y="453" width="175" height="24" direction="rtl"><div xmlns="http://www.w3.org/1999/xhtml">ab שלום cd</div></foreignObject></g>
+</svg>

@@ -338,6 +338,24 @@
      "sameComputedStyles": false
     }
    }
+  },
+  {
+   "name": "team-mention",
+   "source": "the POST /markdown answer (mode gfm) for a team of my own organization, with other names",
+   "captured": "2026-12-29, in the body of https://github.com/stickerdaniel/sosie-canary/issues/16#issuecomment-7429798165",
+   "html": "<p dir=\"auto\">Please ask <a class=\"team-mention js-team-mention notranslate\" data-error-text=\"Failed to load team members\" data-id=\"1234567\" data-permission-text=\"Team members are private\" data-url=\"/orgs/octo-org/teams/octo-team/members\" data-hovercard-type=\"team\" data-hovercard-url=\"/orgs/octo-org/teams/octo-team/hovercard\" href=\"https://github.com/orgs/octo-org/teams/octo-team\">@octo-org/octo-team</a> for a review.</p>\n<blockquote>\n<p dir=\"auto\">Please ask <a class=\"team-mention js-team-mention notranslate\" data-error-text=\"Failed to load team members\" data-id=\"1234567\" data-permission-text=\"Team members are private\" data-url=\"/orgs/octo-org/teams/octo-team/members\" data-hovercard-type=\"team\" data-hovercard-url=\"/orgs/octo-org/teams/octo-team/hovercard\" href=\"https://github.com/orgs/octo-org/teams/octo-team\">@octo-org/octo-team</a> for a review.</p>\n</blockquote>",
+   "bare": "<p dir=\"auto\">Please ask <a class=\"user-mention notranslate\" href=\"https://github.com/orgs/octo-org/teams/octo-team\">@octo-org/octo-team</a> for a review.</p>\n<blockquote>\n<p dir=\"auto\">Please ask <a class=\"user-mention notranslate\" href=\"https://github.com/orgs/octo-org/teams/octo-team\">@octo-org/octo-team</a> for a review.</p>\n</blockquote>",
+   "bareIs": "the mention of a user with the same text",
+   "github": {
+    "light": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    },
+    "dark": {
+     "samePixels": true,
+     "sameComputedStyles": true
+    }
+   }
   }
  ]
 }

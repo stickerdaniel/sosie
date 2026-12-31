@@ -5,7 +5,7 @@
 use crate::color::Rgba;
 use crate::display::{DisplayList, GlyphPos, Item, Notdef, Radii};
 use crate::fonts::{
-    effective_size, is_default_ignorable, Around, FaceId, Family, FamilyList, Fonts, ScriptFace,
+    effective_size, is_default_ignorable, Around, FaceId, Family, FamilyList, Fonts, Run as FontRun,
 };
 use crate::{linebreak, script, shape};
 use std::ops::Range;
@@ -871,8 +871,24 @@ impl<'a> Para<'a> {
             }
             parts.push((from, w[1], from != w[0]));
         }
+        let ends_run = |i: usize| {
+            let (at, before) = (parts[i].0, parts[i - 1].0);
+            let (st, prev) = (&styles[span_of[at]], &styles[span_of[before]]);
+            scripts[at] != scripts[before]
+                || levels[at] != levels[before]
+                || span_of[at] != span_of[before]
+                    && ((st.primary, st.size, st.weight, st.italic)
+                        != (prev.primary, prev.size, prev.weight, prev.italic)
+                        || st.family != prev.family)
+        };
+        let stands_alone = |&(a, b, _): &(usize, usize, bool)| {
+            matches!(&text[a..b], "\t" | "\n" | "\r\n")
+                || crate::fonts::emoji_prefix(&text[a..b]).is_some()
+        };
+        let mut run_end = 0;
+        let mut run = FontRun::default();
         let mut g = Vec::new();
-        for (a, b, continues_grapheme) in parts {
+        for (i, &(a, b, continues_grapheme)) in parts.iter().enumerate() {
             let c = &text[a..b];
             if continues_grapheme {
                 fonts.want(c, &scripts[a..b]);
@@ -900,6 +916,11 @@ impl<'a> Para<'a> {
                 face: if space || tab || nl || cr || atom || separator {
                     st.primary
                 } else {
+                    if i >= run_end {
+                        let ends = |&k: &usize| ends_run(k) || stands_alone(&parts[k]);
+                        run_end = (i + 1..parts.len()).find(ends).unwrap_or(parts.len());
+                        run = fonts.run(&text[a..parts[run_end - 1].1]);
+                    }
                     fonts.select(
                         st.primary,
                         &st.family,
@@ -907,7 +928,7 @@ impl<'a> Para<'a> {
                         st.italic,
                         c,
                         Around {
-                            script: ScriptFace::family(scripts[a]),
+                            run,
                             previous: g.last().map_or(st.primary, |prev: &G| prev.face),
                         },
                     )

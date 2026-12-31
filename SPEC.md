@@ -92,6 +92,7 @@ Both are lossless and decode to the pixmap byte for byte, checked by `encoded_im
   `assets/dictionaries.lock.json` pins the four word lists; the CLI embeds them, and the site fetches them like a font pack before it draws.
   `crates/sosie-web/tests/thai-lao.json` holds the native PNG hashes of a Thai and a Lao paragraph that the WASM gate and the site demo test draw.
   A surface needs a script pack for a character that the core faces miss and the pack's face covers: the pack of the character's resolved script when it covers the character, else the first covering pack in the table's order, such as `₹` (U+20B9) next to Devanagari.
+  A run without a letter also needs the first covering pack, so `।` after bold Tamil needs the Bengali pack.
   `fonts::script_cover` lists each script face's characters beyond the core faces, generated from the fonts by `script_cover_lists_what_each_script_face_adds_to_the_core_faces` with `SOSIE_BLESS=1`.
   The CLI embeds the script packs, and the site fetches them before it draws.
 - A CSS family list keeps the names it knows and drops the rest.
@@ -124,10 +125,12 @@ Both are lossless and decode to the pixmap byte for byte, checked by `encoded_im
   An emoji or a digit with VS15 ends before the marks after it: the base has the face it has without the marks, and the marks have their own.
   A mark no face covers draws as a missing-glyph box of the text face, and the report counts it as missing.
   A change of face inside a grapheme never adds a line break opportunity.
-  Other clusters try the primary face, then the families the list names, then in the regular face the script face of the cluster's resolved script (Noto Sans Armenian, Bengali, Devanagari, Georgian, Khmer, Lao, Tamil or Thai).
-  After these, one system face stands for the cluster: the first that covers its fallback character, in the order Noto Sans, the 193 symbols of the core pack, Noto Sans CJK, Noto Sans Arabic, Noto Sans Hebrew, the eight script faces in alphabetical order, Noto Color Emoji, Liberation Mono, Noto Sans Symbols2 and Noto Sans Math.
-  The fallback character is the first character after the first with a script other than Common and Inherited, else the first.
-  If that face lacks a mark of the cluster and the resolved script is Han, Hiragana, Katakana, Hangul or Bopomofo, Noto Sans CJK comes next, so `1⃝` next to `漢` draws in it.
+  Other clusters try the primary face, then the families the list names.
+  After these, one system face stands for the cluster: the first that covers the letter of its run, in the order Noto Sans, the 193 symbols of the core pack, Noto Sans CJK, Noto Sans Arabic, Noto Sans Hebrew, the eight script faces in alphabetical order, Noto Color Emoji, Liberation Mono, Noto Sans Symbols2 and Noto Sans Math.
+  A run ends where the script, the direction, the family, the size, the weight, the slope or the letter spacing changes, at an emoji, and in an SVG at a character with an `x` or `y` of its own.
+  Its letter is the first character with a script other than Common and Inherited.
+  So a vowel mark after a space between two Arabic words draws in Noto Sans Arabic, and `1⃝` next to `漢` in Noto Sans CJK.
+  If the run has no letter or that face lacks a character of the cluster, the first system face that covers the first character of the cluster comes next.
   Else the primary face draws the whole cluster with missing-glyph boxes.
   `sans-serif` names only Noto Sans here.
   An unloaded pack is skipped.

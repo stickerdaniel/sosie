@@ -198,6 +198,12 @@ impl Default for Style {
 }
 
 impl Style {
+    pub fn has_font_of(&self, other: &Style) -> bool {
+        (self.size, self.weight, self.italic, self.spacing)
+            == (other.size, other.weight, other.italic, other.spacing)
+            && self.names == other.names
+    }
+
     pub fn cascade<'v>(&self, value: impl Fn(&str) -> Option<&'v str>) -> Style {
         let mut s = self.clone();
         if let Some(c) = value("color").and_then(color::css) {

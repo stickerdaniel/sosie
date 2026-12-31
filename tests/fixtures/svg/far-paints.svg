@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" fill="#cf222e" color="#8250df">
+  <linearGradient id="g"><stop stop-color="#0969da"/><stop offset="1" stop-color="#54aeff"/></linearGradient>
+  <style>#s36{fill:url(https://example.com/p.svg#g) #1a7f37}#s37{fill:url(https://example.com/p.svg#g)}#s38{fill:url(p.svg#g) #1a7f37}#s39{fill:url(p.svg#g)}#s40{fill:url(x y) #1a7f37}#s41{fill:url(#g h) #1a7f37}</style>
+  <rect x="4" y="4" width="12" height="12" fill="url(https://example.com/p.svg#g) #1a7f37"/>
+  <rect x="24" y="4" width="12" height="12" fill="url(https://example.com/p.svg#g)"/>
+  <rect x="44" y="4" width="12" height="12" fill="url(p.svg#g) #1a7f37"/>
+  <rect x="64" y="4" width="12" height="12" fill="url(p.svg#g)"/>
+  <rect x="84" y="4" width="12" height="12" fill="url(g) #1a7f37"/>
+  <rect x="104" y="4" width="12" height="12" fill="url(g)"/>
+  <rect x="124" y="4" width="12" height="12" fill="url('p.svg#g') #1a7f37"/>
+  <rect x="144" y="4" width="12" height="12" fill='url("a b.svg") #1a7f37'/>
+  <rect x="164" y="4" width="12" height="12" fill="url() #1a7f37"/>
+  <rect x="184" y="4" width="12" height="12" fill="url()"/>
+  <rect x="4" y="24" width="12" height="12" fill="url(p.svg#g) none"/>
+  <rect x="24" y="24" width="12" height="12" fill="url(p.svg#g) currentColor"/>
+  <rect x="44" y="24" width="12" height="12" fill="url(#gone) currentColor"/>
+  <rect x="64" y="24" width="12" height="12" fill="url(#gone) none"/>
+  <rect x="84" y="24" width="12" height="12" fill="url(x y) #1a7f37"/>
+  <rect x="104" y="24" width="12" height="12" fill="url(#g h) #1a7f37"/>
+  <rect x="124" y="24" width="12" height="12" fill="url(p.svg#g)#1a7f37"/>
+  <rect x="144" y="24" width="12" height="12" fill="url(p.svg#g) url(#g)"/>
+  <rect x="164" y="24" width="12" height="12" fill="url(p.svg#g) rgb(26 127 55)"/>
+  <rect x="184" y="24" width="12" height="12" fill="url(p.svg#g) zz"/>
+  <rect x="4" y="44" width="12" height="12" fill="url(data:,x) #1a7f37"/>
+  <rect x="24" y="44" width="12" height="12" fill="url(#g)"/>
+  <rect x="44" y="44" width="12" height="12" fill="URL(p.svg#g) #1a7f37"/>
+  <rect x="64" y="44" width="12" height="12" fill="url( p.svg#g ) #1a7f37"/>
+  <rect x="84" y="44" width="12" height="12" fill="NONE"/>
+  <rect x="104" y="44" width="12" height="12" fill="url('a)b.svg') #1a7f37"/>
+  <rect x="124" y="44" width="12" height="12" stroke-width="6" stroke="url(https://example.com/p.svg#g) #1a7f37"/>
+  <rect x="144" y="44" width="12" height="12" stroke-width="6" stroke="url(https://example.com/p.svg#g)"/>
+  <rect x="164" y="44" width="12" height="12" stroke-width="6" stroke="url(p.svg#g) #1a7f37"/>
+  <rect x="184" y="44" width="12" height="12" stroke-width="6" stroke="url(p.svg#g)"/>
+  <rect x="4" y="64" width="12" height="12" style="fill:url(https://example.com/p.svg#g) #1a7f37"/>
+  <rect x="24" y="64" width="12" height="12" style="fill:url(https://example.com/p.svg#g)"/>
+  <rect x="44" y="64" width="12" height="12" style="fill:url(p.svg#g) #1a7f37"/>
+  <rect x="64" y="64" width="12" height="12" style="fill:url(p.svg#g)"/>
+  <rect x="84" y="64" width="12" height="12" style="fill:url(p.svg#g) none"/>
+  <rect x="104" y="64" width="12" height="12" style="fill:url(p.svg#g) currentColor"/>
+  <rect x="124" y="64" width="12" height="12" id="s36"/>
+  <rect x="144" y="64" width="12" height="12" id="s37"/>
+  <rect x="164" y="64" width="12" height="12" id="s38"/>
+  <rect x="184" y="64" width="12" height="12" id="s39"/>
+  <rect x="4" y="84" width="12" height="12" id="s40"/>
+  <rect x="24" y="84" width="12" height="12" id="s41"/>
+  <text x="43" y="97" font-size="18" font-weight="700" font-family="sans-serif" fill="url(p.svg#g) #1a7f37">A</text>
+</svg>

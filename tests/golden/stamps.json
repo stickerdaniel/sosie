@@ -450,10 +450,12 @@
         "tests/fixtures/github/markdown/t07-table-quote.json": "ad2c3f6a0e320cc4936d62fdf2bd450805b69294b3ace28a96dfec04bae97d07",
         "tests/fixtures/github/media/043be512f49c67806411e15a6215cbf53c1f6c378f5f848174311913f59f91bf.webp": "043be512f49c67806411e15a6215cbf53c1f6c378f5f848174311913f59f91bf",
         "tests/fixtures/github/media/0c6b8616615afade534f212217e88d35f47b29233cb5713904c211e67441df0f.png": "0c6b8616615afade534f212217e88d35f47b29233cb5713904c211e67441df0f",
+        "tests/fixtures/github/media/0de8dac0b80c71e56228dbf69cc68551c659f53c20508875c6f56b998defd023.gif": "0de8dac0b80c71e56228dbf69cc68551c659f53c20508875c6f56b998defd023",
         "tests/fixtures/github/media/2e021cf517c7c24f0e94e7927d922d06edec4bd7ae859e8d84660a0f8d784d2b.gif": "2e021cf517c7c24f0e94e7927d922d06edec4bd7ae859e8d84660a0f8d784d2b",
         "tests/fixtures/github/media/2f3b2a07352d367f282dec854dace5d9ee7fc5c5aa8b87efe1148dbdb61df6ca.png": "2f3b2a07352d367f282dec854dace5d9ee7fc5c5aa8b87efe1148dbdb61df6ca",
         "tests/fixtures/github/media/303afb623c6abe404727c33531c874a91f2de459f628cb686ffda44e751aba72.jpg": "303afb623c6abe404727c33531c874a91f2de459f628cb686ffda44e751aba72",
         "tests/fixtures/github/media/45bebdb2ae403a054b2b9bc3f689f5db2d4e1047c85bfcbe8f556880813e7745.png": "45bebdb2ae403a054b2b9bc3f689f5db2d4e1047c85bfcbe8f556880813e7745",
+        "tests/fixtures/github/media/63dda9fc453f69a3549d73da613539cc15d857e288f83552c6b5e8e745cf967f.gif": "63dda9fc453f69a3549d73da613539cc15d857e288f83552c6b5e8e745cf967f",
         "tests/fixtures/github/media/b49017d0c2357892feb15e91ddf9a1d99b800e30f61f9d715f165b5290aa67b1.png": "b49017d0c2357892feb15e91ddf9a1d99b800e30f61f9d715f165b5290aa67b1",
         "tests/fixtures/github/media/bf200b2dc53a78cb1683b57b0fa9bce3834d97c33282fd174a5bb22a9bdc28e7.png": "bf200b2dc53a78cb1683b57b0fa9bce3834d97c33282fd174a5bb22a9bdc28e7",
         "tests/fixtures/github/media/c99f7efe6f3babb7552a6772e514452b678d3f82d9f49230e0940802e92817b5.png": "c99f7efe6f3babb7552a6772e514452b678d3f82d9f49230e0940802e92817b5"

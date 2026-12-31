@@ -1,10 +1,12 @@
 #![forbid(unsafe_code)]
 
 mod input;
+mod local;
 pub mod output;
 mod packs;
 pub mod table;
 
+use local::LocalImages;
 use output::{OutputError, Targets};
 use serde_json::json;
 use sosie_core::chart::NAME_WIDTH;
@@ -235,6 +237,11 @@ impl Parsed {
             .rev()
             .find(|(n, _)| *n == name)
             .map(|(_, v)| v)
+    }
+
+    fn all<'a>(&'a self, name: &'a str) -> impl Iterator<Item = &'a OsString> {
+        let given = self.values.iter().filter(move |(n, _)| *n == name);
+        given.map(|(_, value)| value)
     }
 
     fn default(&self, name: &str) -> &'static str {
@@ -804,7 +811,7 @@ enum Source {
     Spec(AnySpec),
     Link(Target),
     File(FileTarget),
-    FileDraft(FileDraft),
+    FileDraft(FileDraft, LocalImages),
 }
 
 fn read_source(p: &Parsed, stdin: &mut dyn Read) -> Result<(String, Source), Error> {
@@ -846,8 +853,9 @@ fn resolve_source(
             sosie_resolve::resolve_url_with_media(target, fetch, &NoCache, clock)
         }
         Source::File(target) => sosie_resolve::resolve_file(target, fetch, &NoCache, clock),
-        Source::FileDraft(draft) => {
-            sosie_resolve::resolve_file_draft(draft, fetch, &NoCache, clock)
+        Source::FileDraft(draft, images) => {
+            let on_disk = |path: &RepoPath| images.read(path);
+            sosie_resolve::resolve_file_draft(draft, &on_disk, fetch, &NoCache, clock)
         }
     }
 }
@@ -925,6 +933,9 @@ fn preview_command(
         .map_err(|e| limit(&e, p.command.name))?;
     let drafted = p.value("--repo").is_some();
     let in_file = p.value("--file").is_some();
+    if !in_file && p.value("--local-image").is_some() {
+        return Err(usage(Some(p.command), "--local-image", "needs --file"));
+    }
     if in_file && !drafted {
         return Err(usage(Some(p.command), "--file", "needs --repo"));
     }
@@ -936,8 +947,8 @@ fn preview_command(
         ));
     }
     let (name, source) = if in_file {
-        let (name, draft) = file_draft(p, stdin)?;
-        (name, Source::FileDraft(draft))
+        let (name, draft, images) = file_draft(p, stdin)?;
+        (name, Source::FileDraft(draft, images))
     } else if drafted {
         let (name, spec) = draft_spec(p, stdin)?;
         (name, Source::Spec(AnySpec::Comment(spec)))
@@ -958,7 +969,14 @@ fn preview_command(
             )
         }
     };
-    let drawn = resolve_source(&source, fetch, clock)
+    let resolved = resolve_source(&source, fetch, clock);
+    if let Source::FileDraft(_, images) = source {
+        let mut stderr = io::stderr().lock();
+        for note in images.notes() {
+            let _ = writeln!(stderr, "{note}");
+        }
+    }
+    let drawn = resolved
         .map_err(|e| match e {
             ResolveError::LoginRequired if drafted => input(
                 &name,
@@ -993,7 +1011,7 @@ fn draft_text(p: &Parsed, stdin: &mut dyn Read) -> Result<(String, String), Erro
     Ok((text, name))
 }
 
-fn file_draft(p: &Parsed, stdin: &mut dyn Read) -> Result<(String, FileDraft), Error> {
+fn file_draft(p: &Parsed, stdin: &mut dyn Read) -> Result<(String, FileDraft, LocalImages), Error> {
     let wrong = |name: &str, reason: &str| Err(usage(Some(p.command), name, reason));
     if let Some(flag) = comment_flag(p) {
         return wrong(flag, "draws a comment, and --file draws a file");
@@ -1017,7 +1035,12 @@ fn file_draft(p: &Parsed, stdin: &mut dyn Read) -> Result<(String, FileDraft), E
         reference,
         text,
     };
-    Ok((name, draft))
+    let input_path = &p.positionals[0];
+    let beside = (input_path != "-" && draft.reference.is_none()).then(|| Path::new(input_path));
+    let named: Vec<&Path> = p.all("--local-image").map(Path::new).collect();
+    let images = LocalImages::new(beside, &draft.repo, &named)
+        .map_err(|(path, reason)| input(path, reason))?;
+    Ok((name, draft, images))
 }
 
 fn draft_spec(p: &Parsed, stdin: &mut dyn Read) -> Result<(String, Spec), Error> {

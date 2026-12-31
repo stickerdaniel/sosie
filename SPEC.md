@@ -1243,6 +1243,26 @@ The API also refuses a request body over about 401 KiB, in which each line break
    The result has the limit of every other body, 1 MiB.
 3. Each image with a relative address follows step 3 above, from the ref, or from the default branch without one.
    An image that is not pushed there is `broken`.
+   An image that the caller has on the disk comes first and sends no request.
+
+`sosie-cli` reads those images (`local.rs`) and names each one on stderr as `local image`, with control and direction characters escaped.
+The author of a README can be a stranger, so the text alone opens no file:
+
+- **Root:** the first folder above `<input>` with a `.git`. `git rev-parse --show-toplevel` has to name the same folder, because the `core.worktree` of a repository can name any other one.
+- **Repository:** one remote of `git remote -v` is `--repo` on `github.com`.
+- **Index:** `git ls-files -z --cached --sparse` lists the path of the image, or a link above it, and also its real path after all links. The real path is below the root. A folder outside the sparse checkout stays one entry, so a tracked file in it needs `--local-image`.
+- **Git:** version 2.36 or later, because an older one lacks `ls-files --sparse`. Each call ends after 10 seconds or 64 MiB of output, and then no image comes from the disk. Neither bounds the memory of `git` itself, which the index of a crafted `.git` can fill.
+- **File:** a regular file of at most 10 MiB, the limit for every image. sosie checks this before it opens the file.
+
+`--local-image <path>` allows one more file and needs none of the first four rules.
+In a work tree the file stands for its own path there, elsewhere for each image whose path in the repository is the end of its own path.
+With `--ref` or a draft from stdin, only `--local-image` reads from the disk.
+
+Each `git` starts in that root, without the `GIT_` variables of the caller.
+`git ls-files` can start a program that the configuration of the repository names: the one in `core.fsmonitor`, and the transport of a remote when an object is missing.
+`core.fsmonitor=false` prevents the first, `GIT_NO_LAZY_FETCH=1` and `GIT_ALLOW_PROTOCOL=none` the second.
+An image on the disk that a rule refuses gives the warning `local-image` with the reason, and the request goes to GitHub as for any other image.
+Without `git`, only `--local-image` reads from the disk.
 
 The page of a file differs from the answer in six ways, and `from_markdown` applies them:
 

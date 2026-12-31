@@ -4098,7 +4098,8 @@ impl<'a> Engine<'a> {
                 if self.tree.attr(id, "href").is_some() {
                     c.color = self.pal.accent;
                 }
-                if self.tree.has_class(id, "user-mention") {
+                let mentions = ["user-mention", "team-mention"];
+                if mentions.iter().any(|class| self.tree.has_class(id, class)) {
                     c.color = self.pal.fg;
                     c.weight = rules::MENTION_WEIGHT;
                     c.ws = WhiteSpace::NoWrap;

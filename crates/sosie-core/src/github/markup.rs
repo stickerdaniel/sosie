@@ -1026,6 +1026,17 @@ const REGISTRY: &[Entry] = &[
             ("data-octo-click", Value::Exact(&["hovercard-link-click"])),
             ("data-octo-dimensions", Value::Exact(&["link_type:self"])),
         ]),
+    Entry::new("a.team-mention", Drawn, INLINE)
+        .classes(&["js-team-mention", "notranslate"])
+        .attrs(&[
+            ("href", Value::Url),
+            ("data-error-text", Value::Text),
+            ("data-hovercard-type", Value::Exact(&["team"])),
+            ("data-hovercard-url", Value::Url),
+            ("data-id", Value::Text),
+            ("data-permission-text", Value::Text),
+            ("data-url", Value::Url),
+        ]),
     Entry::new(REFERENCE, Drawn, INLINE),
     Entry::new("span.issue-shorthand", Drawn, &["a.issue-link"]),
     Entry::new("a.issue-link", Drawn, INLINE)

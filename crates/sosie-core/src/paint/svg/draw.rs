@@ -2274,16 +2274,16 @@ impl<'a> Renderer<'a> {
         let Some(path) = line.path(ctm) else {
             return Clip::hold(Region::default(), Vec::new(), self.budget);
         };
-        let frame = frame.and_then(whole_units);
+        let round = line.bounds().filter(|_| line.is_round());
+        let frame = frame.filter(|_| round.is_none()).and_then(whole_units);
         let area = canvas.limited(canvas.whole());
         let area = frame.map_or(area, |frame| canvas.framed(frame, ctm));
-        let round = line.bounds().filter(|_| line.is_round());
         if let Some(outer) = outer.filter(|o| round.is_some_and(|round| o.holds(round, ctm))) {
             let clip = area.path_clip(&path, rule, Some(outer), self.budget)?;
             return clip.within(Some(outer), self.budget);
         }
         let clip = area.path_clip(&path, rule, outer, self.budget)?;
-        match frame.filter(|_| round.is_none()) {
+        match frame {
             Some(frame) => canvas.boxed(clip, frame, ctm, outer, self.budget),
             None => clip.apart_in(outer, self.budget),
         }

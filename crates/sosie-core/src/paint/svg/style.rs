@@ -567,7 +567,7 @@ pub(super) fn font_parts(font: usize, out: &mut Vec<Decl>) -> Range<usize> {
     let important = out[font].important;
     let value = std::mem::take(&mut out[font].value);
     if let Some(Font::Parts(parts)) = font::read(&value) {
-        out.extend(parts.into_iter().filter_map(|(name, value)| {
+        out.extend(font::PARTS.iter().zip(parts).filter_map(|(name, value)| {
             property(name).map(|k| Decl {
                 important,
                 ..Decl::new(k, value.to_string())

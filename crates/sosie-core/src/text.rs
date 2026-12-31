@@ -178,6 +178,12 @@ impl Background {
         self.x0 = self.x0.min(next.x0);
         self.x1 = self.x1.max(next.x1);
     }
+
+    fn fitted_radii(&self) -> Radii {
+        let one_line = (self.radii.tl.x > 0.0) == (self.radii.tr.x > 0.0);
+        let width = (self.x1 - self.x0).floor();
+        self.radii.map(|r| if one_line { r } else { r.min(width) })
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -338,7 +344,7 @@ impl Line {
                 ascent: b.ascent,
                 descent: b.descent,
                 padding_y: b.padding_y,
-                radii: b.radii,
+                radii: b.fitted_radii(),
                 color: b.color,
             });
         }

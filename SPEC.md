@@ -655,6 +655,9 @@ The result holds the display list, a report (width, height, warnings, clipped li
   An animated image shows the moment 8.5 s after its start, and an SVG in an `image` its first, as in Chromium 141.
   An SVG in an `image` has the size of its box, or with `preserveAspectRatio="none"` its concrete object size in that box, and it is empty when a side of that size rounds to 0.
   The properties of `@keyframes` are `opacity`, `fill-opacity`, `stroke-dashoffset`, `font-size`, `fill` and `transform`, with every timing function except `linear()`.
+  A `}`, `{`, `;` or `/*` in parentheses, brackets, a string or a URL is a part of the value, and the end of the text closes everything that is open.
+  A backslash at the end of the text is an unknown character, so a value that ends in it is invalid.
+  `rules_and_declarations_end_where_they_do_in_chromium` compares 100 style sheets and `style` attributes of `rule-ends.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
   Rules in `@media (prefers-reduced-motion: no-preference)` apply.
   Rules in `@media (prefers-color-scheme: dark)` apply in the dark theme and those in `@media (prefers-color-scheme: light)` in the light theme, also in the `media` attribute of a `style` and in an SVG in an `image`, as `rules_for_a_color_scheme_are_those_of_chromium` checks.
   A condition may have the types `all`, `screen` and `print`, with `only`, `not`, `and`, `or` and commas.

@@ -1,3 +1,5 @@
+use super::syntax;
+
 const MAX_DEPTH: usize = 16;
 
 type Leaf<'l> = &'l dyn Fn(&str, &str) -> Option<bool>;
@@ -56,28 +58,12 @@ fn term<'s>(s: &'s str, depth: usize, leaf: Leaf) -> Option<(Option<bool>, &'s s
     if name.contains(|c: char| c.is_ascii_whitespace()) {
         return None;
     }
-    let (mut open, mut quote, mut end) = (0usize, None, None);
-    for (i, c) in inner.char_indices() {
-        match (quote, c) {
-            (Some(q), _) if q == c => quote = None,
-            (Some(_), _) => {}
-            (None, '"' | '\'') => quote = Some(c),
-            (None, '(') => open += 1,
-            (None, ')') if open == 0 => {
-                end = Some(i);
-                break;
-            }
-            (None, ')') => open -= 1,
-            _ => {}
-        }
-    }
-    let end = end?;
-    let held = &inner[..end];
+    let (held, after) = inner.split_at(syntax::until(inner, b")"));
     let held = match name.is_empty() && is_group(held.trim()) {
         true => test(held, JOINS, depth + 1, leaf),
         false => leaf(name, held.trim()),
     };
-    Some((held, inner[end + 1..].trim_start()))
+    Some((held, after.strip_prefix(')')?.trim_start()))
 }
 
 fn is_group(inner: &str) -> bool {

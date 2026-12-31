@@ -1,4 +1,4 @@
-use super::style;
+use super::{style, syntax};
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -81,8 +81,8 @@ pub(super) fn valid(value: &str) -> bool {
     })
 }
 
-pub(super) fn declared(css: &str) -> impl Iterator<Item = (&str, &str, bool)> {
-    let pairs = css.split(';').filter_map(|d| d.split_once(':'));
+pub(super) fn declared(css: &str, nested: bool) -> impl Iterator<Item = (&str, &str, bool)> {
+    let pairs = syntax::items(css, nested).filter_map(|d| d.split_once(':'));
     pairs.filter_map(|(name, value)| {
         let (name, (value, important)) = (name.trim(), style::importance(value));
         is_name(name).then_some((name, value, important))

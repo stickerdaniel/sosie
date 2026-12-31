@@ -260,6 +260,11 @@ fn rules_for_a_color_scheme_are_those_of_chromium() {
 }
 
 #[test]
+fn a_pair_of_colors_shows_the_one_that_chromium_takes() {
+    every_channel_is_within(1, "color-pairs");
+}
+
+#[test]
 fn important_declarations_win_as_in_chromium() {
     every_channel_is_within(1, "important");
 }
@@ -854,7 +859,7 @@ fn a_color_sosie_cannot_read_adds_a_warning() {
             vec!["svg[fill]"],
         ),
         (
-            r##"<path d="M0 10H20" stroke-width="20" style="stroke:#1a7f37;stroke:light-dark(red, blue)"/>"##.to_string(),
+            r##"<path d="M0 10H20" stroke-width="20" style="stroke:#1a7f37;stroke:contrast-color(red)"/>"##.to_string(),
             vec!["svg[stroke]"],
         ),
         (
@@ -1175,6 +1180,10 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (r#"<clipPath id="c"><rect width="9" height="9" style="clip-path: circle(4px)"/></clipPath><rect width="9" height="9" clip-path="url(#c)"/>"#.to_string(), vec!["svg[clip-path]"]),
         (r#"<clipPath id="c" style="clip-path: circle(4px)"><rect width="9" height="9"/></clipPath><rect width="9" height="9" clip-path="url(#c)"/>"#.to_string(), vec!["svg[clip-path]"]),
         (r##"<rect id="r" width="9" height="9" style="clip-path: circle(4px)"/><clipPath id="c"><use href="#r"/></clipPath><path d="M0 0h9v9z" clip-path="url(#c)"/>"##.to_string(), vec!["svg[clip-path]"]),
+        (format!(r##"<defs><g id="a" style="fill:light-dark(red,blue)">{rect}</g></defs><g style="color-scheme:dark"><use href="#a"/></g>"##), vec!["svg[color-scheme]"]),
+        (format!(r##"<defs><g id="a" style="fill:light-dark(red,blue)">{rect}</g></defs><g style="color-scheme:light"><g style="color-scheme:normal"><use href="#a"/></g></g>"##), vec![]),
+        (r#"<rect width="9" height="9" style="fill:light-dark(red,Canvas)"/>"#.to_string(), vec![]),
+        (r#"<rect width="9" height="9" style="color-scheme:dark;fill:light-dark(red,Canvas)"/>"#.to_string(), vec!["svg[fill]"]),
         (r#"<image width="20" height="20" href="data:image/png;base64,AAAA"/>"#.to_string(), vec!["svg[image]"]),
         (r#"<image width="20" height="20" href="a.png"/>"#.to_string(), vec![]),
         (r#"<text y="15" word-spacing="2">word</text>"#.to_string(), vec!["svg[word-spacing]"]),

@@ -1,7 +1,7 @@
 use super::color::{self, Read};
 use super::font::{self, Font};
 use super::length::{self, Scale};
-use super::scheme::Scheme;
+use super::scheme::{self, Scheme, Tone};
 use super::selector::{self, Above, Selector};
 use super::transform::{self, Length, Matrix, Unusable};
 use super::unread::{self, Condition, UNREAD};
@@ -388,7 +388,7 @@ fn stroke_first(v: &str) -> Option<bool> {
     (known > 0 && known == names.len()).then_some(first)
 }
 
-const PROPERTIES: [&str; 68] = [
+const PROPERTIES: [&str; 69] = [
     "alignment-baseline",
     "animation",
     "animation-composition",
@@ -406,6 +406,7 @@ const PROPERTIES: [&str; 68] = [
     "clip-rule",
     "color",
     "color-interpolation-filters",
+    "color-scheme",
     "cx",
     "cy",
     "direction",
@@ -526,7 +527,7 @@ pub(super) fn presentation(name: &str) -> Option<u8> {
     let sheet = ["animation", "offset", "transform"];
     let sheet = sheet.iter().any(|group| name.starts_with(group));
     let sheet = sheet || SIDES.contains(&name);
-    let sheet = sheet || matches!(name, "background-color" | "line-height");
+    let sheet = sheet || matches!(name, "background-color" | "color-scheme" | "line-height");
     let read = PROPERTIES.contains(&name) && !sheet;
     property(name).filter(|_| read)
 }
@@ -594,10 +595,12 @@ pub(super) fn declarations<'a>(
         };
         let value = match (name(k), value) {
             ("stroke", "initial") => "none",
-            ("color" | "fill" | "stop-color", "initial") => "black",
+            ("color", "initial") => FIRST_COLOR,
+            ("color-scheme", _) => Tone::read(value).map_or(value, |tone| tone.name()),
+            ("fill" | "stop-color", "initial") => "black",
             _ => value,
         };
-        let open = vars::has(value);
+        let open = vars::varies(value);
         let support = match name(k) {
             "font" if !open && font::read(value).is_none() => Support::Invalid,
             name => support(name, value, origin),
@@ -955,6 +958,7 @@ fn plain(s: &str) -> Option<Paint> {
 }
 
 pub(super) const COLORS: [&str; 5] = ["background-color", "color", "fill", "stop-color", "stroke"];
+pub(super) const FIRST_COLOR: &str = "light-dark(black, white)";
 const PAINTS: [&str; 3] = ["context-fill", "context-stroke", "none"];
 const KEYWORDS: [&str; 5] = ["currentcolor", "inherit", "revert", "revert-layer", "unset"];
 
@@ -979,6 +983,21 @@ fn support(prop: &str, value: &str, origin: Origin) -> Support {
             Support::Drawn
         } else {
             Support::Invalid
+        };
+    }
+    if prop == "color-scheme" {
+        let mut keywords = KEYWORDS[1..].iter().chain(&["initial"]);
+        let keyword = keywords.any(|k| value.eq_ignore_ascii_case(k));
+        return match keyword || Tone::read(value).is_some() {
+            true => Support::Drawn,
+            false => Support::Invalid,
+        };
+    }
+    if scheme::varies(value) {
+        let whole = scheme::chosen(value, false).map(|own| support(prop, &own, origin));
+        return match whole.unwrap_or(Support::Invalid) {
+            Support::Invalid => Support::Invalid,
+            _ => Support::Drawn,
         };
     }
     let value = value.to_ascii_lowercase();

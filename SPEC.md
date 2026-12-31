@@ -703,7 +703,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   `var()` in a rule, a `style`, a presentation attribute or a keyframe has the value of the custom property at that element, else its fallback.
   A custom property in a cycle has no value, and a declaration with a `var()` without a value leaves the inherited or the initial value.
   The tests in `vars.rs` check 32 values of Chromium 141.
-  The custom properties of one SVG have 524,288 units: one for each byte of a value with `var()` and of a custom property that sosie reads, and one for each byte of a name at each element that declares it and at each one around an element where sosie looks it up.
+  The custom properties of one SVG have 524,288 units: one for each 8 bytes of a value with `light-dark()` at each element, one for each byte of a value with `var()` and of a custom property that sosie reads, and one for each byte of a name at each element that declares it and at each one around an element where sosie looks it up.
   Each unit is 64 units of the work budget.
   Past the limit, and for more than 64 values inside each other, the property keeps its value from around it and adds a warning such as `svg[fill]`.
   An animated image shows the moment 8.5 s after its start, and an SVG in an `image` its first, as in Chromium 141.
@@ -716,6 +716,13 @@ The result holds the display list, a report (width, height, warnings, clipped li
   `rules_and_declarations_end_where_they_do_in_chromium` compares 100 style sheets and `style` attributes of `rule-ends.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
   Rules in `@media (prefers-reduced-motion: no-preference)` apply.
   Rules in `@media (prefers-color-scheme: dark)` apply in the dark theme and those in `@media (prefers-color-scheme: light)` in the light theme, also in the `media` attribute of a `style` and in an SVG in an `image`, as `rules_for_a_color_scheme_are_those_of_chromium` checks.
+  `light-dark(a, b)` in a color is `b` where the `color-scheme` of its element is `dark`, or `light dark` in the dark theme, and `a` everywhere else, also without a `color-scheme`.
+  It counts in every color that sosie reads, in custom properties and inside another `light-dark()`, up to 16 deep, and one with an invalid color makes its declaration invalid.
+  In `@keyframes`, `light dark` always takes `a`, as in Chromium 141.
+  A `color-scheme` holds for the elements inside, and an SVG in an `image` has the theme of the `color-scheme` there.
+  The first `color` is white where the scheme is dark.
+  A `use` in another `color-scheme` than its source adds the warning `svg[color-scheme]`.
+  `a_pair_of_colors_shows_the_one_that_chromium_takes` compares 99 images of `color-pairs.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 1 level.
   A condition may have the types `all`, `screen` and `print`, with `only`, `not`, `and`, `or` and commas.
   A condition that depends on another feature, such as `min-width`, adds the warning `svg[@media]`, and its rules have no effect.
   Rules in `@supports` apply when Chromium knows the declarations of the condition, with `not`, `and`, `or` and parentheses.
@@ -1535,7 +1542,7 @@ A review with the `APPROVE` or `REQUEST_CHANGES` event draws its summary line fr
 - README files
 - The frames after the first of an animated GIF
 - Videos: sosie fetches none and draws the panel around it as github.com does before the first data arrive, with the warning `missing-media`
-- In SVG images: markers, symbols, `foreignObject` with more than one line of text, scripts, `calc()` and other functions, colors from `color-mix()`, `light-dark()` or another color, system colors, `color()` in other spaces, the animations named above, filters other than a lone `feGaussianBlur` and the two chains above, selectors with an attribute or a pseudo-class other than `:root`, at-rules, embedded fonts in WOFF 2, emoji with an em square of more than 3,200 device px on a side, and the CSS properties in `UNREAD` of `unread.rs`, such as `word-spacing`.
+- In SVG images: markers, symbols, `foreignObject` with more than one line of text, scripts, `calc()` and other functions, colors from `color-mix()` or another color, system colors, `color()` in other spaces, the animations named above, filters other than a lone `feGaussianBlur` and the two chains above, selectors with an attribute or a pseudo-class other than `:root`, at-rules, embedded fonts in WOFF 2, emoji with an em square of more than 3,200 device px on a side, and the CSS properties in `UNREAD` of `unread.rs`, such as `word-spacing`.
   When such a part changes the image in Chromium 141, the image adds `unsupported-element` with its name, such as `svg[foreignObject]`, `svg[word-spacing]` or `svg[@font-face]`.
 - Right-to-left block layout: list markers, indents and quote borders stay on the left, and the render warns `rtl-unsupported`
 - Characters no pinned font covers: the render reports `glyph-missing` for visible `.notdef` ink, with the exceptions under [Fonts](#fonts)

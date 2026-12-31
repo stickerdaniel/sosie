@@ -9,6 +9,7 @@ use super::combine;
 use super::length::{self, Scale};
 use super::outline::Outline;
 use super::picture::Place;
+use super::scheme::Scheme;
 use super::sight::Sight;
 use super::style::{self, Overflow, Paint, Style};
 use super::text::{self, Laid, Letters};
@@ -2441,9 +2442,17 @@ impl<'a> Renderer<'a> {
                 self.budget.release(capacity);
                 return Ok(());
             }
-            found = self.embedded(&bytes, frame, par, space, canvas, clip)?;
+            let scheme = self.svg.scheme_at(id);
+            found = self.embedded((&bytes, &scheme), frame, par, space, canvas, clip)?;
             if found == Found::Broken && !par.trim_start().starts_with("none") {
-                self.embedded(BROKEN_IMAGE, frame, par, space, canvas, clip)?;
+                self.embedded(
+                    (BROKEN_IMAGE, &Rc::default()),
+                    frame,
+                    par,
+                    space,
+                    canvas,
+                    clip,
+                )?;
             }
         }
         if found != Found::Drawn && in_url(href).is_some() {
@@ -2514,7 +2523,7 @@ impl<'a> Renderer<'a> {
 
     fn embedded(
         &mut self,
-        bytes: &[u8],
+        (bytes, scheme): (&[u8], &Rc<Scheme>),
         [x, y, w, h]: [f32; 4],
         par: &str,
         space: Space,
@@ -2536,14 +2545,13 @@ impl<'a> Renderer<'a> {
             let weight = bytes.len() as u64;
             self.budget.spend(weight * super::BYTE_WORK)?;
             self.budget.hold(weight)?;
-            let mut inner =
-                match Svg::parse(bytes, &media, &mut self.budget.work, 0.0, &self.svg.scheme) {
-                    Ok(inner) => inner,
-                    Err(error) => {
-                        self.budget.release(weight);
-                        return Ok(Found::without(error));
-                    }
-                };
+            let mut inner = match Svg::parse(bytes, &media, &mut self.budget.work, 0.0, scheme) {
+                Ok(inner) => inner,
+                Err(error) => {
+                    self.budget.release(weight);
+                    return Ok(Found::without(error));
+                }
+            };
             let size = match par.trim_start().starts_with("none") {
                 true => inner.intrinsic().size_in((w, h)),
                 false => (w, h),

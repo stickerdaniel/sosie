@@ -1360,6 +1360,13 @@ pub(crate) fn css_length(v: &str) -> Option<Length> {
         .or_else(|| number("em").map(Length::Em))
 }
 
+pub(crate) fn player_width(v: &str) -> Option<Length> {
+    match v.bytes().all(|b| b.is_ascii_digit()) {
+        true => length(v),
+        false => css_length(v),
+    }
+}
+
 fn is_number(v: &str) -> bool {
     v.parse::<f32>().is_ok_and(f32::is_finite)
 }

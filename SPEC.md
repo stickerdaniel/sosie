@@ -591,6 +591,12 @@ The result holds the display list, a report (width, height, warnings, clipped li
   In a repository file, GitHub keeps `width` and `height` in the `style` of an `img`.
   A value in px or percent there replaces the attribute, and a percentage `height` counts as `auto`.
   Any other unit, such as `em`, draws the attribute and warns `unknown-element` with `img[style]`.
+  GitHub plays an image with `data-animated-image`, which its HTML has on each GIF outside a `picture`, in an `animated-image` element, an `inline-block`.
+  That player is as wide as the `width` attribute says, in digits, `px` or percent of the container, and as wide as the image without one, up to the container.
+  The image is as wide as the player, a percentage in its `style` is a share of the player, and the text after it starts at the end of the player.
+  In a table cell, a player with a `width` in px adds its width to the least width of the column.
+  `tests/fixtures/github/animated-images.json` holds github.com's boxes of such images in a file and a comment, which `animated_images_sit_where_github_plays_them` checks.
+  GitHub hides a GIF when its link holds a second element, such as a `br`, or when another element of the link is around it; sosie draws it.
   `align="top"` puts its top at the top of the line, `align="middle"` its middle on the baseline and `align="absmiddle"` its middle half an x-height above the baseline, as Blink maps them to `vertical-align`.
   `valign="top"` and `valign="middle"` on an image have the effect of `align="top"` and `align="absmiddle"`; a tall `top` image grows the line downward.
   `tests/fixtures/github/aligned-images.json` holds github.com's boxes of 49 such images in paragraphs, tables, headings, lists, quotes, links, bold text, `sup` and a summary, which `aligned_images_sit_where_github_draws_them` checks.

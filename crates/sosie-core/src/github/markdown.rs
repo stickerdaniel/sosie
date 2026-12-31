@@ -3005,7 +3005,7 @@ impl<'a> Engine<'a> {
         let mut planned: Vec<i64> = Vec::new();
         let images = nodes.iter().filter(|&&k| self.tree.name(k) == Some("img"));
         let (shrinking, rigid): (Vec<NodeId>, Vec<NodeId>) =
-            images.partition(|&&k| self.shrinks(k));
+            images.partition(|&&k| self.shrinks(k) && !self.is_rigid(k));
         if !shrinking.is_empty() {
             let plan = |cells: Vec<Vec<Column>>| table_columns(&grid, &cells, avail - outer);
             planned = plan(self.cell_widths(&source, parent, CellPass::Headers, frame)?);
@@ -4943,6 +4943,63 @@ impl<'a> Engine<'a> {
     }
 
     fn image_size(&self, id: NodeId, avail: f32, natural: Intrinsic, em: f32) -> (f32, f32) {
+        let placed = self.image_box(id, avail, natural, em, Align::Left);
+        (placed.width, placed.height)
+    }
+
+    fn image_box(
+        &self,
+        id: NodeId,
+        avail: f32,
+        natural: Intrinsic,
+        em: f32,
+        align: Align,
+    ) -> InlineBox {
+        let Some(player) = self.player(id) else {
+            let (width, height) = self.sized(id, self.dimension(id, "width"), avail, natural, em);
+            return InlineBox {
+                width,
+                height,
+                ..InlineBox::default()
+            };
+        };
+        let style = self
+            .styled(id, "width")
+            .and_then(|v| markup::css_length(&v));
+        let room = match player {
+            Some(Length::Px(v)) => floor64(v * self.scale),
+            Some(Length::Percent(v)) if avail.is_finite() => floor64(avail * v / 100.0),
+            _ => {
+                let own = style.filter(|width| !matches!(width, Length::Percent(_)));
+                self.sized(id, own, f32::INFINITY, natural, em).0
+            }
+        };
+        let room = room.min(avail);
+        let share = style.unwrap_or(Length::Percent(100.0));
+        let (width, height) = self.sized(id, Some(share), room, natural, em);
+        let beside = (room - width).max(0.0);
+        let margin_left = match align {
+            Align::Left => 0.0,
+            Align::Center => floor64(beside / 2.0),
+            Align::Right => beside,
+        };
+        InlineBox {
+            width,
+            height,
+            margin_left,
+            margin_right: beside - margin_left,
+            ..InlineBox::default()
+        }
+    }
+
+    fn sized(
+        &self,
+        id: NodeId,
+        width: Option<Length>,
+        avail: f32,
+        natural: Intrinsic,
+        em: f32,
+    ) -> (f32, f32) {
         let style = markup::declarations(self.tree.attr(id, "style").unwrap_or_default());
         let decl = |prop: &str| {
             style
@@ -4963,7 +5020,7 @@ impl<'a> Engine<'a> {
         };
         let wide = |h: f32| ratio.map_or(own(nw), |(across, down)| share(h, across, down));
         let tall = |w: f32| ratio.map_or(own(nh), |(across, down)| share(w, down, across));
-        let width = match self.dimension(id, "width") {
+        let width = match width {
             Some(Length::Px(v)) => Some(floor64(v * self.scale)),
             Some(Length::Percent(v)) if avail.is_finite() => Some(floor64(avail * v / 100.0)),
             Some(Length::Em(v)) => Some(floor64(v * em)),
@@ -4998,15 +5055,32 @@ impl<'a> Engine<'a> {
     }
 
     fn dimension(&self, id: NodeId, name: &str) -> Option<Length> {
-        let style = markup::declarations(self.tree.attr(id, "style").unwrap_or_default());
-        match style.iter().find(|(prop, _)| prop == name) {
-            Some((_, value)) => markup::css_length(value),
+        match self.styled(id, name) {
+            Some(value) => markup::css_length(&value),
             None => self.tree.attr(id, name).and_then(markup::length),
         }
     }
 
+    fn styled(&self, id: NodeId, name: &str) -> Option<String> {
+        let style = markup::declarations(self.tree.attr(id, "style").unwrap_or_default());
+        let mut named = style.into_iter().filter(|(prop, _)| prop == name);
+        named.next().map(|(_, value)| value)
+    }
+
+    fn player(&self, img: NodeId) -> Option<Option<Length>> {
+        self.tree.attr(img, "data-animated-image")?;
+        Some(self.tree.attr(img, "width").and_then(markup::player_width))
+    }
+
+    fn is_rigid(&self, img: NodeId) -> bool {
+        matches!(self.player(img), Some(Some(Length::Px(_))))
+    }
+
     fn is_share(&self, img: NodeId) -> bool {
-        matches!(self.dimension(img, "width"), Some(Length::Percent(_)))
+        let width = self
+            .player(img)
+            .unwrap_or_else(|| self.dimension(img, "width"));
+        matches!(width, Some(Length::Percent(_)))
     }
 
     fn shrinks(&self, img: NodeId) -> bool {
@@ -5211,7 +5285,7 @@ impl<'a> Engine<'a> {
         }
     }
 
-    fn sized(&self, para: &mut Para, (width, height): (f32, f32), cell: Option<CellPicture>) {
+    fn reserve(&self, para: &mut Para, room: InlineBox, cell: Option<CellPicture>) {
         para.images.push(Picture {
             at: para.inlines.len(),
             bitmap: Arc::default(),
@@ -5219,11 +5293,7 @@ impl<'a> Engine<'a> {
             frame: Frame::default(),
             cell,
         });
-        para.inlines.push(Inline::Box(InlineBox {
-            width,
-            height,
-            ..InlineBox::default()
-        }));
+        para.inlines.push(Inline::Box(room));
     }
 
     fn resolution(
@@ -5351,15 +5421,20 @@ impl<'a> Engine<'a> {
             Err(Failed::Absent) => return Shown::Absent,
         };
         let natural = found.intrinsic();
-        let in_cell = ctx.cell.is_some() && self.shrinks(id);
-        let avail = if in_cell { f32::INFINITY } else { ctx.avail };
+        let capped = ctx.cell.is_some() && self.shrinks(id);
+        let avail = if capped { f32::INFINITY } else { ctx.avail };
         let emoji = self.tree.has_class(id, "emoji");
-        let (w, h) = if emoji {
-            (floor64(ctx.size), floor64(ctx.size))
+        let room = if emoji {
+            InlineBox {
+                width: floor64(ctx.size),
+                height: floor64(ctx.size),
+                ..InlineBox::default()
+            }
         } else {
-            self.image_size(id, avail, natural, ctx.size)
+            self.image_box(id, avail, natural, ctx.size, ctx.align)
         };
-        let cell = in_cell.then_some(CellPicture {
+        let (w, h) = (room.width, room.height);
+        let cell = (capped && !self.is_rigid(id)).then_some(CellPicture {
             id,
             natural,
             em: ctx.size,
@@ -5386,12 +5461,13 @@ impl<'a> Engine<'a> {
             para.inlines.push(Inline::Box(self.aligned(id, ctx)));
             return Shown::Drawn;
         }
-        if !(w * self.dpr <= MAX_ATOM_PX && h * self.dpr <= MAX_ATOM_PX) {
+        let across = room.margin_left + w + room.margin_right;
+        if !(across * self.dpr <= MAX_ATOM_PX && h * self.dpr <= MAX_ATOM_PX) {
             return Shown::Absent;
         }
         let size = match ctx.cell {
             Some(CellPass::Headers) => {
-                self.sized(para, (w, h), cell);
+                self.reserve(para, room, cell);
                 return Shown::Drawn;
             }
             Some(
@@ -5422,7 +5498,7 @@ impl<'a> Engine<'a> {
                     *reserved.bytes.decoding_mut(vector) += level.cost;
                     reserved.bytes.retained += retained;
                 }
-                self.sized(para, (w, h), cell);
+                self.reserve(para, room, cell);
                 return Shown::Drawn;
             }
             if reserved.pictures.remove(&at) {
@@ -5470,9 +5546,9 @@ impl<'a> Engine<'a> {
             cell,
         });
         para.inlines.push(Inline::Box(InlineBox {
-            width: w,
-            height: h,
-            ..placed
+            align: placed.align,
+            rise: placed.rise,
+            ..room
         }));
         para.deco.push(Deco {
             decorations: Decorations::default(),
@@ -5519,9 +5595,14 @@ impl<'a> Engine<'a> {
                 continue;
             };
             let share = width < UNBOUNDED && self.is_share(cell.id);
-            if cell.fill || share || b.width > width {
+            if cell.fill || share || b.margin_left + b.width + b.margin_right > width {
                 let avail = if cell.fill { fill } else { width };
-                (b.width, b.height) = self.image_size(cell.id, avail, cell.natural, cell.em);
+                let room = self.image_box(cell.id, avail, cell.natural, cell.em, ctx.align);
+                b = InlineBox {
+                    align: b.align,
+                    rise: b.rise,
+                    ..room
+                };
                 inlines.to_mut()[picture.at] = Inline::Box(b);
             }
         }

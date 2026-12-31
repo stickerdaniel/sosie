@@ -36,7 +36,8 @@ pub(crate) use svg::{
     is_svg, render as render_svg, Intrinsic, Outcome, Place, Svg, BYTE_WORK as SVG_BYTE_WORK,
     LOOK_SHARE as SVG_LOOK_SHARE,
 };
-use tiny_skia::{FillRule, Path};
+use curve::Figure;
+use tiny_skia::FillRule;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Pixmap {
@@ -471,10 +472,7 @@ impl Renderer<'_> {
         let Some(r) = self.region(&clip) else {
             return;
         };
-        let Some(cov) = coverage::mask_small(&clip, r.w, r.h, FillRule::Winding, r.left, r.top)
-        else {
-            return;
-        };
+        let cov = self.cover(&clip, FillRule::Winding, &r);
         let onto = [dev.x - r.left, dev.y - r.top, dev.w, dev.h];
         let picture = Upright::new(bitmap, onto, (r.w, r.h));
         let (xs, ys) = self.clip.visible(r.left as i64, r.w, r.top as i64, r.h);
@@ -577,7 +575,7 @@ impl Renderer<'_> {
         });
     }
 
-    fn region(&self, path: &Path) -> Option<Region> {
+    fn region(&self, path: &Figure) -> Option<Region> {
         let b = path.bounds();
         let visible = b.right() > 0.0
             && b.bottom() > 0.0
@@ -593,41 +591,37 @@ impl Renderer<'_> {
         (w > 0 && h > 0).then_some(Region { left, top, w, h })
     }
 
-    fn fill(&mut self, path: &Path, color: Rgba, rule: FillRule) {
+    fn fill(&mut self, path: &Figure, color: Rgba, rule: FillRule) {
         if color.a == 0 {
             return;
         }
         let Some(r) = self.region(path) else {
             return;
         };
-        let (left, top) = (r.left as i64, r.top as i64);
-        let (xs, ys) = self.clip.visible(left, r.w, top, r.h);
-        let width = self.pm.width as usize;
-        let (pixels, _) = self.pm.rgba.as_chunks_mut::<4>();
-        coverage::runs_small(path, r.w, r.h, rule, (r.left, r.top), |y, run, raw| {
-            let y = i64::from(y);
-            let from = xs.start.max(run.start as i64);
-            let to = xs.end.min(run.end as i64);
-            if from >= to || !ys.contains(&y) {
-                return;
-            }
-            let row = (top + y) as usize * width;
-            let run = &mut pixels[row + (left + from) as usize..row + (left + to) as usize];
-            if raw == 255 && color.a == 255 {
-                run.fill([color.r, color.g, color.b, 255]);
-                return;
-            }
-            let ink = FillInk::new(color, raw);
-            for px in run {
-                ink.over(px);
-            }
-        });
+        let cov = self.cover(path, rule, &r);
+        self.blit(
+            &cov,
+            (r.w, r.h),
+            (r.left as i64, r.top as i64),
+            |raw, px| FillInk::new(color, raw).over(px),
+        );
+    }
+
+    fn cover(&self, path: &Figure, rule: FillRule, r: &Region) -> Vec<u8> {
+        let area = walk::Area {
+            left: r.left as i64,
+            top: r.top as i64,
+            w: r.w,
+            h: r.h,
+        };
+        let sides = [0.0, 0.0, self.pm.width as f32, self.pm.height as f32];
+        walk::cover(path, rule, &area, sides, false, false).0
     }
 
     fn clipped_fill(
         &mut self,
-        path: &Path,
-        clip: &Path,
+        path: &Figure,
+        clip: &Figure,
         rule: FillRule,
         color: Rgba,
         share: impl Fn(f32, f32, u8) -> u8,
@@ -638,12 +632,8 @@ impl Renderer<'_> {
         let Some(r) = self.region(path) else {
             return;
         };
-        let (Some(mut cov), Some(clip)) = (
-            coverage::mask_small(path, r.w, r.h, rule, r.left, r.top),
-            coverage::mask_small(clip, r.w, r.h, FillRule::Winding, r.left, r.top),
-        ) else {
-            return;
-        };
+        let mut cov = self.cover(path, rule, &r);
+        let clip = self.cover(clip, FillRule::Winding, &r);
         for (i, (a, b)) in cov.iter_mut().zip(clip).enumerate() {
             let (x, y) = ((i as u32 % r.w) as f32, (i as u32 / r.w) as f32);
             let b = share(r.left + x, r.top + y, b);

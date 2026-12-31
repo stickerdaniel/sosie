@@ -30,11 +30,11 @@ enum Contour {
     Stroked,
 }
 
-pub(crate) fn path(shape: &Shape) -> Option<Path> {
+pub(super) fn path(shape: &Shape) -> Option<Figure> {
     contour(shape, Contour::Filled)
 }
 
-fn contour(shape: &Shape, kind: Contour) -> Option<Path> {
+fn contour(shape: &Shape, kind: Contour) -> Option<Figure> {
     let rect = shape.rect;
     if !rect.w.is_finite() || !rect.h.is_finite() || rect.w <= 0.0 || rect.h <= 0.0 {
         return None;
@@ -42,7 +42,7 @@ fn contour(shape: &Shape, kind: Contour) -> Option<Path> {
     round_rect(rect, scale_radii(rect.w, rect.h, shape.radii), kind)
 }
 
-pub(crate) fn ring(outer: &Shape, inner: &Shape) -> Option<Path> {
+pub(super) fn ring(outer: &Shape, inner: &Shape) -> Option<Figure> {
     let width = inner.rect.x - outer.rect.x;
     let Radii { tl, tr, br, bl } = outer.radii;
     let stroked = [tl, tr, br, bl]
@@ -54,11 +54,12 @@ pub(crate) fn ring(outer: &Shape, inner: &Shape) -> Option<Path> {
         Contour::Ring
     };
     let mut p = PathBuilder::new();
-    p.push_path(&contour(outer, kind)?);
+    let outer = contour(outer, kind)?;
+    p.push_path(&outer);
     if let Some(inner) = contour(inner, kind) {
         p.push_path(&inner);
     }
-    p.finish()
+    p.finish().map(Figure::from)
 }
 
 fn round(c: Corner) -> bool {
@@ -175,7 +176,7 @@ pub(crate) fn icon(d: &str, place: Transform, dpr: f32) -> Vec<Vec<[f32; 2]>> {
     out
 }
 
-pub(crate) fn polygons(polygons: &[Vec<[f32; 2]>], dpr: f32) -> Option<Path> {
+pub(super) fn polygons(polygons: &[Vec<[f32; 2]>], dpr: f32) -> Option<Figure> {
     let mut p = PathBuilder::new();
     for points in polygons.iter().filter(|points| points.len() >= 3) {
         let mut device = points.iter().map(|&[x, y]| (x * dpr, y * dpr));
@@ -186,14 +187,14 @@ pub(crate) fn polygons(polygons: &[Vec<[f32; 2]>], dpr: f32) -> Option<Path> {
         }
         p.close();
     }
-    curve::flatten(&p.finish()?.into())
+    p.finish().map(Figure::from)
 }
 
-pub(crate) fn rect_path(r: Rect) -> Option<Path> {
-    SkRect::from_xywh(r.x, r.y, r.w, r.h).map(PathBuilder::from_rect)
+pub(super) fn rect_path(r: Rect) -> Option<Figure> {
+    SkRect::from_xywh(r.x, r.y, r.w, r.h).map(|r| PathBuilder::from_rect(r).into())
 }
 
-fn round_rect(r: Rect, radii: Radii, kind: Contour) -> Option<Path> {
+fn round_rect(r: Rect, radii: Radii, kind: Contour) -> Option<Figure> {
     let radii = Radii {
         tl: square(radii.tl),
         tr: square(radii.tr),
@@ -226,5 +227,5 @@ fn round_rect(r: Rect, radii: Radii, kind: Contour) -> Option<Path> {
         }
     }
     p.close();
-    curve::flatten(&Figure::new(p.finish()?, kind == Contour::Filled))
+    Some(Figure::new(p.finish()?, kind == Contour::Filled))
 }

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="160" font-family="sans-serif"><defs><text id="t0" x="3" y="27" font-size="22">Sg1</text></defs>
+<clipPath id="p0"><text x="3" y="30" font-size="22">Sg1</text></clipPath>
+<svg x="0" y="0" width="80" height="40"><g transform="scale(1.1)"><path d="M-20 -20h160v120H-20z" fill="#0969da" clip-path="url(#p0)"/></g></svg>
+<g transform="scale(1.3)"><clipPath id="p1"><text x="3" y="27" font-size="22">Sg1</text></clipPath></g>
+<svg x="80" y="0" width="80" height="40"><path d="M-20 -20h160v120H-20z" fill="#0969da" clip-path="url(#p1)"/></svg>
+<g transform="scale(1.3)"><clipPath id="p2"><text x="3" y="29" font-size="22">Sg1</text></clipPath></g>
+<svg x="160" y="0" width="80" height="40"><g transform="scale(1.1)"><path d="M-20 -20h160v120H-20z" fill="#0969da" clip-path="url(#p2)"/></g></svg>
+<mask id="p3" maskUnits="userSpaceOnUse" x="-20" y="-20" width="160" height="120"><g fill="#fff"><text x="3" y="30" font-size="22">Sg1</text></g></mask>
+<svg x="240" y="0" width="80" height="40"><g transform="scale(1.1)"><path d="M-20 -20h160v120H-20z" fill="#0969da" mask="url(#p3)"/></g></svg>
+<g transform="scale(1.3)"><mask id="p4" maskUnits="userSpaceOnUse" x="-20" y="-20" width="160" height="120"><g fill="#fff"><text x="3" y="27" font-size="22">Sg1</text></g></mask></g>
+<svg x="320" y="0" width="80" height="40"><path d="M-20 -20h160v120H-20z" fill="#0969da" mask="url(#p4)"/></svg>
+<g transform="scale(1.3)"><mask id="p5" maskUnits="userSpaceOnUse" x="-20" y="-20" width="160" height="120"><g fill="#fff"><text x="3" y="29" font-size="22">Sg1</text></g></mask></g>
+<svg x="0" y="40" width="80" height="40"><g transform="scale(1.1)"><path d="M-20 -20h160v120H-20z" fill="#0969da" mask="url(#p5)"/></g></svg>
+<pattern id="p6" patternUnits="userSpaceOnUse" width="80" height="40"><g fill="#0969da"><text x="3" y="30" font-size="22">Sg1</text></g></pattern>
+<svg x="80" y="40" width="80" height="40"><g transform="scale(1.1)"><path d="M0 0h80v40H0z" fill="url(#p6)"/></g></svg>
+<g transform="scale(1.3)"><pattern id="p7" patternUnits="userSpaceOnUse" width="80" height="40"><g fill="#0969da"><text x="3" y="27" font-size="22">Sg1</text></g></pattern></g>
+<svg x="160" y="40" width="80" height="40"><path d="M0 0h80v40H0z" fill="url(#p7)"/></svg>
+<g transform="scale(1.3)"><pattern id="p8" patternUnits="userSpaceOnUse" width="80" height="40"><g fill="#0969da"><text x="3" y="29" font-size="22">Sg1</text></g></pattern></g>
+<svg x="240" y="40" width="80" height="40"><g transform="scale(1.1)"><path d="M0 0h80v40H0z" fill="url(#p8)"/></g></svg>
+<clipPath id="p9"><text x="3" y="27" font-size="22" transform="scale(1.3)">Sg1</text></clipPath>
+<svg x="320" y="40" width="80" height="40"><path d="M-20 -20h160v120H-20z" fill="#0969da" clip-path="url(#p9)"/></svg>
+<clipPath id="p10"><use href="#t0" y="3"/></clipPath>
+<svg x="0" y="80" width="80" height="40"><g transform="scale(1.1)"><path d="M-20 -20h160v120H-20z" fill="#0969da" clip-path="url(#p10)"/></g></svg>
+<g transform="scale(1.3) rotate(5)"><mask id="p11" maskUnits="userSpaceOnUse" x="-20" y="-20" width="160" height="120"><g fill="#fff"><text x="3" y="29" font-size="22">Sg1</text></g></mask></g>
+<svg x="80" y="80" width="80" height="40"><g transform="scale(1.1)"><path d="M-20 -20h160v120H-20z" fill="#0969da" mask="url(#p11)"/></g></svg>
+<svg width="78" height="39" viewBox="0 0 60 30"><mask id="p12" maskUnits="userSpaceOnUse" x="-20" y="-20" width="160" height="120"><g fill="#fff"><text x="3" y="27" font-size="22">Sg1</text></g></mask></svg>
+<svg x="160" y="80" width="80" height="40"><path d="M-20 -20h160v120H-20z" fill="#0969da" mask="url(#p12)"/></svg>
+<g transform="scale(1.3)"><clipPath id="cp13"><text x="3" y="29" font-size="22">Sg1</text></clipPath></g><mask id="p13" maskUnits="userSpaceOnUse" x="-20" y="-20" width="160" height="120"><path d="M0 0h80v40H0z" fill="#fff" clip-path="url(#cp13)"/></mask>
+<svg x="240" y="80" width="80" height="40"><g transform="scale(1.1)"><path d="M-20 -20h160v120H-20z" fill="#0969da" mask="url(#p13)"/></g></svg>
+<defs transform="scale(1.3)"><mask id="p14" maskUnits="userSpaceOnUse" x="-20" y="-20" width="160" height="120"><g fill="#fff"><text x="3" y="29" font-size="22">Sg1</text></g></mask></defs>
+<svg x="320" y="80" width="80" height="40"><g transform="scale(1.1)"><path d="M-20 -20h160v120H-20z" fill="#0969da" mask="url(#p14)"/></g></svg>
+<pattern id="p15" patternUnits="userSpaceOnUse" width="80" height="40" patternTransform="scale(1.05)"><g fill="#0969da"><text x="3" y="29" font-size="22">Sg1</text></g></pattern>
+<svg x="0" y="120" width="80" height="40"><g transform="scale(1.1)"><path d="M0 0h80v40H0z" fill="url(#p15)"/></g></svg>
+<clipPath id="p16" transform="scale(1.05)"><text x="3" y="29" font-size="22">Sg1</text></clipPath>
+<svg x="80" y="120" width="80" height="40"><g transform="scale(1.1)"><path d="M-20 -20h160v120H-20z" fill="#0969da" clip-path="url(#p16)"/></g></svg>
+</svg>

@@ -512,6 +512,7 @@ const MISSING: Expect = Expect::Fallback(WarningCode::MissingMedia);
 const TIME: Expect = Expect::Conditional(WarningCode::UnsupportedElement);
 const PX: &str = "<px>";
 const PERCENT: &str = "<percent>";
+const EM: &str = "<em>";
 const RATIO: &str = "<ratio>";
 const TEXT_ALIGN: (&str, Value) = ("align", Value::Word(&["left", "center", "right", "middle"]));
 const COLOR: &str = "<color>";
@@ -532,8 +533,8 @@ const IMAGE: &[(&str, Value)] = &[
         "style",
         Value::Style(&[
             ("max-width", &["100%"]),
-            ("width", &[PX, PERCENT]),
-            ("height", &["auto", PX, PERCENT]),
+            ("width", &[PX, PERCENT, EM]),
+            ("height", &["auto", PX, PERCENT, EM]),
             ("max-height", &[PX]),
             ("aspect-ratio", &[RATIO]),
             ("background-color", &["var(--bgcolor-muted)"]),
@@ -1313,6 +1314,7 @@ pub(crate) fn css_length(v: &str) -> Option<Length> {
     };
     let px = number("px").map(Length::Px);
     px.or_else(|| number("%").map(Length::Percent))
+        .or_else(|| number("em").map(Length::Em))
 }
 
 fn is_number(v: &str) -> bool {
@@ -1325,6 +1327,10 @@ fn is_px(v: &str) -> bool {
 
 fn is_percent(v: &str) -> bool {
     matches!(css_length(v), Some(Length::Percent(_)))
+}
+
+fn is_em(v: &str) -> bool {
+    matches!(css_length(v), Some(Length::Em(_)))
 }
 
 pub(crate) fn ratio(v: &str) -> Option<(f64, f64)> {
@@ -1394,6 +1400,7 @@ fn project(value: Option<Value>, name: &str, raw: &str) -> String {
                         && (values.contains(&v)
                             || (values.contains(&PX) && is_px(v))
                             || (values.contains(&PERCENT) && is_percent(v))
+                            || (values.contains(&EM) && is_em(v))
                             || (values.contains(&RATIO) && ratio(v).is_some())
                             || (values.contains(&COLOR) && css_color(v).is_some())
                             || (values.contains(&NUMBER) && is_number(v)))
@@ -1413,6 +1420,8 @@ fn project(value: Option<Value>, name: &str, raw: &str) -> String {
                         format!("{p}:{PX}")
                     } else if is_percent(v) && v != "100%" {
                         format!("{p}:{PERCENT}")
+                    } else if is_em(v) {
+                        format!("{p}:{EM}")
                     } else if ratio(v).is_some() {
                         format!("{p}:{RATIO}")
                     } else if css_color(v).is_some() {
@@ -1440,6 +1449,7 @@ pub(crate) fn count(raw: &str) -> Option<usize> {
 pub(crate) enum Length {
     Px(f32),
     Percent(f32),
+    Em(f32),
 }
 
 pub(crate) fn length(raw: &str) -> Option<Length> {

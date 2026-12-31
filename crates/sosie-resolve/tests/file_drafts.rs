@@ -229,6 +229,30 @@ fn a_draft_names_what_the_page_draws_with_a_script_or_a_table() {
 }
 
 #[test]
+fn a_size_that_fits_two_images_is_named() {
+    let image =
+        |style: &str| format!(r#"<img src="https://example.com/a.png" alt="A" style="{style}">"#);
+    let answered = image("max-width: 100%;").repeat(2);
+    for (first, second, lost) in [
+        ("width: 2em", "width: 3em", true),
+        ("width: 2em", "width: 2em", false),
+    ] {
+        let text = format!("{}\n\nText {}\n", image(first), image(second));
+        let surface = resolve(&draft("a.md", None, &text), &answering(&answered)).unwrap();
+        let sized = surface
+            .body
+            .html
+            .matches("width: 2em; max-width: 100%;")
+            .count();
+        assert_eq!(sized, if lost { 0 } else { 2 });
+        assert_eq!(
+            warned(&surface),
+            unsupported(&["image size"][..usize::from(lost)])
+        );
+    }
+}
+
+#[test]
 fn a_bare_attachment_link_is_a_missing_video() {
     let video = "https://github.com/user-attachments/assets/b1f1b7e4-0000-4000-8000-000000000000";
     for (html, lost) in [

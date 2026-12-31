@@ -532,6 +532,16 @@ fn jpeg_profile(decoder: &JpegDecoder<Cursor<&[u8]>>) -> (Profile, u64) {
     }
 }
 
+pub(crate) fn may_have_pixels(bytes: &[u8]) -> bool {
+    let brand = bytes.get(4..12).unwrap_or_default();
+    let starts: [&[u8]; 3] = [b"BM", &[0, 0, 1, 0], &[0, 0, 2, 0]];
+    let png = bytes.starts_with(b"\x89PNG\r\n\x1a\n");
+    png && bytes.windows(4).any(|chunk| chunk == b"IDAT")
+        || brand == b"ftypavif"
+        || brand == b"ftypavis"
+        || starts.iter().any(|s| bytes.starts_with(s))
+}
+
 fn is_jpeg(bytes: &[u8]) -> bool {
     bytes.starts_with(&[0xff, 0xd8, 0xff])
 }

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="400" height="250">
+  <path d="M0 50h400M0 100h400M0 150h400M0 200h400" stroke="#1a7f37"/>
+  <g transform="translate(0 0)"><image x="5" y="5" width="40" height="40" href="data:image/png;base64,iVBORw0KGgo="/></g>
+  <g transform="translate(50 0)"><image x="5" y="10" width="40" height="24" href="data:image/png;base64,iVBORw0KGgo="/></g>
+  <g transform="translate(100 0)"><image x="10" y="5" width="24" height="40" href="data:image/png;base64,iVBORw0KGgo="/></g>
+  <g transform="translate(150 0)"><image x="5" y="5" width="40" height="24" href="data:image/png;base64,iVBORw0KGgo=" preserveAspectRatio="none"/></g>
+  <g transform="translate(200 0)"><image x="5" y="5" width="40" height="24" href="data:image/png;base64,iVBORw0KGgo=" preserveAspectRatio="xMinYMin slice"/></g>
+  <g transform="translate(250 0)"><image x="5" y="5" href="data:image/png;base64,iVBORw0KGgo="/></g>
+  <g transform="translate(300 0)"><image x="5" y="5" width="30" href="data:image/png;base64,iVBORw0KGgo="/></g>
+  <g transform="translate(350 0)"><image x="5" y="5" height="30" href="data:image/png;base64,iVBORw0KGgo="/></g>
+  <g transform="translate(0 50)"><image x="5" y="5" width="40" height="40" href="data:image/png;base64,"/></g>
+  <g transform="translate(50 50)"><image x="6" y="5" width="40" height="40" href="data:image/png;base64,!!!!"/></g>
+  <g transform="translate(100 50)"><image x="5" y="5" width="40" height="40" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQQ=="/></g>
+  <g transform="translate(150 50)"><image x="5" y="5" width="40" height="40" href="data:text/html,hello"/></g>
+  <g transform="translate(200 50)"><image x="5" y="5" width="40" height="40" href="data:,"/></g>
+  <g transform="translate(250 50)"><image x="5" y="5" width="40" height="40" href="https://example.com/a.png"/></g>
+  <g transform="translate(300 50)"><image x="5" y="5" width="40" height="40" href="a.png"/></g>
+  <g transform="translate(350 50)"><image x="5" y="5" width="40" height="40" href=""/></g>
+  <g transform="translate(0 100)"><image x="5" y="5" width="40" height="40" href="data:image/svg+xml,&lt;svg"/></g>
+  <g transform="translate(50 100)"><image x="6" y="5" width="40" height="40" href="data:image/png;base64,iVBORw0KGgo=" opacity=".5"/></g>
+  <g transform="translate(100 100)"><image x="5.4" y="5.3" width="33.3" height="33.3" href="data:image/png;base64,iVBORw0KGgo="/></g>
+  <g transform="translate(150 100)"><image x="0" y="0" width="30" height="30" transform="rotate(20) translate(12 0)" href="data:image/png;base64,iVBORw0KGgo="/></g>
+  <g transform="translate(200 100)"><image x="5" y="5" width="16" height="16" href="data:image/png;base64,iVBORw0KGgo="/></g>
+  <g transform="translate(250 100)"><image x="5" y="5" width="8" height="8" href="data:image/png;base64,iVBORw0KGgo="/></g>
+  <g transform="translate(300 100)"><image x="5" y="5" width="40" height="40" href="data:image/avif;base64,AAAA"/></g>
+  <g transform="translate(350 100)"><image x="5" y="5" width="40" height="40" xlink:href="data:image/png;base64,iVBORw0KGgo="/></g>
+  <g transform="translate(0 150)"><image x="5" y="5" width="40" height="40" href="DATA:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAKCAIAAAA7N+mxAAAAF0lEQVR4nGPkzLzFQC5gIlvnqOYRoxkALhIBYGtgGIkAAAAASUVORK5CYII="/></g>
+  <g transform="translate(50 150)"><image x="6" y="5" width="40" height="40" href="data:image/png,&lt;svg xmlns='http://www.w3.org/2000/svg' width='20' height='10'>&lt;path d='M0 0h20v10H0z' fill='%231a7f37'/>&lt;/svg>"/></g>
+  <g transform="translate(100 150)"><image x="5" y="5" width="40" height="40" href="data:image/svg+xml;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAKCAIAAAA7N+mxAAAAF0lEQVR4nGPkzLzFQC5gIlvnqOYRoxkALhIBYGtgGIkAAAAASUVORK5CYII="/></g>
+  <g transform="translate(150 150)"><image x="5" y="5" width="40" height="40" href="data:image/svg+xml,&lt;svg xmlns='http://www.w3.org/2000/svg' width='20' height='10'>&lt;path d='M0 0h20v10H0z' fill='%231a7f37'/>&amp;nbsp;&lt;/svg>"/></g>
+  <g transform="translate(200 150)"><image x="5" y="5" width="40" height="40" href="data:image/svg+xml,&lt;svg xmlns='http://www.w3.org/2000/svg' width='20' height='10'>&lt;path d='M0 0h20v10H0z' fill='%231a7f37'/>"/></g>
+  <g transform="translate(250 150)"><image x="5" y="5" width="40" height="40" href="data:image/svg+xml,&lt;svg width='20' height='10'>&lt;path d='M0 0h20v10H0z' fill='%231a7f37'/>&lt;/svg>"/></g>
+  <g transform="translate(300 150)"><image x="5" y="5" width="40" height="40" href="data:IMAGE/SVG+XML;charset=utf-8,&lt;svg xmlns='http://www.w3.org/2000/svg' width='20' height='10'>&lt;path d='M0 0h20v10H0z' fill='%231a7f37'/>&lt;/svg>"/></g>
+  <g transform="translate(350 150)"><image x="5" y="5" width="40" height="40" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMCIgaGVpZ2h0PSIxMCI+PHBhdGggZD0iTTAgMGgyMHYxMEgweiIgZmlsbD0iIzFhN2YzNyIvPjwvc3ZnPg=="/></g>
+  <g transform="translate(0 200)"><image x="5" y="5" width="40" height="40" href="data:image/webp;base64,iVBORw0KGgoAAAANSUhEUgAAABQAAAAKCAIAAAA7N+mxAAAAF0lEQVR4nGPkzLzFQC5gIlvnqOYRoxkALhIBYGtgGIkAAAAASUVORK5CYII="/></g>
+  <g transform="translate(50 200)"><image x="5" y="5" width="40" height="40" href="data:image/webp;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABsSFBcUERsXFhceHBsgKEIrKCUlKFE6PTBCYFVlZF9VXVtqeJmBanGQc1tdhbWGkJ6jq62rZ4C8ybqmx5moq6T/2wBDARweHigjKE4rK06kbl1upKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKT/wAARCAAKABQDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAT/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCMBVTwAH//2Q=="/></g>
+  <g transform="translate(100 200)"><image x="5" y="5" width="40" height="40" href="data:image/png;base64,UklGRh4AAABXRUJQVlA4TBEAAAAvE0ACAAfQtCZUu/+BiOh/AAA="/></g>
+  <g transform="translate(150 200)"><image x="5" y="5" width="40" height="40" href="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABsSFBcUERsXFhceHBsgKEIrKCUlKFE6PTBCYFVlZF9VXVtqeJmBanGQc1tdhbWGkJ6jq62rZ4C8ybqmx5moq6T/2wBDARweHigjKE4rK06kbl1upKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKT/wAARCAAKABQDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAT/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCMBVTwAH//2Q"/></g>
+</svg>

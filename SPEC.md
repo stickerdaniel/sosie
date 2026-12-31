@@ -173,7 +173,8 @@ Both are lossless and decode to the pixmap byte for byte, checked by `encoded_im
   Before rendering, the host registers every pack that `draw::packs_for` returns for the requested view.
 - A character that the family list lacks draws in the regular face of the first fallback face that has it, at every weight and in italic text.
   That holds for `►` in bold body text, drawn in Liberation Mono regular, and for `‽` in bold `code`, drawn in Noto Sans regular.
-  A color emoji stays as it is.
+  A color emoji has no bold form.
+  In italic text it leans like the other glyphs of a regular face, and a `g-emoji` stays upright, because GitHub gives it `font-style: normal !important`.
   sosie makes the other glyphs of a regular face bold and italic itself, as Chromium does.
   From weight 600 a glyph has an outline of `size × (1/24 to 1/32)` CSS px at 9 to 36 px with miter joins.
   In italic text it leans by 1/4 of its height.

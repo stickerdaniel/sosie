@@ -1,7 +1,7 @@
 use super::glyph::quantize;
 use super::images::{half, Bitmap};
 use super::sampler::{mix, mix_smooth, smooth, Axis};
-use crate::fonts::Face;
+use crate::fonts::{Face, Synthetic};
 use skrifa::bitmap::{BitmapData, BitmapStrikes};
 use skrifa::instance::Size;
 use skrifa::GlyphId;
@@ -113,11 +113,18 @@ impl Strike {
     }
 }
 
-pub(crate) fn sprite(face: &Face, glyph: u32, size_dev: f32, x: f32, y: f32) -> Option<Sprite> {
+pub(crate) fn sprite(
+    (face, style): (&Face, Synthetic),
+    glyph: u32,
+    size_dev: f32,
+    x: f32,
+    y: f32,
+) -> Option<Sprite> {
+    let lean = -style.slant() * size_dev;
     placed(
         face,
         glyph,
-        Transform::from_row(size_dev, 0.0, 0.0, size_dev, x, y),
+        Transform::from_row(size_dev, 0.0, lean, size_dev, x, y),
     )
 }
 
@@ -223,7 +230,7 @@ mod tests {
         with_emoji(|face| {
             let glyph = face.font_ref().charmap().map('\u{1f7e5}').unwrap().to_u32();
             for (size, x) in (14..60).flat_map(|size| [0.0, 0.25, 0.5, 0.75].map(|x| (size, x))) {
-                let s = sprite(face, glyph, size as f32, x, 0.0).unwrap();
+                let s = sprite((face, Synthetic::of(0)), glyph, size as f32, x, 0.0).unwrap();
                 let middle = |side: u32| side / 4..side - side / 4;
                 for (x, y) in middle(s.h).flat_map(|y| middle(s.w).map(move |x| (x, y))) {
                     let alpha = s.data[((y * s.w + x) * 4 + 3) as usize];
@@ -238,7 +245,7 @@ mod tests {
         with_emoji(|face| {
             let missing = 1_000_000..1_004_096u32;
             for glyph in missing.clone() {
-                assert!(sprite(face, glyph, 32.0, 0.0, 0.0).is_none());
+                assert!(sprite((face, Synthetic::of(0)), glyph, 32.0, 0.0, 0.0).is_none());
             }
             let cache = strikes().lock().unwrap_or_else(|e| e.into_inner());
             assert!(missing

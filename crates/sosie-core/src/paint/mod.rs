@@ -182,7 +182,7 @@ impl Clip {
 
     fn emoji_visible(
         self,
-        face: &crate::fonts::Face,
+        (face, style): (&crate::fonts::Face, Synthetic),
         size: f32,
         dpr: f32,
         (base_x, base_y): (f32, f32),
@@ -191,7 +191,7 @@ impl Clip {
     ) -> bool {
         let x = base_x + g.x * dpr;
         let y = base_y + g.y * dpr;
-        if let Some(s) = emoji::sprite(face, g.id, size * dpr, x, y) {
+        if let Some(s) = emoji::sprite((face, style), g.id, size * dpr, x, y) {
             let (xs, mut ys) = self.visible(s.left as i64, s.w, s.top as i64, s.h);
             return ys.any(|row| {
                 xs.clone()
@@ -218,7 +218,7 @@ impl Clip {
         color: Rgba,
     ) -> bool {
         if face.is_emoji() {
-            return self.emoji_visible(face, size, dpr, (base_x, base_y), g, advance);
+            return self.emoji_visible((face, style), size, dpr, (base_x, base_y), g, advance);
         }
         positioned_glyph((face, style), floor64(size * dpr), base_x, base_y, dpr, g)
             .is_some_and(|(b, left, top)| self.has_ink(&b, left, top, color))
@@ -685,19 +685,18 @@ impl Renderer<'_> {
         let d = self.dpr;
         let base_x = x * d;
         let base_y = (baseline * d).round();
+        let style = Synthetic::of(face);
         if f.is_emoji() {
             let size_dev = size * d;
             for g in glyphs {
-                if let Some(s) =
-                    emoji::sprite(f, g.id, size_dev, base_x + g.x * d, base_y + g.y * d)
-                {
+                let (x, y) = (base_x + g.x * d, base_y + g.y * d);
+                if let Some(s) = emoji::sprite((f, style), g.id, size_dev, x, y) {
                     self.blit_premul(&s.data, s.w, s.h, s.left as i64, s.top as i64);
                 }
             }
             return;
         }
         let size_dev = floor64(size * d);
-        let style = Synthetic::of(face);
         let lut = glyph::gamma_table(color);
         for g in glyphs {
             let Some((b, left, top)) = positioned_glyph((f, style), size_dev, base_x, base_y, d, g)

@@ -605,7 +605,7 @@ fn bitmap(
         nodes: MAX_VISITS,
         looks: (allowance / LOOK_SHARE, MAX_VISITS / LOOK_SHARE),
     };
-    let mut canvas = canvas::Canvas::reserve(width, height, &mut budget)?;
+    let mut canvas = canvas::Canvas::reserve(width, height, &mut budget)?.of_page();
     let whole = [0.0, 0.0, width as f32, height as f32];
     let space = Space::of_image(Transform::identity().into(), whole, place.size);
     let drawn = draw::Renderer::new(&svg, fonts, limits, &mut budget, missing, 0).document(

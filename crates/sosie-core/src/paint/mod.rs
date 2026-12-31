@@ -233,18 +233,10 @@ impl Clip {
             && ys.any(|y| {
                 xs.clone().any(|x| {
                     let raw = b.data[(y * i64::from(b.w) + x) as usize];
-                    glyph_alpha(raw, color.a, lut) != 0
+                    FillInk::new(color, lut[raw as usize]).under < 256
                 })
             })
     }
-}
-
-fn glyph_alpha(raw: u8, alpha: u8, lut: &[u8; 256]) -> u32 {
-    (u32::from(alpha) * u32::from(lut[raw as usize]) + 127) / 255
-}
-
-fn blend(source: u8, under: u8, alpha: u32) -> u8 {
-    ((u32::from(source) * alpha + u32::from(under) * (255 - alpha) + 127) / 255) as u8
 }
 
 struct FillInk {
@@ -706,10 +698,7 @@ impl Renderer<'_> {
                 continue;
             };
             self.blit(&b.data, (b.w, b.h), (left, top), |raw, px| {
-                let a = glyph_alpha(raw, color.a, lut);
-                for (d, s) in px.iter_mut().zip([color.r, color.g, color.b]) {
-                    *d = blend(s, *d, a);
-                }
+                FillInk::new(color, lut[raw as usize]).over(px);
             });
         }
     }

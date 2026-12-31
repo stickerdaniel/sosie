@@ -30,7 +30,7 @@ fn sizes_without_and_with_prediction(pixmap: &Pixmap) -> [usize; 2] {
 
 #[test]
 fn a_review_without_pictures_gets_the_smaller_file() {
-    let json = read("tests/fixtures/github/review/resolved/r5-across-deleted.json");
+    let json = read("tests/fixtures/github/review/resolved/r2-hunk-start.json");
     let resolved = Resolved::parse(&json).unwrap();
     for theme in [Theme::Light, Theme::Dark] {
         let pixmap = drawn(&resolved, theme);

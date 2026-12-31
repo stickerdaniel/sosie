@@ -1,7 +1,8 @@
 mod common;
 
 use common::gates::{
-    BLOCK_EDGE, CAPTURE_LIMIT, LINE_WIDTH, MASKED_SHARE, POOL_LIMITS, SURFACE_HEIGHT, TOLERANCE,
+    BLOCK_EDGE, CAPTURE_LIMIT, LINE_WIDTH, MASKED_SHARE, POOL_LIMITS, STRICT_TOLERANCE,
+    SURFACE_HEIGHT, TOLERANCE,
 };
 use common::{all_fonts, json, read, root};
 use serde::Deserialize;
@@ -380,11 +381,20 @@ fn nothing_listed_as_not_drawn_is_listed_as_drawn() {
 fn spec_limits_equal_the_gate_constants() {
     let text = spec();
     let limits = rows(section(&text, "### Gate limits"));
-    let pools = POOL_LIMITS.map(|(kind, limit)| {
-        (
-            format!("Differing pixels, `{kind}` pools"),
-            format!("at most {} %", percent(limit)),
-        )
+    let pools = POOL_LIMITS.into_iter().flat_map(|(kind, limit, strict)| {
+        let row = |what: String, limit: f64| {
+            (
+                format!("{what}, `{kind}` pools"),
+                format!("at most {} %", percent(limit)),
+            )
+        };
+        [
+            row("Differing pixels".to_string(), limit),
+            row(
+                format!("Pixels more than {STRICT_TOLERANCE} levels off"),
+                strict,
+            ),
+        ]
     });
     let others = [
         ("Line breaks", "0 mismatches".to_string()),

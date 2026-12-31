@@ -4,7 +4,7 @@ use super::scheme::Scheme;
 use super::selector::Selector;
 use super::transform::{self, Length, Matrix, Unusable};
 use super::unread::{self, Condition, UNREAD};
-use super::{moment, motion, vars, webfont};
+use super::{moment, motion, syntax, vars, webfont};
 use crate::color::Rgba;
 use crate::fonts::FamilyList;
 use std::collections::HashSet;
@@ -541,7 +541,7 @@ pub(super) fn importance(value: &str) -> (&str, bool) {
 
 pub(super) fn declarations(css: &str, origin: Origin, out: &mut Vec<Decl>) {
     let start = out.len();
-    for d in css.split(';') {
+    for d in syntax::items(css, origin == Origin::Sheet) {
         let Some((prop, value)) = d.split_once(':') else {
             continue;
         };
@@ -652,39 +652,11 @@ pub(super) struct Sheet {
 }
 
 pub(super) fn sheet(css: &str, unread: Option<&'static str>, scheme: &Scheme, out: &mut Sheet) {
-    let mut text = String::with_capacity(css.len());
-    let mut rest = css;
-    while let Some(at) = rest.find("/*") {
-        text.push_str(&rest[..at]);
-        rest = rest[at + 2..]
-            .find("*/")
-            .map_or("", |end| &rest[at + 2 + end + 2..]);
-    }
-    text.push_str(rest);
-    blocks(&text, unread, 0, scheme, out);
+    blocks(&syntax::closed(css), unread, 0, scheme, out);
 }
 
 fn blocks(css: &str, unread: Option<&'static str>, level: usize, scheme: &Scheme, out: &mut Sheet) {
-    let mut rest = css;
-    while let Some(open) = rest.find('{') {
-        let prelude = rest[..open].trim();
-        let mut depth = 0usize;
-        let mut close = None;
-        for (i, c) in rest[open..].char_indices() {
-            match c {
-                '{' => depth += 1,
-                '}' => {
-                    depth -= 1;
-                    if depth == 0 {
-                        close = Some(open + i);
-                        break;
-                    }
-                }
-                _ => {}
-            }
-        }
-        let Some(close) = close else { break };
-        let body = &rest[open + 1..close];
+    for (prelude, body) in syntax::rules(css) {
         if prelude.starts_with("@font-face") {
             match unread::embedded_face(body) {
                 Some(name) if out.fonts.len() < webfont::MAX_FONTS => {
@@ -706,7 +678,7 @@ fn blocks(css: &str, unread: Option<&'static str>, level: usize, scheme: &Scheme
         } else {
             let (start, first) = (out.decls.len(), out.vars.len());
             declarations(body, Origin::Sheet, &mut out.decls);
-            let own = vars::declared(body);
+            let own = vars::declared(body, true);
             out.vars.extend(
                 own.map(|(name, value, first)| (name.to_string(), value.to_string(), first)),
             );
@@ -720,7 +692,6 @@ fn blocks(css: &str, unread: Option<&'static str>, level: usize, scheme: &Scheme
                 });
             }
         }
-        rest = &rest[close + 1..];
     }
 }
 

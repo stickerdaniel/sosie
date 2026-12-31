@@ -1,6 +1,7 @@
 use super::color::{self, Color, Read};
 use super::path::number_end;
 use super::style::{self, Decl, SLOTS};
+use super::syntax;
 use super::transform::{self, Length, Operation};
 use super::vars::{Scope, Vars};
 use crate::color::Rgba;
@@ -117,11 +118,9 @@ pub(super) fn keyframes(
         unread,
         prefixed,
     };
-    for block in body.split('}') {
-        let Some((offsets, body)) = block.split_once('{') else {
-            continue;
-        };
-        let plain: Vec<&str> = body.split(';').filter(|d| !d.contains('!')).collect();
+    for (offsets, body) in syntax::rules(body) {
+        let plain = syntax::items(body, false).filter(|d| !d.contains(['!', '{']));
+        let plain: Vec<&str> = plain.collect();
         let body = &plain.join(";");
         let start = decls.len();
         style::declarations(body, style::Origin::Sheet, decls);
@@ -171,7 +170,7 @@ fn offset(s: &str) -> Option<f64> {
 }
 
 fn unknown(body: &str) -> bool {
-    let names = body.split(';').filter_map(|d| d.split_once(':'));
+    let names = syntax::items(body, false).filter_map(|d| d.split_once(':'));
     let names: HashSet<String> = names
         .map(|(name, _)| name.trim().to_ascii_lowercase())
         .collect();

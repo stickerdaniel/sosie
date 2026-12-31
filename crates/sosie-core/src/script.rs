@@ -45,7 +45,6 @@ pub(crate) fn extensions(c: char) -> impl Iterator<Item = Script> {
 }
 
 struct Waiting {
-    base: usize,
     range: std::ops::Range<usize>,
     scripts: Vec<u16>,
 }
@@ -92,8 +91,7 @@ pub fn resolve(text: &str) -> Vec<u16> {
             match before {
                 Some((base, c)) if takes_a_script(c) => {
                     waiting.push(Waiting {
-                        base,
-                        range: i..end,
+                        range: base..end,
                         scripts: ext,
                     });
                     continue;
@@ -104,7 +102,6 @@ pub fn resolve(text: &str) -> Vec<u16> {
             None
         } else {
             waiting.push(Waiting {
-                base: i,
                 range: i..end,
                 scripts: ext,
             });
@@ -175,11 +172,8 @@ pub fn resolve(text: &str) -> Vec<u16> {
                 );
             }
             for w in waiting.drain(..) {
-                if w.scripts.contains(&s) {
-                    out[w.base..w.range.end].fill(s);
-                } else {
-                    out[w.range].fill(w.scripts.iter().copied().min().unwrap_or(s));
-                }
+                let lowest = w.scripts.iter().copied().min().unwrap_or(s);
+                out[w.range].fill(if w.scripts.contains(&s) { s } else { lowest });
             }
             if cur == UNRESOLVED {
                 for v in out[..i].iter_mut() {
@@ -283,6 +277,7 @@ mod tests {
         assert_eq!(runs("\u{951}عربي"), ["\u{951}عربي"]);
         assert_eq!(runs("عربي\u{1cd0}हिंदी"), ["عربي\u{1cd0}", "हिंदी"]);
         assert_eq!(runs("عربي \u{1cd0}हिंदी"), ["عربي", " \u{1cd0}हिंदी"]);
+        assert_eq!(runs("عربي \u{1cd0}عربي"), ["عربي", " \u{1cd0}", "عربي"]);
         assert_eq!(runs("،\u{1cd0}हिंदी"), ["،\u{1cd0}", "हिंदी"]);
     }
 

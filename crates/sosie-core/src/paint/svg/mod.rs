@@ -1,3 +1,4 @@
+mod attribute;
 mod basic;
 mod blend;
 mod bounds;
@@ -267,7 +268,7 @@ impl Svg {
                 None => _ = faces.insert(name),
             }
         }
-        let mut matcher = Matcher::default();
+        let mut matcher = Matcher::within(*work);
         let mut styles = HashMap::new();
         let mut missing = BTreeSet::new();
         let vars = vars::Vars::new();
@@ -288,8 +289,14 @@ impl Svg {
                     .split_ascii_whitespace()
                     .collect(),
                 root: id == root,
+                attrs: match tree.node(id) {
+                    Node::Element { attrs, .. } => attrs,
+                    _ => &[],
+                },
             };
-            let mut matched = matcher.rules(&rules, id, tree.parent(id), &element);
+            let matched = matcher.rules(&rules, id, tree.parent(id), &element);
+            *work = matcher.left();
+            let mut matched = matched.ok_or(LimitError::SvgWork)?;
             matched.retain(|r| {
                 let empty = r.decls.is_empty() && r.vars.is_empty();
                 missing.extend(r.selector.unread.filter(|_| !empty));

@@ -2,6 +2,7 @@ use super::condition;
 use super::length::{self, Scale};
 use super::motion;
 use super::scheme::Scheme;
+use super::selector;
 use super::style::{self, Decl};
 use super::syntax;
 use super::transform::{self, Unusable};
@@ -389,10 +390,7 @@ const DYNAMIC: [&str; 16] = [
 ];
 
 pub(super) fn subject(selector: &str) -> Option<&str> {
-    let last = selector
-        .trim()
-        .rsplit(|c: char| c.is_ascii_whitespace() || matches!(c, '>' | '+' | '~'))
-        .next()?;
+    let last = selector::last_part(selector);
     let dynamic = !selector.contains(":not(") && DYNAMIC.iter().any(|d| selector.contains(d));
     (!dynamic).then(|| last.split([':', '[']).next().unwrap_or_default())
 }

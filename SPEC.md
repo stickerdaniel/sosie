@@ -689,7 +689,10 @@ The result holds the display list, a report (width, height, warnings, clipped li
   `a_shape_with_its_sides_in_css_is_where_chromium_has_it` checks 15 of 1,836 measured shapes.
   A `font-size` or `letter-spacing` without a unit also counts in a `style` and is invalid in a rule.
   `a_letter_size_without_a_unit_counts_where_chromium_reads_it` checks 13 of 67 measured values.
-  A selector has a type, classes, an id and `:root`, or several of these with a space, `>`, `+` or `~` between them.
+  A selector has a type, classes, attributes, an id and `:root`, or several of these with a space, `>`, `+` or `~` between them.
+  An attribute has the forms `[a]`, `[a=b]`, `[a~=b]`, `[a|=b]`, `[a^=b]`, `[a$=b]` and `[a*=b]` with a name or a string as its value, the flag `i`, and the strength of a class.
+  `[href]` leaves out `xlink:href` and `[*|href]` has both, a prefix such as `[x|href]` adds `svg[selector]`, and the flag `s` is invalid as in Chromium 141.
+  `a_selector_with_an_attribute_has_the_elements_of_chromium` compares 171 style sheets of `attributes.svg` in `tests/fixtures/svg` the same way: every pixel is equal.
   `a_selector_with_several_parts_has_the_elements_of_chromium` checks 28 selectors.
   A rule may be in another rule, at most 8 deep, also with a condition such as `@media` around it or in it.
   There `&` is the selector list around it with the highest specificity of that list, and a selector without `&` starts below it.

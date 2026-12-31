@@ -175,6 +175,8 @@ pub(super) fn tag(document: &Document) -> Tree {
     Tree::of(vec![(None, read(document.root_element()))])
 }
 
+pub(super) const SPACES: &str = "xmlns:";
+
 pub(super) fn tree(document: &Document, limits: &Limits) -> Result<(Tree, NodeId), ImageError> {
     let mut depths = vec![0; document.descendants().count()];
     let mut nodes = Vec::with_capacity(depths.len());
@@ -216,17 +218,19 @@ fn read(node: roxmltree::Node) -> Node {
     };
     let mut attrs: Vec<_> = node.attributes().collect();
     attrs.sort_by_key(|a| a.namespace().is_some());
-    let attrs = attrs
-        .iter()
-        .map(|a| {
-            let name = name_of(a);
-            let value = match unread::is_css(&name) {
-                true => syntax::closed(a.value()).into_owned(),
-                false => a.value().to_string(),
-            };
-            (name, value)
-        })
-        .collect();
+    let own = attrs.partition_point(|a| a.namespace().is_none());
+    let read = |a: &roxmltree::Attribute| {
+        let name = name_of(a);
+        let value = match unread::is_css(&name) {
+            true => syntax::closed(a.value()).into_owned(),
+            false => a.value().to_string(),
+        };
+        (name, value)
+    };
+    let mark = (own < attrs.len()).then(|| (SPACES.to_string(), String::new()));
+    let (own, other) = attrs.split_at(own);
+    let attrs = own.iter().map(read).chain(mark);
+    let attrs = attrs.chain(other.iter().map(read)).collect();
     Node::Element { name, attrs }
 }
 

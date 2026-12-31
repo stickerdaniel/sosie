@@ -1247,6 +1247,9 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (format!("<style>g rect{{fill:red}}</style><g>{rect}</g>"), vec![]),
         (format!("<style>rect:nth-child(2){{fill:red}}</style>{rect}"), vec!["svg[selector]"]),
         (format!("<style>rect,:nope{{fill:red}}</style>{rect}"), vec!["svg[selector]"]),
+        (format!("<style>rect[width='20' i]{{fill:red}} [a=1]{{fill:red}}</style>{rect}"), vec![]),
+        (format!("<style>@namespace x 'y'; rect[x|a]{{fill:red}}</style>{rect}"), vec!["svg[selector]"]),
+        (format!("<style>rect:not([a='b c']){{fill:red}}</style>{rect}"), vec!["svg[selector]"]),
         (format!("<style>rect,::nope{{fill:red}}</style>{rect}"), vec!["svg[selector]"]),
         (format!("<style>rect,::selection{{fill:red}}</style>{rect}"), vec![]),
         (format!("<style>g{{rect:nth-child(2){{fill:red}}}}</style><g>{rect}</g>"), vec!["svg[selector]"]),
@@ -4173,6 +4176,27 @@ fn rules_and_declarations_end_where_they_do_in_chromium() {
 #[test]
 fn rules_in_rules_have_the_elements_of_chromium() {
     every_channel_is_within(0, "nested-rules");
+}
+
+#[test]
+fn long_attributes_with_many_selectors_count_in_the_work_of_the_image() {
+    let fonts = Fonts::new();
+    let (word, fill) = ("a".repeat(1_000_000), "{fill:red}");
+    for (count, too_much) in [(20, false), (300, true)] {
+        let rules: String = (0..count).map(|i| format!("[id*=b{i}]{fill}")).collect();
+        let svg =
+            format!(r#"<svg width="9" height="9"><style>{rules}</style><g id="{word}"/></svg>"#);
+        assert_eq!(
+            missing(&render(&fonts, svg.as_bytes())),
+            too_much,
+            "{count}"
+        );
+    }
+}
+
+#[test]
+fn a_selector_with_an_attribute_has_the_elements_of_chromium() {
+    every_channel_is_within(0, "attributes");
 }
 
 #[test]

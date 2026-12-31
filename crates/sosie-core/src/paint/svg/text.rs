@@ -232,6 +232,7 @@ struct Spot {
 
 struct Ch {
     c: char,
+    kept: bool,
     node: NodeId,
     style: usize,
     path: Option<usize>,
@@ -310,11 +311,14 @@ impl<'a> Renderer<'a> {
                         } else {
                             c
                         };
-                        if c == ' ' && text.chars.last().is_none_or(|l| l.c == ' ') {
+                        let kept = text.styles[level.style].gaps;
+                        let joins = |last: &Ch| last.c == ' ' && !last.kept;
+                        if c == ' ' && !kept && text.chars.last().is_none_or(joins) {
                             continue;
                         }
                         text.chars.push(Ch {
                             c,
+                            kept,
                             node: k,
                             style: level.style,
                             path: level.path,
@@ -519,8 +523,12 @@ impl<'a> Renderer<'a> {
         style: &Style,
         zoom: f32,
     ) -> Result<Laid, ImageError> {
+        let own = self.svg.value(id, "white-space").and_then(style::gaps);
         let mut text = Gathered {
-            styles: vec![style.clone()],
+            styles: vec![Style {
+                gaps: own.unwrap_or_default(),
+                ..style.clone()
+            }],
             spans: vec![Span {
                 id,
                 parent: 0,
@@ -536,7 +544,7 @@ impl<'a> Renderer<'a> {
             paths,
             mut chars,
         } = text;
-        while chars.last().is_some_and(|c| c.c == ' ') {
+        while chars.last().is_some_and(|c| c.c == ' ' && !c.kept) {
             chars.pop();
         }
         let mut inside = None;

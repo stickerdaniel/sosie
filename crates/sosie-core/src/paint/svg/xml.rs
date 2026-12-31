@@ -208,9 +208,10 @@ fn read(node: roxmltree::Node) -> Node {
         _ => format!("other:{local}"),
     };
     let name_of = |a: &roxmltree::Attribute| match (a.namespace(), a.name()) {
-        (None, name) | (Some(XLINK), name @ "href") | (Some(XML), name @ ("space" | "lang")) => {
+        (None, name) | (Some(XLINK), name @ "href") | (Some(XML), name @ "lang") => {
             name.to_string()
         }
+        (Some(XML), "space") => "xml:space".to_string(),
         (_, name) => format!("other:{name}"),
     };
     let mut attrs: Vec<_> = node.attributes().collect();

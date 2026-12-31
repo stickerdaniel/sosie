@@ -927,6 +927,11 @@ The result holds the display list, a report (width, height, warnings, clipped li
   With `lengthAdjust="spacingAndGlyphs"`, the letters and gaps of the text scale to its `textLength`, and text with a second `x` or `y` gives the warning.
   Such a text scales around its start before the cut to 1/64 px, as in Blink's `BuildSvgTransformForLengthAdjust`.
   Chromium lays text out at its size on the page: the scale is the root of half the sum of the squares of the four factors in the matrix from the text to the CSS px of the `img`, and 1 for `text-rendering="geometricPrecision"`.
+  A text joins its spaces, and drops those at its start and end, unless `xml:space="preserve"` or a `white-space` of `pre`, `pre-wrap` or `break-spaces` keeps them.
+  A line break or a tab is a space in both, also with `pre-line`.
+  `xml:space` counts only on `text`, `tspan` and `textPath`, each of its other values joins the spaces, and a `text` takes neither from the elements around it.
+  Any other `white-space` adds `svg[white-space]`.
+  `a_text_keeps_its_spaces_as_in_chromium` compares the 50 texts of `kept-spaces.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 2 levels.
   A part of a text starts at each text node and at each `x`, `y`, `dx` or `dy`, and with `textLength` and `lengthAdjust="spacing"` at each letter.
   The width of each part rounds up to 1/64 px at that scale, and its start truncates to 1/64 px at that scale before the transform, as in Blink's `LayoutUnit::FromFloatCeil` and `PhysicalRect::FastAndLossyFromRectF`.
   Letters in one font and size keep their kerning across `dx`, `dy` and, at scale 1, `tspan`, and a `dx` on the first letter moves the anchored text.

@@ -1,5 +1,6 @@
 use super::curve::{self, dot6, from_line, shift, snap, Figure, Part};
 use super::glyph;
+use std::ops::Range;
 use tiny_skia::FillRule;
 
 const ONE: i64 = 1 << 16;
@@ -388,16 +389,22 @@ fn add_line(edges: &mut Vec<Edge>, p: [(f32, f32); 2]) {
 
 pub(super) type Pairs = Vec<(u32, u8)>;
 
-struct Sheet {
+type Emit<'a> = &'a mut dyn FnMut(Range<i64>, usize, &[u8]);
+
+struct Sheet<'a> {
     out: Vec<u8>,
+    emit: Option<Emit<'a>>,
     pairs: Option<Pairs>,
     left: i64,
     top: i64,
     w: usize,
+    shown: Range<i64>,
+    same: Range<i64>,
+    drawn: Range<usize>,
     masked: bool,
     row: Vec<u8>,
     y: i64,
-    used: (usize, usize),
+    used: Range<usize>,
     alphas: Vec<u8>,
     side: Vec<u8>,
 }
@@ -407,7 +414,68 @@ fn over(a: u8, b: u8) -> u8 {
     (b + (a * (255 - b) + 127) / 255) as u8
 }
 
-impl Sheet {
+const NOTHING: Range<usize> = usize::MAX..0;
+
+fn wider(range: &mut Range<usize>, more: Range<usize>) {
+    *range = range.start.min(more.start)..range.end.max(more.end);
+}
+
+impl<'a> Sheet<'a> {
+    fn new(area: &Area, rows: u32, pairs: Option<Pairs>, emit: Option<Emit<'a>>) -> Sheet<'a> {
+        Sheet {
+            out: vec![0; area.w as usize * rows as usize],
+            emit,
+            pairs,
+            left: area.left,
+            top: area.top,
+            w: area.w as usize,
+            shown: area.top..area.top + i64::from(area.h),
+            same: area.top..area.top,
+            drawn: NOTHING,
+            masked: false,
+            row: vec![0; area.w as usize],
+            y: area.top,
+            used: NOTHING,
+            alphas: Vec::new(),
+            side: Vec::new(),
+        }
+    }
+
+    fn start(&mut self, rows: Range<i64>) -> Option<i64> {
+        let rows = rows.start.max(self.shown.start)..rows.end.min(self.shown.end);
+        if rows.is_empty() {
+            return None;
+        }
+        if self.emit.is_some() && rows.start != self.top {
+            self.send();
+            self.top = rows.start;
+        }
+        self.same = rows;
+        Some(self.same.start)
+    }
+
+    fn finish(&mut self) {
+        let later = self.same.start + 1..self.same.end;
+        if later.is_empty() || self.emit.is_some() {
+            return;
+        }
+        self.flush();
+        let from = (self.same.start - self.top) as usize * self.w;
+        for y in later {
+            let to = (y - self.top) as usize * self.w;
+            self.out.copy_within(from..from + self.w, to);
+        }
+    }
+
+    fn send(&mut self) {
+        self.flush();
+        let drawn = std::mem::replace(&mut self.drawn, NOTHING);
+        if let Some(emit) = self.emit.as_mut().filter(|_| !drawn.is_empty()) {
+            emit(self.same.clone(), drawn.start, &self.out[drawn.clone()]);
+            self.out[drawn].fill(0);
+        }
+    }
+
     fn at(&self, x: i64, y: i64) -> Option<usize> {
         let (x, y) = (x - self.left, y - self.top);
         let h = self.out.len() / self.w;
@@ -416,10 +484,11 @@ impl Sheet {
     }
 
     fn flush(&mut self) {
-        let (from, to) = self.used;
-        if from < to {
+        let used = std::mem::replace(&mut self.used, NOTHING);
+        if !used.is_empty() {
+            wider(&mut self.drawn, used.clone());
             let start = (self.y - self.top) as usize * self.w;
-            for x in from..to {
+            for x in used {
                 let a = glyph::run_alpha(std::mem::take(&mut self.row[x]));
                 if a != 0 {
                     let out = &mut self.out[start + x];
@@ -427,14 +496,15 @@ impl Sheet {
                 }
             }
         }
-        self.used = (usize::MAX, 0);
     }
 
     fn add(&mut self, x: i64, y: i64, a: u8) {
         let Some(i) = self.at(x, y) else {
             return;
         };
+        let x = (x - self.left) as usize;
         if self.masked {
+            wider(&mut self.drawn, x..x + 1);
             self.out[i] = self.out[i].saturating_add(a);
             return;
         }
@@ -442,13 +512,14 @@ impl Sheet {
             self.flush();
             self.y = y;
         }
-        let x = (x - self.left) as usize;
-        self.used = (self.used.0.min(x), self.used.1.max(x + 1));
+        wider(&mut self.used, x..x + 1);
         self.row[x] = self.row[x].saturating_add(a);
     }
 
     fn put(&mut self, x: i64, y: i64, a: u8) {
         if let Some(i) = self.at(x, y) {
+            let x = (x - self.left) as usize;
+            wider(&mut self.drawn, x..x + 1);
             self.out[i] = if self.masked { a } else { over(self.out[i], a) };
         }
     }
@@ -458,6 +529,10 @@ impl Sheet {
         let x = x.max(self.left);
         if real && a == 255 && x < end {
             if let Some(i) = self.at(x, y) {
+                wider(
+                    &mut self.drawn,
+                    (x - self.left) as usize..(end - self.left) as usize,
+                );
                 self.out[i..i + (end - x) as usize].fill(255);
             }
             return;
@@ -704,8 +779,26 @@ pub(super) fn cover(
     runs: bool,
     apart: bool,
 ) -> (Vec<u8>, Pairs) {
+    let mut sheet = Sheet::new(area, area.h, apart.then(Vec::new), None);
+    draw(&mut sheet, path, rule, clip, runs);
+    (sheet.out, sheet.pairs.unwrap_or_default())
+}
+
+pub(super) fn scan(
+    path: &Figure,
+    rule: FillRule,
+    area: &Area,
+    clip: curve::Sides,
+    mut emit: impl FnMut(Range<i64>, usize, &[u8]),
+) {
+    let mut sheet = Sheet::new(area, 1, None, Some(&mut emit));
+    draw(&mut sheet, path, rule, clip, false);
+    sheet.send();
+}
+
+fn draw(sheet: &mut Sheet, path: &Figure, rule: FillRule, clip: curve::Sides, runs: bool) {
     let [from, top, to, bottom] = round_out(path);
-    let masked = !runs && glyph::fits_mask((to - from) as u32, (bottom - top) as u32);
+    sheet.masked = !runs && glyph::fits_mask((to - from) as u32, (bottom - top) as u32);
     let convex = path.is_convex();
     let mut edges = Vec::new();
     curve::parts(path, clip, !convex, |part| match part {
@@ -713,38 +806,24 @@ pub(super) fn cover(
         Part::Quad(p) => edges.extend(Edge::quad(p)),
         Part::Cubic(p) => edges.extend(Edge::cubic(p)),
     });
-    let mut sheet = Sheet {
-        out: vec![0; area.w as usize * area.h as usize],
-        pairs: apart.then(Vec::new),
-        left: area.left,
-        top: area.top,
-        w: area.w as usize,
-        masked,
-        row: vec![0; area.w as usize],
-        y: area.top,
-        used: (usize::MAX, 0),
-        alphas: Vec::new(),
-        side: Vec::new(),
-    };
     if edges.is_empty() {
-        return (sheet.out, Pairs::new());
+        return;
     }
     edges.sort_by_key(|e| (e.upper, e.x, e.dx));
-    let rows = (area.top, area.top + i64::from(area.h));
+    let rows = (sheet.shown.start, sheet.shown.end);
     let mut sides = [clip[0] as i64, clip[2] as i64];
-    if masked {
+    if sheet.masked {
         sides = [sides[0].max(from), sides[1].min(to)];
     }
     let sides = sides.map(|v| v << 16);
     if convex && edges.len() >= 2 {
-        walk_convex(&mut edges, &mut sheet, rows, sides);
+        walk_convex(&mut edges, sheet, rows, sides);
     } else {
         let skip = path.is_dense(rows.1 - rows.0);
         let odd = rule == FillRule::EvenOdd;
-        walk(&mut edges, &mut sheet, rows, sides, odd, runs, skip);
+        walk(&mut edges, sheet, rows, sides, odd, runs, skip);
     }
     sheet.flush();
-    (sheet.out, sheet.pairs.unwrap_or_default())
 }
 
 fn smooth(edges: &[Edge], left: usize, right: usize, next: usize, stop: i64) -> bool {
@@ -829,7 +908,9 @@ fn walk_convex(edges: &mut [Edge], sheet: &mut Sheet, (_, stop): (i64, i64), [fr
                     ldy: l.dy,
                     rdy: r.dy,
                 };
-                sheet.row(floor(at), t, height(high), true);
+                if let Some(row) = sheet.start(floor(at)..floor(at) + 1) {
+                    sheet.row(row, t, height(high), true);
+                }
                 (a, b, at) = (c, d, end);
                 rows -= 1;
             }
@@ -853,7 +934,10 @@ fn upright(sheet: &mut Sheet, y: i64, bottom: i64, left: i64, right: i64) {
         high -= ONE - low;
         low = 0;
     }
-    let mut line = |y: i64, part: i64, real: bool| {
+    let mut line = |rows: Range<i64>, part: i64, real: bool| {
+        let Some(y) = sheet.start(rows) else {
+            return;
+        };
         let of = |v: i64| height(if real { v } else { mul(part, v) });
         if b >= a {
             for (x, side) in [(a - 1, before), (b, after)] {
@@ -871,15 +955,14 @@ fn upright(sheet: &mut Sheet, y: i64, bottom: i64, left: i64, right: i64) {
                 sheet.add(a - 1, y, of(right - left));
             }
         }
+        sheet.finish();
     };
     if high > 0 {
-        line(top - 1, high, false);
+        line(top - 1..top, high, false);
     }
-    for y in top..end {
-        line(y, ONE, true);
-    }
+    line(top..end, ONE, true);
     if low > 0 {
-        line(end, low, false);
+        line(end..end + 1, low, false);
     }
 }
 
@@ -919,7 +1002,7 @@ fn walk(
     }
     loop {
         let mut end = soon.min((floor(y) + 1) << 16);
-        soon = NEVER;
+        let next_stop = std::mem::replace(&mut soon, NEVER);
         let mut shift = 0;
         if (end - y) & QUARTER != 0 {
             shift = 2;
@@ -927,7 +1010,13 @@ fn walk(
         } else if (end - y) & (ONE >> 1) != 0 {
             shift = 1;
         }
-        let full = height(end - y);
+        let still = |i: &usize| edges[*i].upright();
+        let whole = floor(next_stop.min(stop << 16)) << 16;
+        if y & (ONE - 1) == 0 && whole > end && active.iter().all(still) {
+            end = whole;
+        }
+        let full = height((end - y).min(ONE));
+        let row = sheet.start(floor(y)..ceil(end));
         let mut winding = 0;
         let mut inside = false;
         let mut most = from;
@@ -959,7 +1048,9 @@ fn walk(
                         let n = &edges[*n];
                         e.x + ONE >= n.x - n.dx.abs()
                     });
-                sheet.row(floor(y), t, full, !(runs || close));
+                if let Some(row) = row {
+                    sheet.row(row, t, full, !(runs || close));
+                }
                 before = ceil(right.max(e.x));
             } else {
                 if inside && !was {
@@ -1006,7 +1097,12 @@ fn walk(
                 ldy: left_dy,
                 rdy: 0,
             };
-            sheet.row(floor(y), t, full, !runs);
+            if let Some(row) = row {
+                sheet.row(row, t, full, !runs);
+            }
+        }
+        if row.is_some() {
+            sheet.finish();
         }
         std::mem::swap(&mut active, &mut kept);
         y = end;

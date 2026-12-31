@@ -24,6 +24,7 @@ use crate::color::Rgba;
 use crate::display::{DisplayList, GlyphPos, Item, Radii, Rect, Shape};
 use crate::fonts::{FaceId, Fonts, Synthetic};
 use crate::limits::{LimitError, Limits};
+use curve::Figure;
 pub use encode::{encode, encode_png, EncodeError, Format, WEBP_MAX_SIDE};
 pub(crate) use glyph::intercept;
 pub use images::{decode as decode_image, decode_media, media_cost, mip, Bitmap, ImageError};
@@ -36,7 +37,6 @@ pub(crate) use svg::{
     is_svg, render as render_svg, Intrinsic, Outcome, Place, Svg, BYTE_WORK as SVG_BYTE_WORK,
     LOOK_SHARE as SVG_LOOK_SHARE,
 };
-use curve::Figure;
 use tiny_skia::FillRule;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -146,6 +146,17 @@ struct Region {
     top: f32,
     w: u32,
     h: u32,
+}
+
+impl Region {
+    fn area(&self) -> walk::Area {
+        walk::Area {
+            left: self.left as i64,
+            top: self.top as i64,
+            w: self.w,
+            h: self.h,
+        }
+    }
 }
 
 struct Renderer<'a> {
@@ -601,23 +612,44 @@ impl Renderer<'_> {
         let Some(r) = self.region(path) else {
             return;
         };
-        let cov = self.cover(path, rule, &r);
-        self.blit(
-            &cov,
-            (r.w, r.h),
-            (r.left as i64, r.top as i64),
-            |raw, px| FillInk::new(color, raw).over(px),
-        );
+        let area = r.area();
+        let reach = self.reach();
+        let (xs, ys) = self.clip.visible(area.left, area.w, area.top, area.h);
+        let width = self.pm.width as usize;
+        let (pixels, _) = self.pm.rgba.as_chunks_mut::<4>();
+        let mut runs = Vec::new();
+        walk::scan(path, rule, &area, reach, |rows, from, covers| {
+            runs.clear();
+            let mut start = from as i64;
+            for run in covers.chunk_by(|a, b| a == b) {
+                let end = start + run.len() as i64;
+                let shown = start.max(xs.start)..end.min(xs.end);
+                if run[0] != 0 && !shown.is_empty() {
+                    let place = |x: i64| (area.left + x) as usize;
+                    runs.push((place(shown.start)..place(shown.end), run[0]));
+                }
+                start = end;
+            }
+            let rows = rows.start.max(area.top + ys.start)..rows.end.min(area.top + ys.end);
+            for y in rows {
+                let row = &mut pixels[y as usize * width..][..width];
+                for (run, raw) in &runs {
+                    let run = &mut row[run.clone()];
+                    if *raw == 255 && color.a == 255 {
+                        run.fill([color.r, color.g, color.b, 255]);
+                        continue;
+                    }
+                    let ink = FillInk::new(color, *raw);
+                    for px in run {
+                        ink.over(px);
+                    }
+                }
+            }
+        });
     }
 
     fn cover(&self, path: &Figure, rule: FillRule, r: &Region) -> Vec<u8> {
-        let area = walk::Area {
-            left: r.left as i64,
-            top: r.top as i64,
-            w: r.w,
-            h: r.h,
-        };
-        walk::cover(path, rule, &area, self.reach(), false, false).0
+        walk::cover(path, rule, &r.area(), self.reach(), false, false).0
     }
 
     fn reach(&self) -> [f32; 4] {

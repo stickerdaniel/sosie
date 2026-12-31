@@ -565,7 +565,7 @@ impl<'a> Renderer<'a> {
         if color.a == 0 {
             return Ok(false);
         }
-        let source = Solid(premul(color, 1.0));
+        let source = Solid::new(color, 1.0);
         match glyph::upright_rect(area) {
             Some(sides) => canvas.frame(&Frame::full(sides), clip, &source, self.budget)?,
             None => canvas.fill(area, FillRule::Winding, false, clip, &source, self.budget)?,
@@ -1238,8 +1238,7 @@ impl<'a> Renderer<'a> {
                 if let Some(dashed) = self.dashed(p, style, detail)? {
                     let dev = dashed.transform(ctm);
                     let share = ((wide[0] + wide[1]) / 2.0 * 256.0) as u32;
-                    let alpha = (255 * share) >> 8;
-                    canvas.hairline(&dev, style.cap, alpha, clip, src.as_ref(), self.budget)?;
+                    canvas.hairline(&dev, style.cap, share, clip, src.as_ref(), self.budget)?;
                 }
             } else if let Some(dev) = self
                 .stroke(p, style, detail)?
@@ -1553,8 +1552,7 @@ impl<'a> Renderer<'a> {
         ctm: Transform,
         current: Rgba,
     ) -> Option<Box<dyn Source>> {
-        let solid =
-            |c: Rgba| -> Option<Box<dyn Source>> { Some(Box::new(Solid(premul(c, opacity)))) };
+        let solid = |c: Rgba| -> Option<Box<dyn Source>> { Some(Box::new(Solid::new(c, opacity))) };
         let (key, plain) = paint.parts();
         let fallback = || plain.color(current).and_then(solid);
         let Some(&id) = key.and_then(|key| self.svg.ids.get(key)) else {

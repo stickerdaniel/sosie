@@ -18,12 +18,18 @@ pub(super) struct Window {
     pub step_work: u64,
 }
 
+pub(super) struct Dot {
+    pub at: (i64, i64),
+    pub alpha: u32,
+    pub paired: bool,
+}
+
 pub(super) fn trace(
     path: &Outline,
     cap: LineCap,
     window: &Window,
     budget: &mut Budget,
-    mut dot: impl FnMut(i64, i64, u32),
+    mut dot: impl FnMut(Dot),
 ) -> Done {
     budget.spend(path.len() as u64)?;
     let [left, top, right, bottom] = window.sides;
@@ -260,7 +266,7 @@ fn walk(
     [a, b]: [[i64; 2]; 2],
     window: &Window,
     budget: &mut Budget,
-    dot: &mut impl FnMut(i64, i64, u32),
+    dot: &mut impl FnMut(Dot),
 ) -> Done {
     let far = [0, 1].map(|k| (b[k] - a[k]).abs());
     if far[0].max(far[1]) > LONGEST {
@@ -281,6 +287,10 @@ fn walk(
     let sides = window.sides.map(|v| v as i64);
     let shown = first.max(sides[along])..last.min(sides[along + 2]);
     budget.spend(window.step_work * (shown.end - shown.start).max(0) as u64)?;
+    let ends = [shown.start, shown.end - 1].map(|u| start + slope * (u - first));
+    let above = ((ends[0].min(ends[1]) - HALF) >> 16) - 1;
+    let below = -((-ends[0].max(ends[1]) - HALF) >> 16) + 1;
+    let paired = far[across] > 0 && sides[across] <= above && below <= sides[across + 2];
     for u in shown {
         let v = start + slope * (u - first) + HALF;
         let long = to.min((u + 1) << 6) - from.max(u << 6);
@@ -289,8 +299,12 @@ fn walk(
             let [x, y] = if along == 0 { [u, v] } else { [v, u] };
             let shown = (sides[across]..sides[across + 2]).contains(&v);
             let alpha = (share * long) >> 6;
-            if shown && alpha > 0 {
-                dot(x, y, alpha as u32);
+            if shown && (alpha > 0 || paired) {
+                dot(Dot {
+                    at: (x, y),
+                    alpha: alpha as u32,
+                    paired,
+                });
             }
         }
     }

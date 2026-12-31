@@ -869,10 +869,13 @@ The result holds the display list, a report (width, height, warnings, clipped li
   A right-to-left text with `text-anchor="start"` ends at its `x`, `textLength` spreads the letters from left to right, and `x`, `y`, `dx` and `dy` count the letters in reading order.
   Arabic letters stay joined across the elements of a text and take no `letter-spacing`.
   `right_to_left_text_is_that_of_chromium` compares the 56 texts of `right-to-left.svg` in the same way: at most 2 pixels are more than 4 levels away.
-  A stroke at most 1 device px wide draws like Skia's hairline: each pixel column or row along the line splits its coverage between the two nearest pixels, scaled by the stroke width.
+  A stroke at most 1 device px wide draws like Skia's hairline: each pixel column or row along the line splits its coverage between the two nearest pixels.
+  The alpha of its color is first multiplied by the stroke width in device px, in steps of 1/256.
+  On a slanted line these two pixels have the blend of `blitAntiH2` and `blitAntiV2`.
   A curve is at most 32 lines, or 512 for each part of a cubic curve, which splits where it bends most, and each line goes onto the image on its own.
   A square cap makes such a line longer by 1/2 device px and a round one by π/8.
   `thin_lines_in_an_svg_are_those_of_chromium` compares `thin.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 5 levels.
+  `thin_strokes_in_every_color_are_those_of_chromium` compares the 78 strokes and discs of `thin-strokes.svg` in the same way: at most 8 pixels differ.
   With `pathLength`, each dash, each gap and the offset are longer by the length of the shape divided by its value.
   The length is that of Skia's contour measure: a curve splits in half, at most 8 times, until its control points are at most 0.5 units from the chord, and circles, ellipses and rounded corners are conics.
   A `rect` with dashes and without radii is an open line around its sides, as in Skia's `SkDashPath`, with a corner at its start when a dash ends there and another begins.
@@ -890,6 +893,7 @@ The result holds the display list, a report (width, height, warnings, clipped li
   Outside a pattern tile, a color is multiplied by its coverage plus 1 and the color below by 256 minus the alpha of the result, and both products lose their fractions, as in the blitters of Skia for `kN32` surfaces.
   A curve may cover up to one column beside its bounds, as the edges of Skia do at the tip of a circle.
   Where the side of a curve covers two pixels of a row, their two products are added before the fraction is lost, as in `blitAntiH2`, and on the transparent ground of an image only over opaque pixels.
+  This is also so inside a clip without soft edges that has the whole shape in it.
   The result of a filter in linear RGB turns into sRGB as it meets the page, and a turned blur gets its bilinear samples there: each mixes with the page in floating point and rounds once to the nearest value, as in Skia's raster pipeline.
   `the_edges_of_a_blurred_shape_have_the_colors_of_chromium` compares `dark-edges.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: all but 2 pixels are within 3 levels.
   `faint_blurs_round_like_those_of_chromium` compares 5 blurs and a circle on opaque grounds in `faint-blurs.svg`: every pixel is within 1 level, and at most 100 differ at all.

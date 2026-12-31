@@ -1,11 +1,13 @@
 use super::super::walk::{self, Pairs};
 use super::super::{coverage, curve, glyph};
+use super::draw::premul;
 use super::hair;
 use super::outline::Outline;
 use crate::limits::LimitError;
 use crate::paint::curve::Figure;
 use crate::paint::emoji::Sprite;
 use crate::paint::ImageError;
+use crate::Rgba;
 use std::cell::{Cell, OnceCell};
 use std::num::Wrapping;
 use std::ops::{Add, AddAssign, Range, Sub};
@@ -244,19 +246,31 @@ pub(super) trait Source {
     }
 
     fn solid(&self) -> Option<[u8; 4]> {
+        self.faded(256)
+    }
+
+    fn faded(&self, _share: u32) -> Option<[u8; 4]> {
         None
     }
 }
 
-pub(super) struct Solid(pub [u8; 4]);
+pub(super) struct Solid(Rgba);
+
+impl Solid {
+    pub fn new(color: Rgba, opacity: f32) -> Solid {
+        let a = (f32::from(color.a) * opacity).round().clamp(0.0, 255.0) as u8;
+        Solid(Rgba { a, ..color })
+    }
+}
 
 impl Source for Solid {
     fn at(&self, _: f32, _: f32) -> [f32; 4] {
-        self.0.map(f32::from)
+        levels(premul(self.0, 1.0))
     }
 
-    fn solid(&self) -> Option<[u8; 4]> {
-        Some(self.0)
+    fn faded(&self, share: u32) -> Option<[u8; 4]> {
+        let a = ((u32::from(self.0.a) * share) >> 8) as u8;
+        Some(premul(Rgba { a, ..self.0 }, 1.0))
     }
 }
 
@@ -784,7 +798,7 @@ impl Canvas {
                 self.blend(&r, &cov, |c| c, clip, src);
             }
         } else {
-            let apart = clip.is_none() && !self.tile && self.surrounds(path);
+            let apart = !self.tile && self.surrounds(path, clip);
             let color = src.solid().filter(|_| apart);
             let drawn = self.parts(path, rule, true, color.is_some(), clip, budget)?;
             if let Some(((r, cov), pairs)) = drawn {
@@ -872,19 +886,28 @@ impl Canvas {
         &mut self,
         line: &Outline,
         cap: LineCap,
-        alpha: u32,
+        share: u32,
         clip: Option<&Clip>,
         src: &dyn Source,
         budget: &mut Budget,
     ) -> Result<(), ImageError> {
-        let solid = src.solid().map(lanes);
+        let color = src.faded(share);
+        let solid = color.map(lanes);
+        let alpha = color.map_or((255 * share) >> 8, |_| 255);
+        let apart = color.filter(|_| !self.tile && !self.soft_under(clip));
         let shown = self.shown(clip).shared(&self.whole());
         let window = hair::Window {
             sides: shown.sides(),
             step_work: solid.map_or(SHADED_STEP_WORK, |_| STEP_WORK),
         };
-        hair::trace(line, cap, &window, budget, |x, y, c| {
-            let mut c = (c * alpha + 127) / 255;
+        hair::trace(line, cap, &window, budget, |dot| {
+            let (x, y) = dot.at;
+            if let Some(color) = apart.filter(|_| dot.paired) {
+                let at = (y * i64::from(self.w) + x) as usize;
+                let dst = &mut self.px.as_chunks_mut::<4>().0[at];
+                return over_pair(dst, color, dot.alpha, self.page);
+            }
+            let mut c = (dot.alpha * alpha + 127) / 255;
             if let Some(clip) = clip {
                 let held = clip.row(y, &shown)[(x - shown.left) as usize];
                 c = (c * u32::from(held) + 127) / 255;
@@ -1018,10 +1041,10 @@ impl Canvas {
         Region::within(left, top, right, bottom).shared(&self.whole())
     }
 
-    fn surrounds(&self, path: &Figure) -> bool {
+    fn surrounds(&self, path: &Figure, clip: Option<&Clip>) -> bool {
         let [left, top, right, bottom] = walk::round_out(path);
         let bounds = Region::within(left, top, right, bottom);
-        bounds.shared(&self.whole()) == bounds
+        bounds.shared(&self.shown(clip)) == bounds
     }
 
     pub fn whole(&self) -> Region {

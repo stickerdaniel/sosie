@@ -202,6 +202,14 @@ fn thin_lines_in_an_svg_are_those_of_chromium() {
     });
 }
 
+#[test]
+fn thin_strokes_in_every_color_are_those_of_chromium() {
+    off_from_chromium("thin-strokes", |name, _, _, off| {
+        let other = off.iter().filter(|off| **off > 0).count();
+        assert!(other <= 8, "{name}: {other} other px");
+    });
+}
+
 fn few_pixels_are_over_8_levels(fixture: &str) {
     off_from_chromium(fixture, |name, _, _, off| {
         let far = off.iter().filter(|off| **off > 8).count();

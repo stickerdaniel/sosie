@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="288" height="168">
+  <clipPath id="c"><circle cx="12" cy="12" r="10"/></clipPath>
+  <path fill="#e6f0fa" d="M0 0h288v168H0z"/>
+  <g transform="translate(0 0)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width="1" stroke="#000"/></g>
+  <g transform="translate(24 0)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width="1" stroke="#c0c0c0"/></g>
+  <g transform="translate(48 0)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width="1" stroke="#0969da"/></g>
+  <g transform="translate(72 0)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width="1" stroke="#fff"/></g>
+  <g transform="translate(96 0)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width="1" stroke="#1a7f37"/></g>
+  <g transform="translate(120 0)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width="1" stroke="#cf222e"/></g>
+  <g transform="translate(144 0)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width=".6" stroke="#000"/></g>
+  <g transform="translate(168 0)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width=".6" stroke="#c0c0c0"/></g>
+  <g transform="translate(192 0)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width=".6" stroke="#0969da"/></g>
+  <g transform="translate(216 0)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width=".6" stroke="#fff"/></g>
+  <g transform="translate(240 0)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width=".6" stroke="#1a7f37"/></g>
+  <g transform="translate(264 0)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width=".6" stroke="#cf222e"/></g>
+  <g transform="translate(0 24)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width=".3" stroke="#000"/></g>
+  <g transform="translate(24 24)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width=".3" stroke="#c0c0c0"/></g>
+  <g transform="translate(48 24)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width=".3" stroke="#0969da"/></g>
+  <g transform="translate(72 24)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width=".3" stroke="#fff"/></g>
+  <g transform="translate(96 24)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width=".3" stroke="#1a7f37"/></g>
+  <g transform="translate(120 24)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width=".3" stroke="#cf222e"/></g>
+  <g transform="translate(144 24)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width="1" stroke="#000" stroke-opacity=".5"/></g>
+  <g transform="translate(168 24)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width="1" stroke="#c0c0c0" stroke-opacity=".5"/></g>
+  <g transform="translate(192 24)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width="1" stroke="#0969da" stroke-opacity=".5"/></g>
+  <g transform="translate(216 24)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width="1" stroke="#fff" stroke-opacity=".5"/></g>
+  <g transform="translate(240 24)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width="1" stroke="#1a7f37" stroke-opacity=".5"/></g>
+  <g transform="translate(264 24)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width="1" stroke="#cf222e" stroke-opacity=".5"/></g>
+  <g transform="translate(0 48)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width=".6" stroke="#000" stroke-opacity=".5"/></g>
+  <g transform="translate(24 48)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width=".6" stroke="#c0c0c0" stroke-opacity=".5"/></g>
+  <g transform="translate(48 48)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width=".6" stroke="#0969da" stroke-opacity=".5"/></g>
+  <g transform="translate(72 48)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width=".6" stroke="#fff" stroke-opacity=".5"/></g>
+  <g transform="translate(96 48)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width=".6" stroke="#1a7f37" stroke-opacity=".5"/></g>
+  <g transform="translate(120 48)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width=".6" stroke="#cf222e" stroke-opacity=".5"/></g>
+  <g transform="translate(144 48)"><path d="M3 4L21 9M3 12L21 21M5 21L9 3" fill="none" stroke="#000"/></g>
+  <g transform="translate(168 48)"><path d="M3 4L21 9M3 12L21 21M5 21L9 3" fill="none" stroke="#c0c0c0"/></g>
+  <g transform="translate(192 48)"><path d="M3 4L21 9M3 12L21 21M5 21L9 3" fill="none" stroke="#0969da"/></g>
+  <g transform="translate(216 48)"><path d="M3 4L21 9M3 12L21 21M5 21L9 3" fill="none" stroke="#fff"/></g>
+  <g transform="translate(240 48)"><path d="M3 4L21 9M3 12L21 21M5 21L9 3" fill="none" stroke="#1a7f37"/></g>
+  <g transform="translate(264 48)"><path d="M3 4L21 9M3 12L21 21M5 21L9 3" fill="none" stroke="#cf222e"/></g>
+  <g transform="translate(0 72)"><path d="M3 4.5H21M3 9.25H21M4.5 12V22M9.3 12V22" fill="none" stroke="#000"/></g>
+  <g transform="translate(24 72)"><path d="M3 4.5H21M3 9.25H21M4.5 12V22M9.3 12V22" fill="none" stroke="#c0c0c0"/></g>
+  <g transform="translate(48 72)"><path d="M3 4.5H21M3 9.25H21M4.5 12V22M9.3 12V22" fill="none" stroke="#0969da"/></g>
+  <g transform="translate(72 72)"><path d="M3 4.5H21M3 9.25H21M4.5 12V22M9.3 12V22" fill="none" stroke="#fff"/></g>
+  <g transform="translate(96 72)"><path d="M3 4.5H21M3 9.25H21M4.5 12V22M9.3 12V22" fill="none" stroke="#1a7f37"/></g>
+  <g transform="translate(120 72)"><path d="M3 4.5H21M3 9.25H21M4.5 12V22M9.3 12V22" fill="none" stroke="#cf222e"/></g>
+  <g transform="translate(144 72)"><svg x="4" y="4" width="16" height="16"><circle cx="8" cy="8" r="8" fill="none" stroke="#000"/></svg></g>
+  <g transform="translate(168 72)"><svg x="4" y="4" width="16" height="16"><circle cx="8" cy="8" r="8" fill="none" stroke="#c0c0c0"/></svg></g>
+  <g transform="translate(192 72)"><svg x="4" y="4" width="16" height="16"><circle cx="8" cy="8" r="8" fill="none" stroke="#0969da"/></svg></g>
+  <g transform="translate(216 72)"><svg x="4" y="4" width="16" height="16"><circle cx="8" cy="8" r="8" fill="none" stroke="#fff"/></svg></g>
+  <g transform="translate(240 72)"><svg x="4" y="4" width="16" height="16"><circle cx="8" cy="8" r="8" fill="none" stroke="#1a7f37"/></svg></g>
+  <g transform="translate(264 72)"><svg x="4" y="4" width="16" height="16"><circle cx="8" cy="8" r="8" fill="none" stroke="#cf222e"/></svg></g>
+  <g transform="translate(0 96)"><svg x="4" y="4" width="16" height="16"><circle cx="8" cy="8" r="8" fill="#000"/></svg></g>
+  <g transform="translate(24 96)"><svg x="4" y="4" width="16" height="16"><circle cx="8" cy="8" r="8" fill="#c0c0c0"/></svg></g>
+  <g transform="translate(48 96)"><svg x="4" y="4" width="16" height="16"><circle cx="8" cy="8" r="8" fill="#0969da"/></svg></g>
+  <g transform="translate(72 96)"><svg x="4" y="4" width="16" height="16"><circle cx="8" cy="8" r="8" fill="#fff"/></svg></g>
+  <g transform="translate(96 96)"><svg x="4" y="4" width="16" height="16"><circle cx="8" cy="8" r="8" fill="#1a7f37"/></svg></g>
+  <g transform="translate(120 96)"><svg x="4" y="4" width="16" height="16"><circle cx="8" cy="8" r="8" fill="#cf222e"/></svg></g>
+  <g transform="translate(144 96)"><g clip-path="url(#c)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width="1" stroke="#000"/></g></g>
+  <g transform="translate(168 96)"><g clip-path="url(#c)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width="1" stroke="#c0c0c0"/></g></g>
+  <g transform="translate(192 96)"><g clip-path="url(#c)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width="1" stroke="#0969da"/></g></g>
+  <g transform="translate(216 96)"><g clip-path="url(#c)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width="1" stroke="#fff"/></g></g>
+  <g transform="translate(240 96)"><g clip-path="url(#c)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width="1" stroke="#1a7f37"/></g></g>
+  <g transform="translate(264 96)"><g clip-path="url(#c)"><circle cx="12" cy="12" r="9.5" fill="none" stroke-width="1" stroke="#cf222e"/></g></g>
+  <g transform="translate(0 120)"><circle cx="12" cy="12" r="9" fill="#000"/></g>
+  <g transform="translate(24 120)"><circle cx="12" cy="12" r="9" fill="#c0c0c0"/></g>
+  <g transform="translate(48 120)"><circle cx="12" cy="12" r="9" fill="#0969da"/></g>
+  <g transform="translate(72 120)"><circle cx="12" cy="12" r="9" fill="#fff"/></g>
+  <g transform="translate(96 120)"><circle cx="12" cy="12" r="9" fill="#1a7f37"/></g>
+  <g transform="translate(120 120)"><circle cx="12" cy="12" r="9" fill="#cf222e"/></g>
+  <g transform="translate(144 120)"><path d="M3 4.5H21M3 9.25H21M4.5 12V22M9.3 12V22M14 15.8H21" fill="none" stroke="#000" stroke-width=".6"/></g>
+  <g transform="translate(168 120)"><path d="M3 4.5H21M3 9.25H21M4.5 12V22M9.3 12V22M14 15.8H21" fill="none" stroke="#c0c0c0" stroke-width=".6"/></g>
+  <g transform="translate(192 120)"><path d="M3 4.5H21M3 9.25H21M4.5 12V22M9.3 12V22M14 15.8H21" fill="none" stroke="#0969da" stroke-width=".6"/></g>
+  <g transform="translate(216 120)"><path d="M3 4.5H21M3 9.25H21M4.5 12V22M9.3 12V22M14 15.8H21" fill="none" stroke="#fff" stroke-width=".6"/></g>
+  <g transform="translate(240 120)"><path d="M3 4.5H21M3 9.25H21M4.5 12V22M9.3 12V22M14 15.8H21" fill="none" stroke="#1a7f37" stroke-width=".6"/></g>
+  <g transform="translate(264 120)"><path d="M3 4.5H21M3 9.25H21M4.5 12V22M9.3 12V22M14 15.8H21" fill="none" stroke="#cf222e" stroke-width=".6"/></g>
+  <g transform="translate(0 144)"><path d="M3 4.5H21M3 9.25H21M4.5 12V22M9.3 12V22M14 15.8H21" fill="none" stroke="#000" stroke-width=".3"/></g>
+  <g transform="translate(24 144)"><path d="M3 4.5H21M3 9.25H21M4.5 12V22M9.3 12V22M14 15.8H21" fill="none" stroke="#c0c0c0" stroke-width=".3"/></g>
+  <g transform="translate(48 144)"><path d="M3 4.5H21M3 9.25H21M4.5 12V22M9.3 12V22M14 15.8H21" fill="none" stroke="#0969da" stroke-width=".3"/></g>
+  <g transform="translate(72 144)"><path d="M3 4.5H21M3 9.25H21M4.5 12V22M9.3 12V22M14 15.8H21" fill="none" stroke="#fff" stroke-width=".3"/></g>
+  <g transform="translate(96 144)"><path d="M3 4.5H21M3 9.25H21M4.5 12V22M9.3 12V22M14 15.8H21" fill="none" stroke="#1a7f37" stroke-width=".3"/></g>
+  <g transform="translate(120 144)"><path d="M3 4.5H21M3 9.25H21M4.5 12V22M9.3 12V22M14 15.8H21" fill="none" stroke="#cf222e" stroke-width=".3"/></g>
+</svg>

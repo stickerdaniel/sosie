@@ -1225,6 +1225,7 @@ The browser resolver fetches no images, so its renders report `missing-media`.
 `FileTarget::parse` takes the first part after `/blob/` as the ref, or the ref that the caller names (`--ref` in the CLI), which can hold a slash.
 In a link with `/blob/refs/heads/` or `/blob/refs/tags/`, as GitHub also writes it, the ref is that prefix with the part after it, and the caller may leave the prefix out.
 Only `sosie resolve` and `sosie preview` read such a link; `Target::parse` refuses it, so the demo does too.
+Without `--width`, `sosie preview` draws a linked file and a file with `--file` 838 px wide, like a README on the page of its repository in a window of 1280 px, and `sosie render` draws every resolved JSON 800 px wide.
 A path becomes a `RepoPath`: its parts without `.` and empty ones, each percent-encoded again.
 A `..`, a backslash or a control character, also in its percent-encoded form, fails with `url-unsupported` before any request.
 
@@ -1248,7 +1249,7 @@ A file asks for no titles, because its page shows none in front of the reference
 The API answers a symbolic link with the content of its target, while GitHub's page shows the path of the target.
 `tests/fixtures/github/files` holds the answers for five files, a folder and a source file of the canary with the HTML of their pages, recorded by `tools/canary/record-files.mjs`, and `a_recorded_file_draws_like_the_html_of_its_page` compares the drawings.
 
-`resolve_file_draft` resolves a Markdown file that is not pushed: its text, the repository, the path the file will have there and an optional ref (`--repo`, `--file` and `--ref` of `sosie preview`, 838 px wide like a README on the page of its repository).
+`resolve_file_draft` resolves a Markdown file that is not pushed: its text, the repository, the path the file will have there and an optional ref (`--repo`, `--file` and `--ref` of `sosie preview`).
 The caller reads the text, and `sosie-resolve` opens no file.
 A text of 400,000 bytes or more fails with `file-too-large` before any request, because GitHub's API refuses it.
 The API also refuses a request body over about 401 KiB, in which each line break and quote of the text takes two bytes, and that fails with the same name.

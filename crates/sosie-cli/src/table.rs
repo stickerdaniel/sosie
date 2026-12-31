@@ -209,7 +209,7 @@ Replies and other URLs are refused."#,
                 name: "--width",
                 value: "<css px>",
                 default: "800",
-                help: "page width for a comment, body width for markdown, 838 with --file",
+                help: "page width for a comment, body width for markdown, 838 for a file",
             },
             DPR,
             FONT_SCALE,
@@ -230,8 +230,7 @@ comment, review or review comment, or a GitHub link. An <input> of - reads
 Markdown from stdin with --repo and JSON without.
 
 With --repo and --file, <input> is a Markdown file that is not pushed yet,
-and preview draws it as github.com draws the file at that path, 838 px wide
-unless --width says otherwise.
+and preview draws it as github.com draws the file at that path.
 A relative image comes from the disk when Git tracks it in the work tree
 of <input> and a remote of that tree is --repo, so `git add` is enough for a
 new image. Any other image on the disk needs --local-image with its path.
@@ -241,6 +240,9 @@ an image from the disk. A file has no author: --issue, --login and
 --author-association do not apply. GitHub's Markdown API reads at most
 399,999 bytes. stderr names what the drawing lacks: Mermaid, GeoJSON,
 TopoJSON, STL, math, front matter, footnotes and videos.
+
+A Markdown file, with --file or as a link, is 838 px wide without --width,
+like a README on the page of its repository in a window of 1280 px.
 
 Without --out, preview creates a new directory sosie-preview-N in the
 system temp directory (TMPDIR on Unix, TMP or TEMP on Windows) and writes

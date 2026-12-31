@@ -1285,6 +1285,7 @@ The page of a file differs from the answer in seven ways, and `from_markdown` ap
   A height replaces `height: auto; max-height`, a width alone leaves both.
   GitHub keeps a number from 1 up with a unit or `%`, so `0.5em`, `40` and `calc(…)` have no effect.
   `pulldown-cmark` finds the images in the raw HTML of the text, outside code and comments, and `from_markdown` matches them to the answer by address and `alt`.
+  sosie draws a size in `px`, `%` or `em`. Another unit or `!important` gives `unknown-element` for `img[style]`, as in a pushed file.
   Where equal images have two sizes, or an image with a size is missing from the answer, the answer's own style stays and `unsupported-element` names `image size`.
 - **Table:** a `table` outside every other table stands in a `markdown-accessiblity-table`, so the last one of the file keeps its bottom margin.
 

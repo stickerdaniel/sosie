@@ -1351,7 +1351,10 @@ impl<'a> Engine<'a> {
     }
 
     fn resolve_line(&mut self, flow: &mut Flow, laid: &TextLayout) -> f32 {
-        let baseline = laid.lines.first().map_or(0.0, |l| l.baseline);
+        self.resolve_baseline(flow, laid.lines.first().map_or(0.0, |l| l.baseline))
+    }
+
+    fn resolve_baseline(&mut self, flow: &mut Flow, baseline: f32) -> f32 {
         let lack = |m: &Marker| m.ascent - baseline;
         let drop = self.markers.iter().map(lack).fold(0.0, f32::max);
         if let Some(item) = self.markers.last().map(|m| m.item).filter(|_| drop > 0.0) {
@@ -2216,7 +2219,13 @@ impl<'a> Engine<'a> {
         let bb = spec.border_bottom.map_or(0.0, |b| b.0);
         let top_edge = pt + bt > 0.0 || spec.min_height > 0.0;
         let top = if top_edge {
-            let t = self.resolve(flow);
+            let t = if spec.tag == "hr" {
+                let top = self.resolve_baseline(flow, 0.0);
+                self.marker_on_baseline(ctx, top);
+                top
+            } else {
+                self.resolve(flow)
+            };
             self.geometry.blocks[index].rect.y = t;
             flow.y += pt + bt;
             if self.task_handles && self.is_task(id) {

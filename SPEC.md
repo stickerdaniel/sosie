@@ -626,6 +626,8 @@ The result holds the display list, a report (width, height, warnings, clipped li
   `a_ratio_only_svg_fills_its_table_cell_like_chromium` checks Chromium's 80.46875 × 32.1875 px under a `Build result` header and 0 × 0 px in an empty column.
   A picture whose snapped box differs from `round(width × dpr)` draws again at the snapped size, so the content scales like Chromium's to the CSS px box.
   The renderer draws `g`, `a`, `svg`, `switch`, `use`, `rect`, `circle`, `ellipse`, `line`, `polyline`, `polygon`, `path`, `text`, `tspan`, `textPath` and `image`, with fills, strokes, dashes, linear and radial gradients, patterns, `clipPath`, luminance and alpha `mask`, `opacity`, `transform`, `shape-rendering: crispEdges` and `<style>` rules.
+  A `fill` or `stroke` with a URL outside the SVG is the color after the URL, or `none` without one.
+  `a_paint_from_outside_the_svg_is_its_fallback_as_in_chromium` compares `far-paints.svg` in `tests/fixtures/svg` with Chromium's capture at dpr 1 and 2 in light and dark: every pixel is within 4 levels.
   A shape with only a fill or only a stroke has its `opacity` in the color of that fill or stroke.
   In Chromium 141 both forms of a plain color have the same pixels.
   A CSS `transform` wins over the attribute, and both take `transform-origin` and a `transform-box` of `view-box` or `fill-box`.

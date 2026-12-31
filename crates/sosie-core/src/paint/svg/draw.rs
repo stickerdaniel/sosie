@@ -1531,14 +1531,9 @@ impl<'a> Renderer<'a> {
     ) -> Option<Box<dyn Source>> {
         let solid =
             |c: Rgba| -> Option<Box<dyn Source>> { Some(Box::new(Solid(premul(c, opacity)))) };
-        let (key, fallback) = match paint {
-            Paint::None => return None,
-            Paint::Color(c) => return solid(*c),
-            Paint::Current => return solid(current),
-            Paint::Server(key, fallback) => (key, fallback),
-        };
-        let fallback = || fallback.and_then(solid);
-        let Some(&id) = self.svg.ids.get(&**key) else {
+        let (key, plain) = paint.parts();
+        let fallback = || plain.color(current).and_then(solid);
+        let Some(&id) = key.and_then(|key| self.svg.ids.get(key)) else {
             return fallback();
         };
         let tag = self.svg.tree.name(id)?;

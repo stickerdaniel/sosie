@@ -3346,6 +3346,50 @@ fn images_take_their_width_and_height_like_on_github() {
     assert_eq!(checked, 3 * (2 * 48 + 15 + 2 * 65 + 8 + 13));
 }
 
+#[derive(Deserialize)]
+struct MovingImages {
+    media: BTreeMap<String, String>,
+    cases: Vec<MovingCase>,
+}
+
+#[derive(Deserialize)]
+struct MovingCase {
+    key: String,
+    html: String,
+    surface: String,
+    github: BTreeMap<String, Vec<[f32; 4]>>,
+}
+
+#[test]
+fn animated_images_sit_where_github_plays_them() {
+    let fonts = all_fonts();
+    let fixture: MovingImages = json("tests/fixtures/github/animated-images.json");
+    let mut wrong = Vec::new();
+    for case in &fixture.cases {
+        for (width, boxes) in &case.github {
+            let at = format!("{} in {} at {width}", case.key, case.surface);
+            let opts = Options {
+                surface: match case.surface.as_str() {
+                    "file" => Surface::File,
+                    _ => Surface::Issue,
+                },
+                media: pinned(&fixture.media),
+                ..Options::new(width.parse().unwrap(), Theme::Light)
+            };
+            let out = render_markdown(&fonts, &case.html, &opts).unwrap();
+            let images = &out.geometry.images;
+            assert_eq!(images.len(), boxes.len(), "{at}");
+            for (a, b) in images.iter().zip(boxes) {
+                let a = [a.x, a.y, a.w, a.h];
+                if !a.iter().zip(b).all(|(a, b)| (a - b).abs() <= COLUMN_EDGE) {
+                    wrong.push(format!("{at}: {a:?} against {b:?}"));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
 fn luma(image: &Pixmap, x: usize, y: usize) -> i32 {
     let i = (y * image.width as usize + x) * 4;
     let [r, g, b] = [0, 1, 2].map(|k| i32::from(image.rgba[i + k]));

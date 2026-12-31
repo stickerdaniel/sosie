@@ -461,10 +461,7 @@ impl Value {
                 _ if s == "none" || style::url(s).is_some() => Some(Value::Paint(s.to_string())),
                 _ => None,
             },
-            "fill-opacity" | "opacity" => match s.strip_suffix('%') {
-                Some(v) => number(v).map(|v| Value::Number(v / 100.0)),
-                None => number(s).map(Value::Number),
-            },
+            "fill-opacity" | "opacity" => style::alpha(s).ok().map(Value::Number),
             "offset-distance" => transform::distance(s, &Scale::FIXED)
                 .ok()
                 .map(Value::Length),

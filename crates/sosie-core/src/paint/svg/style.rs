@@ -494,6 +494,13 @@ const LENGTHS: [&str; 5] = [
     "stroke-dashoffset",
     "stroke-width",
 ];
+pub(super) const OPACITIES: [&str; 5] = [
+    "fill-opacity",
+    "flood-opacity",
+    "opacity",
+    "stop-opacity",
+    "stroke-opacity",
+];
 pub(super) const SIDES: [&str; 9] = ["cx", "cy", "height", "r", "rx", "ry", "width", "x", "y"];
 
 pub(super) fn sides(tag: &str) -> &'static [&'static str] {
@@ -652,11 +659,13 @@ fn declared(
         let stays = |d: &Decl| d.important && !important || !longhands(k).contains(&d.prop);
         out.extend(later.filter(stays));
     }
+    let share = OPACITIES.contains(&name(k)) && length::is_function(value);
+    let share = share.then(|| alpha(value).ok()).flatten();
     let decl = Decl {
         missing: support == Support::Missing,
         open,
         important,
-        ..Decl::new(k, value.to_string())
+        ..Decl::new(k, share.map_or(value.to_string(), |v| v.to_string()))
     };
     match out[start..].iter_mut().find(|d| d.prop == k) {
         _ if support == Support::Invalid => {}
@@ -877,7 +886,20 @@ pub(super) fn number(s: &str) -> Option<f32> {
     s.parse::<f32>().ok().filter(|v| !dotted && v.is_finite())
 }
 
+pub(super) fn alpha(s: &str) -> Result<f64, Unusable> {
+    let own = length::read(s, &Scale::ANY)?;
+    match own.length.px() {
+        Some(v) if own.is_number => Ok(v),
+        _ if own.is_percent => Ok(f64::from(own.length.of(1.0))),
+        _ => Err(Unusable::Invalid),
+    }
+}
+
 pub(super) fn opacity(s: &str) -> Option<f32> {
+    alpha(s).ok().map(|v| v.clamp(0.0, 1.0) as f32)
+}
+
+pub(super) fn portion(s: &str) -> Option<f32> {
     let s = s.trim();
     let v = match s.strip_suffix('%') {
         Some(p) => number(p)? / 100.0,
@@ -886,6 +908,7 @@ pub(super) fn opacity(s: &str) -> Option<f32> {
     Some(v.clamp(0.0, 1.0))
 }
 
+const WHOLE: [&str; 5] = ["inherit", "initial", "revert", "revert-layer", "unset"];
 const THIN: Length = Length::new(1.0, false);
 
 fn stroke_width(s: &str, scale: &Scale) -> Result<Length, Unusable> {
@@ -1071,6 +1094,9 @@ fn support(prop: &str, value: &str, origin: Origin) -> Support {
         "offset-rotate" => return usable(motion::turn(&value)),
         "transform" => return usable(transform::list(&value, &Scale::ANY)),
         "transform-origin" => return usable(transform::place(&value, false, &Scale::ANY)),
+        _ if OPACITIES.contains(&prop) && !WHOLE.contains(&value.as_str()) => {
+            return usable(alpha(&value));
+        }
         _ if SIDES.contains(&prop) => return side(prop, &value, origin),
         _ if LENGTHS.contains(&prop) => return usable(measured(prop, &value, origin)),
         _ if prop.starts_with("animation") => {
@@ -1158,27 +1184,21 @@ pub(super) fn supports(name: &str, value: &str) -> Option<bool> {
     if vars::has(value) {
         return Some(vars::valid(value));
     }
-    let whole = ["inherit", "initial", "revert", "revert-layer", "unset"];
-    if whole.iter().any(|word| value.eq_ignore_ascii_case(word)) {
+    if WHOLE.iter().any(|word| value.eq_ignore_ascii_case(word)) {
         return Some(true);
     }
     let read = COLORS.contains(&name.as_str())
+        || OPACITIES.contains(&name.as_str())
         || SIDES.contains(&name.as_str())
         || ["animation", "offset", "stroke-dash", "transform"]
             .iter()
             .any(|group| name.starts_with(group))
         || name == "stroke-width";
-    match name.as_str() {
-        "fill-opacity" | "opacity" | "stop-opacity" | "stroke-opacity" => {
-            let known = opacity(value).is_some();
-            (known || !unread::function(value)).then_some(known)
-        }
-        _ if read => match support(&name, value, Origin::Sheet) {
-            Support::Drawn => Some(true),
-            Support::Missing => None,
-            Support::Invalid => Some(false),
-        },
-        _ => None,
+    match support(&name, value, Origin::Sheet) {
+        _ if !read => None,
+        Support::Drawn => Some(true),
+        Support::Missing => None,
+        Support::Invalid => Some(false),
     }
 }
 

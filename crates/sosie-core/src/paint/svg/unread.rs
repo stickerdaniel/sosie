@@ -268,6 +268,7 @@ impl Sheet<'_> {
             "transform-origin" => !lost(transform::place(value, true, &Scale::ANY)),
             _ if name.starts_with("offset-") => true,
             _ if style::SIDES.contains(&name) || style::COLORS.contains(&name) => true,
+            _ if style::OPACITIES.contains(&name) => !lost(style::alpha(value)),
             _ if LENGTHS.contains(&name) => length(name, value).is_none(),
             "white-space" => IDLE.contains(&value) || style::gaps(value).is_some(),
             _ => name.starts_with("animation") || !function(value),

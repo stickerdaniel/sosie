@@ -255,6 +255,11 @@ fn gradients_with_two_circles_or_no_length_are_those_of_chromium() {
 }
 
 #[test]
+fn an_opacity_with_a_function_is_that_of_chromium() {
+    every_channel_is_within(3, "alphas");
+}
+
+#[test]
 fn an_inner_svg_with_a_negative_side_is_as_large_as_in_chromium() {
     every_channel_is_within(3, "sizes");
 }
@@ -1236,7 +1241,7 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (format!("<style>@supports (fill: red) and selector(a > b){{rect{{fill:red}}}}</style>{rect}"), vec!["svg[@supports]"]),
         (format!("<style>@supports (display: grid) or (fill: red){{rect{{fill:red}}}}</style>{rect}"), vec![]),
         (format!("<style>@supports not ((fill red) or (nonsense:)){{rect{{fill:red}}}}</style>{rect}"), vec![]),
-        (format!("<style>@supports (opacity: calc(.5)){{rect{{fill:red}}}}</style>{rect}"), vec!["svg[@supports]"]),
+        (format!("<style>@supports (opacity: round(.5, .1)){{rect{{fill:red}}}}</style>{rect}"), vec!["svg[@supports]"]),
         (r#"<rect width="9" height="9" stroke="red" style="stroke-width:env(a, 3px)"/>"#.to_string(), vec!["svg[stroke-width]"]),
         (format!("<style>@supports (display: grid) and (fill: 3){{rect{{fill:red}}}}</style>{rect}"), vec![]),
         (format!(r#"<style>@font-face{{font-family:"Hand";src:url(data:font/woff2;base64,AAAA)}}</style><g font-family="hand, serif">{word}</g>"#), vec!["svg[@font-face]"]),
@@ -1268,7 +1273,7 @@ fn a_part_of_an_svg_that_sosie_leaves_out_adds_a_warning() {
         (r##"<path id="p" d="M0 15H20"/><text><textPath href="#p" textLength="9">word</textPath></text>"##.to_string(), vec!["svg[textLength]"]),
         (r##"<path id="p" d="M0 15H20"/><text textLength="9" lengthAdjust="spacingAndGlyphs"><textPath href="#p">word</textPath></text>"##.to_string(), vec!["svg[lengthAdjust]"]),
         (r##"<path id="p" d="M0 15H20"/><text><textPath href="#p" xml:space="preserve">a  b</textPath></text>"##.to_string(), vec![]),
-        (r#"<rect width="9" height="9" style="fill-opacity: calc(1 - .5)"/>"#.to_string(), vec!["svg[fill-opacity]"]),
+        (r#"<rect width="9" height="9" style="fill-opacity: round(.5, .1)"/>"#.to_string(), vec!["svg[fill-opacity]"]),
         (r#"<rect width="mod(9px,5px)" height="9"/>"#.to_string(), vec!["svg[width]"]),
         (format!(r#"<rect width="min({}9px)" height="9"/>"#, "9px,".repeat(300)), vec!["svg[width]"]),
         (r#"<path d="M0 9h9" stroke="red" stroke-dasharray="1px hypot(3px,4px)"/>"#.to_string(), vec!["svg[stroke-dasharray]"]),

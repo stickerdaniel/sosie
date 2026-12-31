@@ -240,7 +240,9 @@ impl Renderer<'_> {
     fn paints(&self, paint: &Paint) -> bool {
         match paint {
             Paint::None => false,
-            Paint::Server(key, fallback) => fallback.is_some() || self.svg.ids.contains_key(&**key),
+            Paint::Server(key, fallback) => {
+                self.paints(fallback) || self.svg.ids.contains_key(&**key)
+            }
             _ => true,
         }
     }

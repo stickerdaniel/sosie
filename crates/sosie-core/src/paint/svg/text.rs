@@ -1263,17 +1263,12 @@ impl<'a> Renderer<'a> {
     }
 
     fn tint(&self, paint: &Paint, current: Rgba) -> Rgba {
-        let (key, fallback) = match paint {
-            Paint::None => return Rgba::TRANSPARENT,
-            Paint::Color(color) => return *color,
-            Paint::Current => return current,
-            Paint::Server(key, fallback) => (key, fallback),
-        };
-        let id = self.svg.ids.get(&**key).copied();
+        let (key, plain) = paint.parts();
+        let id = key.and_then(|key| self.svg.ids.get(key)).copied();
         let stops = match id.and_then(|id| Some((id, self.svg.tree.name(id)?))) {
             Some((id, "linearGradient" | "radialGradient")) => self.stops(id, current),
             Some((_, "pattern")) => Vec::new(),
-            _ => return fallback.unwrap_or(Rgba::TRANSPARENT),
+            _ => return plain.color(current).unwrap_or(Rgba::TRANSPARENT),
         };
         let (Some(first), Some(last)) = (stops.first(), stops.last()) else {
             return GRAY;

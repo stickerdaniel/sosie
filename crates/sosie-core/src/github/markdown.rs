@@ -1388,10 +1388,11 @@ impl<'a> Engine<'a> {
             kids.retain(|&k| Some(k) != summary);
             self.summary(id, summary, ctx, x, w, flow)?;
             if self.tree.attr(id, "open").is_none() {
+                self.resolve(flow);
                 if matches!(ctx.cell, Some(CellPass::Measure { .. })) {
                     return Ok(());
                 }
-                return self.hidden(id, &kids, ctx, x, w, flow.y + flow.margin);
+                return self.hidden(id, &kids, ctx, x, w, flow.y);
             }
         }
         self.flow(id, &kids, ctx, x, w, flow, edges)
@@ -1916,7 +1917,7 @@ impl<'a> Engine<'a> {
         summary: Option<NodeId>,
         parent: &Ctx,
         w: f32,
-    ) -> Result<(Para, Vec<InlineHeading>), MarkdownError> {
+    ) -> Result<(Para, Vec<InlineHeading>, Vec<NodeId>), MarkdownError> {
         let ctx = Ctx {
             block: "summary",
             ..parent.clone()
@@ -1937,12 +1938,15 @@ impl<'a> Engine<'a> {
             offset: Offset::default(),
         });
         let mut headings = Vec::new();
+        let mut below = Vec::new();
         match summary {
             Some(id) => {
                 self.record(id, Dispatch::Drawn);
                 let mut kids = Vec::new();
                 for &k in self.tree.children(id) {
-                    if self.tree.has_class(k, "markdown-heading") {
+                    if !below.is_empty() || self.tree.name(k) == Some("p") {
+                        below.push(k);
+                    } else if self.tree.has_class(k, "markdown-heading") {
                         self.record(k, Dispatch::Drawn);
                         kids.extend(self.tree.children(k).iter().map(|&c| (c, k)));
                     } else {
@@ -1979,7 +1983,7 @@ impl<'a> Engine<'a> {
                 _ => break,
             }
         }
-        Ok((para, headings))
+        Ok((para, headings, below))
     }
 
     fn summary(
@@ -1991,7 +1995,7 @@ impl<'a> Engine<'a> {
         w: f32,
         flow: &mut Flow,
     ) -> Result<(), MarkdownError> {
-        let (para, headings) = self.summary_content(summary, ctx, w)?;
+        let (para, headings, below) = self.summary_content(summary, ctx, w)?;
         let mut laid = self.lay(&para, ctx, w, OverflowWrap::Anywhere)?;
         align_lines(&mut laid, ctx.align, w);
         let top = self.resolve(flow);
@@ -2032,8 +2036,17 @@ impl<'a> Engine<'a> {
             self.record_lines("summary", &heading.laid, hx);
             self.geometry.blocks[index].rect.h = heading.laid.height;
         }
-        self.geometry.blocks[index].rect.h = laid.height;
         flow.y = top + laid.height;
+        self.flow(
+            summary.unwrap_or(details),
+            &below,
+            ctx,
+            x,
+            w,
+            flow,
+            Edges::Plain,
+        )?;
+        self.geometry.blocks[index].rect.h = flow.y - top;
         Ok(())
     }
 
@@ -2646,19 +2659,20 @@ impl<'a> Engine<'a> {
         summary: Option<NodeId>,
         ctx: &Ctx,
     ) -> Result<(f32, f32), MarkdownError> {
-        let (mut title, headings) = self.summary_content(summary, ctx, UNBOUNDED)?;
+        let (mut title, headings, below) = self.summary_content(summary, ctx, UNBOUNDED)?;
         let max = self.para_width(&title, ctx, UNBOUNDED)?;
         for heading in headings {
             if let Inline::Box(b) = &mut title.inlines[heading.at] {
                 b.width = self.para_width(&heading.para, ctx, 0.0)?;
             }
         }
-        Ok((self.para_width(&title, ctx, 0.0)?, max))
+        let least = self.para_width(&title, ctx, 0.0)?;
+        let (lo, hi) = self.kids_widths(&below, ctx)?;
+        Ok((least.max(lo), max.max(hi)))
     }
 
     fn flow_widths(&mut self, id: NodeId, ctx: &Ctx) -> Result<(f32, f32), MarkdownError> {
         let s = self.scale;
-        let reorder = self.surface == Surface::PullRequestDescription;
         let mut out = (0.0_f32, 0.0_f32);
         let mut summary = None;
         if let Some((title, _)) = self.video_parts(id) {
@@ -2675,13 +2689,22 @@ impl<'a> Engine<'a> {
                 return Ok(out);
             }
         }
-        let tree = self.tree;
+        let mut kids = self.tree.children(id).to_vec();
+        kids.retain(|&k| Some(k) != summary);
+        let (lo, hi) = self.kids_widths(&kids, ctx)?;
+        Ok((out.0.max(lo), out.1.max(hi)))
+    }
+
+    fn kids_widths(&mut self, kids: &[NodeId], ctx: &Ctx) -> Result<(f32, f32), MarkdownError> {
+        let s = self.scale;
+        let reorder = self.surface == Surface::PullRequestDescription;
+        let mut out = (0.0_f32, 0.0_f32);
         let mut pieces = Vec::new();
-        self.pieces(tree.children(id), None, ctx, &mut pieces);
+        self.pieces(kids, None, ctx, &mut pieces);
         let mut para = Para::default();
         for Piece { id: k, style, .. } in pieces {
             let inner = style.as_deref().unwrap_or(ctx);
-            if Some(k) == summary || self.tree.has_class(k, "zeroclipboard-container") {
+            if self.tree.has_class(k, "zeroclipboard-container") {
                 continue;
             }
             if !self.is_block(k) {

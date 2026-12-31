@@ -1,5 +1,115 @@
+use super::color::{self, Read};
 use super::condition::{after, holds, holds_after_a_type, settle};
+use super::moment;
 use std::cell::Cell;
+use std::rc::Rc;
+
+const CALL: &str = "light-dark(";
+const MAX_DEPTH: usize = 16;
+
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(super) enum Tone {
+    #[default]
+    Unstated,
+    Light,
+    Dark,
+    Both,
+}
+
+impl Tone {
+    pub fn read(value: &str) -> Option<Tone> {
+        let value = value.to_ascii_lowercase();
+        let mut words: Vec<&str> = value.split_ascii_whitespace().collect();
+        if words == ["normal"] {
+            return Some(Tone::Unstated);
+        }
+        match words[..] {
+            [_, .., "only"] => _ = words.pop(),
+            ["only", _, ..] => _ = words.remove(0),
+            _ => {}
+        }
+        let reserved = [
+            "default",
+            "inherit",
+            "initial",
+            "none",
+            "normal",
+            "only",
+            "revert",
+            "revert-layer",
+            "unset",
+        ];
+        let named = |word: &&str| moment::identifier(word) && !reserved.contains(word);
+        if words.is_empty() || !words.iter().all(named) {
+            return None;
+        }
+        Some(match (words.contains(&"light"), words.contains(&"dark")) {
+            (true, true) => Tone::Both,
+            (false, true) => Tone::Dark,
+            _ => Tone::Light,
+        })
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Tone::Unstated => "normal",
+            Tone::Light => "light",
+            Tone::Dark => "dark",
+            Tone::Both => "light dark",
+        }
+    }
+
+    pub fn of(value: &str, above: Tone) -> Tone {
+        if value.eq_ignore_ascii_case("initial") {
+            return Tone::Unstated;
+        }
+        Tone::read(value).unwrap_or(above)
+    }
+}
+
+fn call(value: &str) -> Option<usize> {
+    let inside = |b: u8| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_');
+    let bytes = value.as_bytes();
+    let starts = |at: &usize| {
+        at.checked_sub(1)
+            .is_none_or(|before| !inside(bytes[before]))
+    };
+    let mut windows = bytes.windows(CALL.len()).enumerate();
+    windows
+        .find(|(at, own)| own.eq_ignore_ascii_case(CALL.as_bytes()) && starts(at))
+        .map(|(at, _)| at)
+}
+
+pub(super) fn varies(value: &str) -> bool {
+    call(value).is_some()
+}
+
+pub(super) fn chosen(value: &str, dark: bool) -> Option<String> {
+    choose(value, dark, MAX_DEPTH)
+}
+
+fn choose(value: &str, dark: bool, depth: usize) -> Option<String> {
+    let depth = depth.checked_sub(1)?;
+    let (mut out, mut rest) = (String::new(), value);
+    while let Some(at) = call(rest) {
+        let body = &rest[at + CALL.len()..];
+        let end = moment::closing(body);
+        let mut parts = moment::items(&body[..end]);
+        let (Some(light), Some(other), None) = (parts.next(), parts.next(), parts.next()) else {
+            return None;
+        };
+        let read = |part: &str| {
+            let part = choose(part, dark, depth)?;
+            let current = part.eq_ignore_ascii_case("currentcolor");
+            (current || color::read(&part) != Read::Invalid).then_some(part)
+        };
+        let (light, other) = (read(light)?, read(other)?);
+        out += &rest[..at];
+        out += if dark { &other } else { &light };
+        rest = body.get(end + 1..).unwrap_or_default();
+    }
+    Some(out + rest)
+}
 
 #[derive(Default)]
 pub(crate) struct Scheme {
@@ -22,6 +132,17 @@ impl Scheme {
     fn is_dark(&self) -> bool {
         self.read.set(true);
         self.dark
+    }
+
+    pub(super) fn darkens(&self, tone: Tone) -> bool {
+        tone == Tone::Dark || tone == Tone::Both && self.is_dark()
+    }
+
+    pub(super) fn inside(self: &Rc<Scheme>, tone: Tone) -> Rc<Scheme> {
+        match tone {
+            Tone::Unstated | Tone::Both => Rc::clone(self),
+            Tone::Light | Tone::Dark => Rc::new(Scheme::new(tone == Tone::Dark)),
+        }
     }
 
     pub fn matches(&self, queries: &str) -> Option<bool> {

@@ -1,4 +1,4 @@
-use super::style;
+use super::{scheme, style};
 use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -6,6 +6,7 @@ use std::rc::Rc;
 
 const MAX_UNITS: usize = 1 << 19;
 const UNIT_WORK: u64 = 64;
+const PAIR_BYTES: usize = 8;
 const MAX_DEPTH: usize = 64;
 const CALL: &str = "var(";
 
@@ -71,6 +72,10 @@ fn call(s: &str) -> Option<Call<'_>> {
 
 pub(super) fn has(value: &str) -> bool {
     starts(value).next().is_some()
+}
+
+pub(super) fn varies(value: &str) -> bool {
+    has(value) || scheme::varies(value)
 }
 
 pub(super) fn valid(value: &str) -> bool {
@@ -156,12 +161,24 @@ impl Vars {
         &self,
         value: &'v str,
         scope: Option<&Rc<Scope>>,
+        dark: impl Fn() -> bool,
     ) -> Result<Cow<'v, str>, Lost> {
-        if has(value) {
-            self.text(value, scope).map(Cow::Owned)
-        } else {
-            Ok(Cow::Borrowed(value))
+        if self.units.get() == 0 {
+            return Err(Lost::Limit);
         }
+        if !varies(value) {
+            return Ok(Cow::Borrowed(value));
+        }
+        let text = match has(value) {
+            true => Cow::Owned(self.text(value, scope)?),
+            false => Cow::Borrowed(value),
+        };
+        if !scheme::varies(&text) {
+            return Ok(text);
+        }
+        self.take(1 + text.len() / PAIR_BYTES)?;
+        let own = scheme::chosen(&text, dark());
+        own.map(Cow::Owned).ok_or(Lost::Invalid)
     }
 
     pub fn text(&self, value: &str, scope: Option<&Rc<Scope>>) -> Result<String, Lost> {

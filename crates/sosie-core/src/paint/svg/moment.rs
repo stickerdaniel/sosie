@@ -84,7 +84,7 @@ impl Rules {
     }
 }
 
-fn identifier(s: &str) -> bool {
+pub(super) fn identifier(s: &str) -> bool {
     let mut rest = s.trim_start_matches('-').chars();
     let start = |c: char| c.is_ascii_alphabetic() || matches!(c, '_' | '\\') || !c.is_ascii();
     let part = |c: char| start(c) || c.is_ascii_digit() || c == '-';
@@ -205,6 +205,23 @@ pub(super) fn split(s: &str, by: fn(char) -> bool) -> impl Iterator<Item = &str>
         }
         Some(s.trim())
     })
+}
+
+pub(super) fn closing(s: &str) -> usize {
+    let mut depth = 0usize;
+    let end = s.bytes().position(|b| match b {
+        b'(' => {
+            depth += 1;
+            false
+        }
+        b')' if depth == 0 => true,
+        b')' => {
+            depth -= 1;
+            false
+        }
+        _ => false,
+    });
+    end.unwrap_or(s.len())
 }
 
 pub(super) fn items(list: &str) -> impl Iterator<Item = &str> {
@@ -525,6 +542,7 @@ pub(super) struct Place<'a, 's> {
     pub moves: bool,
     pub vars: &'a Vars,
     pub scope: Option<&'a Rc<Scope<'s>>>,
+    pub dark: bool,
 }
 
 impl<'a> Place<'a, '_> {
@@ -690,7 +708,7 @@ impl Clock {
             }
         }
         let read = |v: &str| {
-            let v = place.vars.fill(v, place.scope).ok();
+            let v = place.vars.fill(v, place.scope, || place.dark).ok();
             v.and_then(|v| Value::read(prop, &v)).ok_or(Stop::Unread)
         };
         let start = match (from, to) {

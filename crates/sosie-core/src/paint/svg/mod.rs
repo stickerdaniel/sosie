@@ -40,7 +40,7 @@ mod xml;
 pub(crate) use color::css as css_color;
 
 use self::length::Scale;
-use self::scheme::Scheme;
+use self::scheme::{Scheme, Tone};
 use self::selector::{Element, Matcher};
 use self::transform::Space;
 use super::curve::Figure;
@@ -48,6 +48,7 @@ use super::images::{Bitmap, ImageError};
 use crate::fonts::{Face, FaceId, FamilyList, Fonts, EMBEDDED};
 use crate::github::html::{Node, NodeId, Tree};
 use crate::limits::{LimitError, Limits};
+use std::borrow::Cow;
 use std::collections::{BTreeSet, HashMap};
 use std::ops::Range;
 use std::rc::Rc;
@@ -80,6 +81,7 @@ pub(crate) struct Svg {
     styled: bool,
     fonts: Vec<(String, Face)>,
     scheme: Rc<Scheme>,
+    tones: HashMap<NodeId, Tone>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -266,7 +268,10 @@ impl Svg {
         let mut missing = BTreeSet::new();
         let vars = vars::Vars::new();
         let mut scopes: HashMap<NodeId, Rc<vars::Scope>> = HashMap::new();
+        let mut tones: HashMap<NodeId, Tone> = HashMap::new();
         let font = style::property("font").unwrap_or_default();
+        let scheme_slot = style::property("color-scheme").unwrap_or_default();
+        let color_slot = style::property("color").unwrap_or_default();
         let mut font_parts = HashMap::new();
         for &id in &order {
             let tag = tree.name(id).unwrap_or_default();
@@ -304,11 +309,16 @@ impl Svg {
             let open: Vec<(u8, &str)> = match tree.node(id) {
                 Node::Element { attrs, .. } => attrs
                     .iter()
-                    .filter(|(_, value)| vars::has(value) && vars::valid(value))
+                    .filter(|(_, value)| vars::varies(value) && vars::valid(value))
                     .filter_map(|(name, value)| Some((style::presentation(name)?, value.as_str())))
                     .collect(),
                 _ => Vec::new(),
             };
+            let above = tree.parent(id).and_then(|parent| tones.get(&parent));
+            let mut tone = above.copied().unwrap_or_default();
+            if tone != Tone::Unstated {
+                tones.insert(id, tone);
+            }
             if matched.is_empty() && inline.is_none() && target.is_none() && open.is_empty() {
                 missing.extend(style::missing_colors(|p| tree.attr(id, p)));
                 continue;
@@ -356,7 +366,22 @@ impl Svg {
                     }
                 }
             };
-            for prop in std::iter::once(font).chain(0..style::SLOTS as u8) {
+            for prop in [scheme_slot, font].into_iter().chain(0..style::SLOTS as u8) {
+                if prop == font {
+                    if let Some(own) = decls.get(slots[scheme_slot as usize] as usize) {
+                        tone = Tone::of(&own.value, tone);
+                        tones.insert(id, tone);
+                    }
+                    let color = &mut slots[color_slot as usize];
+                    let unset = *color == u32::MAX && tree.attr(id, "color").is_none();
+                    if id == root && unset && matches!(tone, Tone::Dark | Tone::Both) {
+                        *color = decls.len() as u32;
+                        decls.push(style::Decl {
+                            open: true,
+                            ..style::Decl::new(color_slot, style::FIRST_COLOR.to_string())
+                        });
+                    }
+                }
                 let slot = slots[prop as usize];
                 let own = decls.get(slot as usize).map(|d| (d.open, d.value.as_str()));
                 let value = match own {
@@ -374,7 +399,8 @@ impl Svg {
                     }
                     _ => continue,
                 };
-                let value = vars.text(value, scope.as_ref());
+                let value = vars.fill(value, scope.as_ref(), || scheme.darkens(tone));
+                let value = value.map(Cow::into_owned);
                 let important = wins(slot, &decls);
                 slots[prop as usize] = u32::MAX;
                 if value == Err(vars::Lost::Limit) {
@@ -418,6 +444,7 @@ impl Svg {
                     moves,
                     vars: &vars,
                     scope: scope.as_ref(),
+                    dark: tone == Tone::Dark,
                 };
                 let found = clock.values(&keyframes, &place);
                 missing.extend(found.missing);
@@ -460,6 +487,17 @@ impl Svg {
                 !decls[i as usize].missing || !style::SIDES.contains(&style::name(k))
             });
             styles.insert(id, own);
+        }
+        let tone = |id: &NodeId| tones.get(id).copied().unwrap_or_default();
+        let copied = |&id: &NodeId| {
+            let href = tree
+                .attr(id, "href")
+                .and_then(|href| href.strip_prefix('#'));
+            let source = href.and_then(|key| ids.get(key));
+            tree.name(id) == Some("use") && source.is_some_and(|source| tone(source) != tone(&id))
+        };
+        if !tones.is_empty() && order.iter().any(copied) {
+            missing.insert("color-scheme");
         }
         let left = work.checked_sub(clock.work() + vars.work());
         *work = left.unwrap_or(0);
@@ -521,6 +559,7 @@ impl Svg {
             styled,
             fonts,
             scheme: Rc::clone(scheme),
+            tones,
         })
     }
 
@@ -565,6 +604,11 @@ impl Svg {
         let kept = self.tree.attr(id, "xml:space")? == "preserve";
         let text = matches!(self.tree.name(id), Some("text" | "textPath" | "tspan"));
         text.then_some(if kept { "pre" } else { "nowrap" })
+    }
+
+    fn scheme_at(&self, id: NodeId) -> Rc<Scheme> {
+        self.scheme
+            .inside(self.tones.get(&id).copied().unwrap_or_default())
     }
 
     fn weight(&self, id: NodeId) -> u64 {

@@ -473,7 +473,12 @@ fn turned_photos_in_an_svg_are_those_of_chromium() {
 
 #[test]
 fn the_tiles_of_a_pattern_are_those_of_chromium() {
-    every_channel_is_within(3, "tiles");
+    every_channel_is_within(1, "tiles");
+}
+
+#[test]
+fn layers_in_a_pattern_are_those_of_chromium() {
+    every_channel_is_within(1, "tile-layers");
 }
 
 #[test]
